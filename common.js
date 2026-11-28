@@ -1348,3 +1348,11 @@ BAS.appIcon = function (v) {
   return v;
 };
 BAS.appIcon();
+
+// tap a photo: see it big; tap anywhere (or Back / Esc) to close
+BAS.viewPhoto = function (src) {
+  const v = document.createElement("div"); v.className = "photo-view"; v.innerHTML = '<img src="' + this.esc(src) + '" alt=""><b aria-label="Close">×</b>';
+  const close = () => { v.remove(); document.removeEventListener("keydown", key); };
+  const key = e => { if (e.key === "Escape") close(); };
+  v.onclick = close; document.addEventListener("keydown", key); document.body.appendChild(v);
+};

@@ -628,7 +628,7 @@ async function personSheet(p) {
   o.onclick = e => { if (e.target === o) o.hidden = true; };
   $("dOF").onchange = () => $("dOF").closest(".pick").classList.toggle("on", $("dOF").checked);
   const gs = o.querySelector("[data-gosubs]"); if (gs) gs.onclick = e => { e.preventDefault(); o.hidden = true; TAB = "subs"; history.replaceState(null, "", location.search + "#subs"); render(); };
-  if (p.photo_path) { const u = await supabaseClient.storage.from("people").createSignedUrl(p.photo_path, 600); if (!u.error) $("dPh").innerHTML = '<img src="' + esc(u.data.signedUrl) + '" alt="">'; }
+  if (p.photo_path) { const u = await supabaseClient.storage.from("people").createSignedUrl(p.photo_path, 600); if (!u.error && $("dPh")) { $("dPh").innerHTML = '<img src="' + esc(u.data.signedUrl) + '" alt="">'; $("dPh").querySelector("img").onclick = () => BAS.viewPhoto(u.data.signedUrl); } }
   const save = async extra => {
     const g = id => $(id) ? $(id).value : undefined;
     const d = { name: g("dN"), gender: g("dG"), birthday: g("dB"), school_year: g("dY"), phone: g("dPhone"), father_name: g("dFn"), father_phone: g("dFp"), mother_name: g("dMn"), mother_phone: g("dMp"), notes: g("dNo"), owns_foulard: $("dOF").checked };

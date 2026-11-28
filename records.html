@@ -491,7 +491,7 @@ async function personSheet(p) {
       if (w) w.location.href = u.data.signedUrl; else location.href = u.data.signedUrl;
     });
   }
-  if (p.photo_path) supabaseClient.storage.from("people").createSignedUrl(p.photo_path, 600).then(u => { if (!u.error && $("rPh")) $("rPh").innerHTML = '<img src="' + esc(u.data.signedUrl) + '" alt="">'; });
+  if (p.photo_path) supabaseClient.storage.from("people").createSignedUrl(p.photo_path, 600).then(u => { if (!u.error && $("rPh")) { $("rPh").innerHTML = '<img src="' + esc(u.data.signedUrl) + '" alt="">'; $("rPh").querySelector("img").onclick = () => BAS.viewPhoto(u.data.signedUrl); } });
   const err = m => { $("rErr").textContent = m; $("rErr").hidden = false; };
   if ($("rChk")) $("rChk").onclick = async () => {
     const { error } = await supabaseClient.rpc("save_person", { p_id: p.id, p: { name: p.name, check_note: "" } });
