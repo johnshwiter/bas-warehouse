@@ -1256,8 +1256,8 @@ BAS.codeWorked = async function () {
 (function () {
 const REG = [
   ["h", "The scout"], ["name_ar", "Arabic name"], ["phone", "Scout's phone (if they have one)", "tel"], ["school", "School"], ["school_year", "School year", "year"], ["birthday", "Birthday", "date"], ["national_id", "National ID", "nid"], ["job", "Their work (if they work)"],
-  ["h", "Father"], ["father_name", "Father's full name"], ["father_job", "Father's job"], ["father_phone", "Father's phone", "tel"], ["father_call_ok", "OK to call the father? (busy most of the time → No)", "yn"], ["father_national_id", "Father's national ID", "nid"],
-  ["h", "Mother"], ["mother_name", "Mother's full name"], ["mother_job", "Mother's job (if she works)"], ["mother_phone", "Mother's phone", "tel"], ["mother_national_id", "Mother's national ID", "nid"],
+  ["h", "Father"], ["father_name", "Father's full name"], ["father_name_en", "Father's name in English"], ["father_job", "Father's job"], ["father_phone", "Father's phone", "tel"], ["father_call_ok", "OK to call the father? (busy most of the time → No)", "yn"], ["father_national_id", "Father's national ID", "nid"],
+  ["h", "Mother"], ["mother_name", "Mother's full name"], ["mother_name_en", "Mother's name in English"], ["mother_job", "Mother's job (if she works)"], ["mother_phone", "Mother's phone", "tel"], ["mother_national_id", "Mother's national ID", "nid"],
   ["h", "Other"], ["joined_on", "Joined the scouts on (if known)", "date"], ["notes", "Notes on dealing with the scout", "area"], ["confession_father", "Confession father", "father"],
   ["h", "Papers"], ["photo_path", "A recent face photo (4×6, white background is fine)", "file"], ["birth_cert_path", "Birth certificate", "file"], ["id_front_path", "ID card: front", "file"], ["id_back_path", "ID card: back", "file"]];
 function shrinkTo(file, max, q) {
@@ -1324,7 +1324,7 @@ function parseParents(text) {
   }
   const out = {}, j = k => (raw[k] || []).join(" ").replace(/\s+/g, " ").trim();
   if (j("names")) { const a = ppAr(j("names")).trim(), e = ppEn(j("names")).trim(); if (a) out.name_ar = a; if (e) out.name = e; }
-  ["father_name", "mother_name"].forEach(k => { const v = j(k); if (v) out[k] = (ppAr(v) || v).trim(); });
+  ["father_name", "mother_name"].forEach(k => { const v = j(k); if (!v) return; const a = ppAr(v).trim(), e = ppEn(v).trim(); out[k] = a || v; if (a && e) out[k + "_en"] = e; });
   ["school", "father_job", "mother_job", "notes"].forEach(k => { const v = j(k); if (v && !/^(لا|لا يوجد|لايوجد|-|—|no|none)$/i.test(AR_N(v))) out[k] = v; });
   ["national_id", "father_national_id", "mother_national_id"].forEach(k => { const v = AR_D(j(k)).replace(/\D/g, ""); if (v) out[k] = v; });
   ["phone", "father_phone", "mother_phone"].forEach(k => { const v = BAS.normPhone(j(k)); if (v.length === 11) out[k] = v; });

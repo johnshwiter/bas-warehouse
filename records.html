@@ -43,9 +43,9 @@ const YEARS = ["KG1", "KG2"].concat([1, 2, 3, 4, 5, 6].map(n => n + " ابتدا
 let ALL = [], TAL = [], CAN_EDIT = false;
 const FIELDS = [
   ["national_id", "National ID", "nid"], ["scout_no", "Scout number"], ["birthday", "Birthday", "date"], ["school_year", "School year", "year"], ["school", "School"], ["address", "Address", "area"], ["confession_father", "أب الاعتراف", "father"],
-  ["phone", "Scout's phone", "tel"], ["job", "Their work (if they work)"], ["father_name", "Father's name"], ["father_phone", "Father's phone", "tel"], ["father_job", "Father's job"],
+  ["phone", "Scout's phone", "tel"], ["job", "Their work (if they work)"], ["father_name", "Father's name"], ["father_name_en", "Father's name in English"], ["father_phone", "Father's phone", "tel"], ["father_job", "Father's job"],
   ["father_call_ok", "OK to call the father?", "yn"], ["father_national_id", "Father's national ID", "nid"],
-  ["mother_name", "Mother's name"], ["mother_phone", "Mother's phone", "tel"], ["mother_job", "Mother's job"], ["mother_works", "Does the mother work?", "yn"], ["mother_national_id", "Mother's national ID", "nid"],
+  ["mother_name", "Mother's name"], ["mother_name_en", "Mother's name in English"], ["mother_phone", "Mother's phone", "tel"], ["mother_job", "Mother's job"], ["mother_works", "Does the mother work?", "yn"], ["mother_national_id", "Mother's national ID", "nid"],
   ["joined_on", "Joined the scouts on", "date"]];
 const LABEL = { merged: "Joined with", check_note: "Needs checking", name: "Name", photo_path: "Photo", is_active: "Archived / back", section_id: "Stage", tali3a_id: "Tali3a", added: "Added" };
 FIELDS.forEach(f => LABEL[f[0]] = f[1]);
@@ -108,7 +108,7 @@ function doubles() {
 const arN = p => p.name_ar || p.name;
 const enN = p => (p.name_ar && p.name !== p.name_ar && !isAr(p.name)) ? p.name : "";
 const nm2 = p => '<b dir="auto">' + esc(arN(p)) + "</b>" + chk(p) + (p.role === "kada" ? ' <span class="pill">' + esc(T("Kada")) + "</span>" : "") + (enN(p) ? '<br><small class="mut" dir="ltr">' + esc(enN(p)) + "</small>" : "");
-const hay = p => BAS.norm([p.name, p.name_ar, p.national_id, p.scout_no, p.confession_father, p.check_note, p.father_name, p.mother_name, p.phone, p.father_phone, p.mother_phone, p.school, p.address, p.school_year, p.father_job, p.mother_job, tName(p.tali3a_id), secName(p.section_id)].join(" "));
+const hay = p => BAS.norm([p.name, p.name_ar, p.national_id, p.scout_no, p.confession_father, p.check_note, p.father_name, p.mother_name, p.father_name_en, p.mother_name_en, p.phone, p.father_phone, p.mother_phone, p.school, p.address, p.school_year, p.father_job, p.mother_job, tName(p.tali3a_id), secName(p.section_id)].join(" "));
 
 async function load() {
   let r = await supabaseClient.from("roster").select("*").in("role", ["3ayel", "kada"]).order("name");

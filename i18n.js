@@ -13,6 +13,8 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
+    // v29
+    "Father's name in English": ["اسم الأب بالإنجليزي", "Nom du père en anglais"], "Mother's name in English": ["اسم الأم بالإنجليزي", "Nom de la mère en anglais"],
     // v28
     "Now add BAS to your home screen.": ["دلوقتي ضيف BAS على الشاشة الرئيسية.", "Ajoutez maintenant BAS à l'écran d'accueil."],
     "Parents' forms": ["استمارات الأهل", "Formulaires des parents"], "Links": ["الروابط", "Liens"], "Open": ["مفتوح", "Ouvert"], "Closed": ["مقفول", "Fermé"],

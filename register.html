@@ -17,8 +17,9 @@
   .rg .logo { display: block; margin: 0 auto; width: 70px; }
   .rg .field label { display: block; font-weight: 700; margin-bottom: 4px; }
   .rg .field input, .rg .field select, .rg .field textarea { width: 100%; box-sizing: border-box; }
-  .rg .req { color: #c0392b; }
-  .rg .group-title { margin-top: 18px; }
+  .rg .must { color: #c0392b; }
+  .rg .group-title { margin: 24px 0 10px; }
+  .rg .imp { color: #c0392b; font-weight: 800; }
   .rg .yn { display: flex; gap: 10px; } .rg .yn label { font-weight: 600; display: flex; gap: 6px; align-items: center; }
   .rg .thumb { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; margin-top: 6px; }
   .rg .big { width: 100%; padding: 14px; font-size: 18px; }
@@ -46,12 +47,12 @@ const F = [
   ["phone", "رقم موبايل الكشاف (لو عنده)", "tel"], ["school", "المدرسة", "text"], ["school_year", "السنة الدراسية", "year", 1],
   ["birthday", "تاريخ الميلاد", "date", 1], ["national_id", "الرقم القومي للكشاف", "nid"],
   ["h", "الأب"],
-  ["father_name", "اسم الأب كامل", "text", 1], ["father_job", "مهنة الأب", "text"], ["father_phone", "رقم الأب", "tel", 1],
+  ["father_name", "اسم الأب كامل بالعربي", "text", 1], ["father_name_en", "اسم الأب كامل بالإنجليزي", "en", 1], ["father_job", "مهنة الأب", "text"], ["father_phone", "رقم الأب", "tel", 1],
   ["father_call_ok", "يحبذ الاتصال بالأب؟ (لو مشغول معظم الوقت اختار لا)", "yn", 1], ["father_national_id", "الرقم القومي للأب", "nid"],
   ["h", "الأم"],
-  ["mother_name", "اسم الأم كامل", "text", 1], ["mother_job", "مهنة الأم (لو بتشتغل)", "text"], ["mother_national_id", "الرقم القومي للأم", "nid"], ["mother_phone", "رقم الأم", "tel"],
-  ["h", "تاني"],
-  ["joined_on", "تاريخ الالتحاق بالكشافة (لو معروف)", "date"], ["notes", "ملاحظات للتعامل مع الكشاف (لو فيه)", "area"], ["confession_father", "أب الاعتراف", "text"],
+  ["mother_name", "اسم الأم كامل بالعربي", "text", 1], ["mother_name_en", "اسم الأم كامل بالإنجليزي", "en", 1], ["mother_job", "مهنة الأم (لو بتشتغل)", "text"], ["mother_national_id", "الرقم القومي للأم", "nid"], ["mother_phone", "رقم الأم", "tel"],
+  ["h", "معلومات إضافية"],
+  ["joined_on", "تاريخ الالتحاق بالكشافة (لو معروف)", "date"], ["notes", "ملاحظات للتعامل مع الكشاف (لو فيه)", "area", 0, "هام جداً"], ["confession_father", "أب الاعتراف", "father"],
   ["h", "الصور"],
   ["photo_path", "صورة حديثة لوش الكشاف (٤×٦ خلفية بيضا، أو سيلفي الوش باين فيها)", "file", 1],
   ["birth_cert_path", "صورة واضحة لشهادة الميلاد", "file"], ["id_front_path", "أو صورة البطاقة: وش", "file"], ["id_back_path", "صورة البطاقة: ضهر", "file"]
@@ -63,18 +64,25 @@ function input(f) {
   if (f[2] === "date") return '<input type="date" id="' + id + '">';
   if (f[2] === "tel") return '<input type="tel" inputmode="tel" id="' + id + '" placeholder="01xxxxxxxxx" dir="ltr">';
   if (f[2] === "nid") return '<input id="' + id + '" inputmode="numeric" maxlength="20" placeholder="١٤ رقم" dir="ltr">';
-  if (f[2] === "area") return '<textarea id="' + id + '" rows="3"></textarea>';
+  if (f[2] === "area") return '<textarea id="' + id + '" rows="3" placeholder="مثلاً، عنده مشكلة مع الزعيق، شخصيته ضعيفة،..."></textarea>';
+  if (f[2] === "father") return '<select id="' + id + 'S"><option value="">اختار…</option>' + FATHERS.map(n => '<option value="' + esc(n) + '">' + esc(frAr(n)) + "</option>").join("") +
+    '<option value="__o">غير كده</option></select><input id="' + id + '" hidden placeholder="اكتب اسم أب الاعتراف" style="margin-top:6px">';
   if (f[2] === "file") return '<input type="file" accept="image/*" id="' + id + '"><img class="thumb" id="' + id + 'T" hidden alt="">';
   if (f[2] === "en") return '<input id="' + id + '" dir="ltr" autocapitalize="words">';
   return '<input id="' + id + '">';
 }
+// "Fr. Mina Zaher" → "أبونا مينا زاهر (Fr. Mina Zaher)"
+let FATHERS = [];
+const FR = [["Athanas", "أثناسيوس"], ["Elia", "إيليا"], ["Augustin", "أغسطينوس"], ["Michael", "ميخائيل"], ["Mina", "مينا"], ["Raphael", "رافائيل"], ["Naguib", "نجيب"], ["Youssef", "يوسف"], ["Zaher", "زاهر"]];
+const frAr = n => { const w = String(n).replace(/^Fr\.?\s*/i, "").split(/\s+/).map(x => (FR.find(f => new RegExp("^" + f[0], "i").test(x)) || [])[1] || x); return "أبونا " + w.join(" ") + " (" + n + ")"; };
 function form() {
   $("box").innerHTML = F.map(f => f[0] === "h" ? '<div class="group-title">' + esc(f[1]) + "</div>" :
-      '<div class="field"><label for="f_' + f[0] + '">' + esc(f[1]) + (f[3] ? ' <b class="req">*</b>' : "") + "</label>" + input(f) + "</div>").join("") +
+      '<div class="field"><label for="f_' + f[0] + '">' + esc(f[1]) + (f[3] ? ' <b class="must">*</b>' : "") + (f[4] ? ' <span class="imp">' + esc(f[4]) + "</span>" : "") + "</label>" + input(f) + "</div>").join("") +
     '<p class="meta">لازم صورة الوش، ومعاها شهادة الميلاد أو البطاقة وش وضهر.</p>' +
     '<div id="err" class="msg err" hidden></div><button class="btn gold big" id="go">إرسال</button><p class="meta" id="prog"></p>';
   F.filter(f => f[2] === "file").forEach(f => $("f_" + f[0]).onchange = e => { const t = $("f_" + f[0] + "T"), x = e.target.files[0]; t.hidden = !x; if (x) t.src = URL.createObjectURL(x); });
   $("go").onclick = send;
+  const fs = $("f_confession_fatherS"); if (fs) fs.onchange = () => { const o = fs.value === "__o"; $("f_confession_father").hidden = !o; $("f_confession_father").value = o ? "" : fs.value; if (o) $("f_confession_father").focus(); };
 }
 function val(f) {
   if (f[2] === "yn") { const r = document.querySelector('input[name="f_' + f[0] + '"]:checked'); return r ? r.value : ""; }
@@ -125,7 +133,7 @@ async function send() {
 (async () => {
   const { data } = await supabaseClient.rpc("reg_form_info", { p_token: TOKEN });
   if (!data) { $("stage").textContent = ""; $("box").innerHTML = '<div class="msg err">الرابط ده مش شغال. اطلب الرابط الصح من القادة.</div>'; return; }
-  $("stage").textContent = "مرحلة " + data.stage;
+  $("stage").textContent = "مرحلة " + data.stage; FATHERS = data.fathers || [];
   if (!data.open) { $("box").innerHTML = '<div class="msg err">الاستمارة مقفولة دلوقتي.</div>'; return; }
   form();
 })();
