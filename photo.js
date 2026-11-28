@@ -49,7 +49,7 @@
   // the 4×6 frame around a face: face in the upper middle, room above the head, shoulders below
   function frameFor(cv, box) {
     if (!box) { const h = Math.min(cv.height, cv.width / RATIO); return { cx: cv.width / 2, cy: cv.height / 2, h }; }
-    const fh = box.height * cv.height, h = Math.max(fh * 1.9, 60);   // the face box is about half the photo, like a passport photo
+    const fh = box.height * cv.height, h = Math.max(fh * 1.6, 60);   // the face fills more than half the photo, like a passport photo
     return { cx: box.xCenter * cv.width, cy: box.yCenter * cv.height + h * 0.07, h };
   }
   function draw(ctx, W, H, src, f) {
