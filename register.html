@@ -64,7 +64,7 @@ function input(f) {
   if (f[2] === "date") return '<input type="date" id="' + id + '">';
   if (f[2] === "tel") return '<input type="tel" inputmode="tel" id="' + id + '" placeholder="01xxxxxxxxx" dir="ltr">';
   if (f[2] === "nid") return '<input id="' + id + '" inputmode="numeric" maxlength="20" placeholder="١٤ رقم" dir="ltr">';
-  if (f[2] === "area") return '<textarea id="' + id + '" rows="3" placeholder="مثلاً، عنده مشكلة مع الزعيق، شخصيته ضعيفة،..."></textarea>';
+  if (f[2] === "area") return '<textarea id="' + id + '" rows="3"></textarea>';
   if (f[2] === "father") return '<select id="' + id + 'S"><option value="">اختار…</option>' + FATHERS.map(n => '<option value="' + esc(n) + '">' + esc(frAr(n)) + "</option>").join("") +
     '<option value="__o">غير كده</option></select><input id="' + id + '" hidden placeholder="اكتب اسم أب الاعتراف" style="margin-top:6px">';
   if (f[2] === "file") return '<input type="file" accept="image/*" id="' + id + '"><img class="thumb" id="' + id + 'T" hidden alt="">';
