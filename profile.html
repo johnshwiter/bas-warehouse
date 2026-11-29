@@ -29,7 +29,7 @@
             <button class="btn ok" id="remSave">Save</button></div>
         <div class="panel" id="details" hidden><h3>📝 My details</h3><p class="meta">Your stage and the warehouse team see these in Group records. Only you and the team can change them here.</p>
             <div class="grid2"><div class="field"><label>Phone</label><input id="mdPh" type="tel" inputmode="numeric" maxlength="11" placeholder="01xxxxxxxxx" dir="ltr"></div><div class="field"><label>Birthday</label><input id="mdBd" type="date"></div></div>
-            <div class="field"><label>College</label><input id="mdCo" dir="auto" placeholder="e.g. Engineering, Alexandria University"></div>
+            <div class="field"><label>College / School</label><input id="mdCo" dir="auto" placeholder="e.g. Engineering, Alexandria University"></div><div class="field"><label>Address</label><input id="mdAd" dir="auto"></div>
             <div class="grid2"><div class="field"><label>أب الاعتراف</label><div id="mdCfBox"></div></div><div class="field"><label>National ID</label><input id="mdId" inputmode="numeric" maxlength="14" dir="ltr" placeholder="14 numbers"></div></div>
             <div id="mdErr" class="msg err" hidden></div><button class="btn gold" id="mdSave">Save</button></div>
         <div class="panel" id="notifBox"><h3>🔔 Notifications</h3><p class="meta">Choose what comes to your phone. The warehouse team can change this too.</p><div id="nfList"></div><button class="btn ok" id="nfSave">Save</button></div>
@@ -72,11 +72,11 @@
         const { data, error } = await supabaseClient.rpc("my_details");
         if (error || !data) return;
         $("details").hidden = false;
-        $("mdPh").value = data.phone || ""; $("mdBd").value = data.birthday || ""; $("mdCo").value = data.college || ""; $("mdCfBox").innerHTML = BAS.fatherField("mdCf", data.confession_father || ""); $("mdId").value = data.national_id || "";
+        $("mdPh").value = data.phone || ""; $("mdBd").value = data.birthday || ""; $("mdCo").value = data.college || ""; $("mdAd").value = data.address || ""; $("mdCfBox").innerHTML = BAS.fatherField("mdCf", data.confession_father || ""); $("mdId").value = data.national_id || "";
         if (location.hash === "#details") setTimeout(() => $("details").scrollIntoView({ block: "start", behavior: "smooth" }), 300);
         $("mdSave").onclick = async () => {
             $("mdErr").hidden = true;
-            const { error } = await supabaseClient.rpc("save_my_details", { p: { phone: $("mdPh").value, birthday: $("mdBd").value, college: $("mdCo").value, confession_father: $("mdCf").value, national_id: $("mdId").value } });
+            const { error } = await supabaseClient.rpc("save_my_details", { p: { phone: $("mdPh").value, birthday: $("mdBd").value, college: $("mdCo").value, address: $("mdAd").value, confession_father: $("mdCf").value, national_id: $("mdId").value } });
             if (error) { $("mdErr").textContent = BAS.errText(error); $("mdErr").hidden = false; return; }
             BAS.toast(BAS.tr ? BAS.tr("Saved ✓") : "Saved ✓");
         };

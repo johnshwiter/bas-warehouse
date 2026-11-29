@@ -13,6 +13,8 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
+    // v35
+    "College / School": ["الكلية / المدرسة", "Faculté / École"],
     // v34
     "asks to change the plan settings": ["طالب يغير إعدادات التحضير", "demande à changer les réglages"], "Approve": ["وافق", "Approuver"], "Turn down": ["ارفض", "Refuser"],
     "Waiting for the warehouse team to approve your change": ["مستني فريق المخزن يوافق على التغيير", "En attente de l'accord de l'équipe"], "Ask to change": ["اطلب التغيير", "Demander le changement"],
