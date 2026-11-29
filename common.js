@@ -1301,7 +1301,7 @@ function ppYear(v) {
   if (/جامع|كليه/.test(t)) return n <= 5 ? "جامعة " + n : "";
   return "";
 }
-const FR_AR = [["اثناسيوس", "Athanas"], ["ايليا", "Elia"], ["اغسطينوس", "Augustin"], ["ميخائيل", "Michael"], ["مينا", "Mina"], ["رافائيل", "Raphael"]];
+const FR_AR = [["اثناسيوس", "Athanas"], ["ايليا", "Elia"], ["اغسطينوس", "Augustin"], ["ميخائيل", "Michael"], ["مايكل", "Michael"], ["مينا", "Mina"], ["رافائيل", "Raphael"]];
 function ppFather(v) {
   const t = AR_N(v), L = BAS.fathers();
   for (const [a, e] of FR_AR) if (t.includes(a) || new RegExp(e, "i").test(v)) { const hit = L.find(n => new RegExp(e, "i").test(n)); if (hit) return hit; }

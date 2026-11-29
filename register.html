@@ -73,8 +73,8 @@ function input(f) {
 }
 // "Fr. Mina Zaher" → "أبونا مينا زاهر (Fr. Mina Zaher)"
 let FATHERS = [];
-const FR = [["Athanas", "أثناسيوس"], ["Elia", "إيليا"], ["Augustin", "أغسطينوس"], ["Michael", "ميخائيل"], ["Mina", "مينا"], ["Raphael", "رافائيل"], ["Naguib", "نجيب"], ["Youssef", "يوسف"], ["Zaher", "زاهر"]];
-const frAr = n => { const w = String(n).replace(/^Fr\.?\s*/i, "").split(/\s+/).map(x => (FR.find(f => new RegExp("^" + f[0], "i").test(x)) || [])[1] || x); return "أبونا " + w.join(" ") + " (" + n + ")"; };
+const FR = [["Athanas", "أثناسيوس"], ["Elia", "إيليا"], ["Augustin", "أغسطينوس"], ["Michael", "مايكل"], ["Mina", "مينا"], ["Raphael", "رافائيل"], ["Naguib", "نجيب"], ["Youssef", "يوسف"], ["Zaher", "زاهر"]];
+const frAr = n => { const w = String(n).replace(/^Fr\.?\s*/i, "").split(/\s+/).map(x => (FR.find(f => new RegExp("^" + f[0], "i").test(x)) || [])[1] || x); return "أبونا " + w.join(" ") + " \u2068(" + n + ")\u2069"; };   // ⁨(…)⁩ keeps the English in one piece in Arabic text
 function form() {
   $("box").innerHTML = F.map(f => f[0] === "h" ? '<div class="group-title">' + esc(f[1]) + "</div>" :
       '<div class="field"><label for="f_' + f[0] + '">' + esc(f[1]) + (f[3] ? ' <b class="must">*</b>' : "") + (f[4] ? ' <span class="imp">' + esc(f[4]) + "</span>" : "") + "</label>" + input(f) + "</div>").join("") +
