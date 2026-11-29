@@ -358,7 +358,7 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
     '<div class="field"><label>' + esc(T("English name (shows in attendance)")) + '</label><input id="g_name" dir="auto" data-cap value="' + esc(p.name || "") + '"></div>' +
     F.map(f => f[0] === "h" ? '<div class="group-title" style="margin-top:14px">' + esc(T(f[1])) + "</div>" : '<div class="field"><label>' + esc(T(f[1])) + "</label>" + inp(f) + "</div>").join("") +
     '<div class="group-title" style="margin-top:14px">' + esc(T("Papers")) + "</div>" +
-    PAP.map(f => '<div class="field"><label>' + esc(T(f[1])) + (p[f[0]] ? ' <span class="pill ok">✓ ' + esc(T("on file")) + "</span>" : "") + '</label><input type="file" accept="image/*" id="g_' + f[0] + '"></div>').join("") +
+    PAP.map(f => '<div class="field"><label>' + esc(T(f[1])) + (p[f[0]] ? ' <span class="pill ok">✓ ' + esc(T("on file")) + '</span> <button type="button" class="btn line sm" data-edit="' + f[0] + '">✏️ ' + esc(T(f[0] === "photo_path" ? "Edit the photo" : "Edit / scan again")) + "</button>" : "") + '</label><input type="file" accept="image/*" id="g_' + f[0] + '"></div>').join("") +
     '<div id="gErr" class="msg err" hidden></div><div class="actions"><button class="btn gold" id="gGo">' + esc(T("Save")) + '</button><button class="btn line" id="gDraft">💾 ' + esc(T("Save as draft")) + '</button><button class="btn line" id="gBk">' + esc(T("Back")) + "</button></div></div>";
   o.hidden = false; o.scrollTop = 0;
   let face = null;   // the cropped 4×6 face photo
@@ -385,6 +385,12 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
     } catch (e) { BAS.toast(T("The scanner didn't open. The photo will be saved as it is."), "warn"); }
   };
   Object.keys(PAPER_NAME).forEach(k => { $("g_" + k).onchange = () => { const f = $("g_" + k).files[0]; if (f) scanPaper(k, f); }; });
+  // a photo or paper that's already saved: open it again in the face tool / scanner; Save replaces it
+  o.querySelectorAll("[data-edit]").forEach(b => b.onclick = async () => {
+    const k = b.dataset.edit, r = await supabaseClient.storage.from(k === "photo_path" ? "people" : "docs").download(p[k]);
+    if (r.error || !r.data) return BAS.toast(BAS.errText(r.error || "Not found."), "err");
+    if (k === "photo_path") cropFace(r.data); else scanPaper(k, r.data);
+  });
   $("gBk").onclick = () => personSheet(p);
   const fill = got => {
     got = Object.assign({}, got); if (got.job && !got.works) got.works = "true"; if (got.mother_job && !got.mother_works) got.mother_works = "true";
