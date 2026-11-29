@@ -37,10 +37,11 @@
     });
     const o = document.createElement("canvas"); o.width = cv.width; o.height = cv.height;
     const g = o.getContext("2d");
-    g.drawImage(mask, 0, 0, o.width, o.height);
-    // the mask is "how sure": make it solid inside the person, see-through outside, with a short soft edge
+    // the mask is small (256 px): blow it up smoothly, soften the steps, then make it solid inside / clear outside
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    g.filter = "blur(" + Math.max(2, Math.round(o.width / 120)) + "px)"; g.drawImage(mask, 0, 0, o.width, o.height); g.filter = "none";
     const id = g.getImageData(0, 0, o.width, o.height), d = id.data;
-    for (let i = 0; i < d.length; i += 4) { const c = Math.max(d[i], d[i + 3]) / 255, a = Math.min(1, Math.max(0, (c - 0.3) / 0.25)); d[i + 3] = Math.round(a * 255); }
+    for (let i = 0; i < d.length; i += 4) { const c = Math.max(d[i], d[i + 3]) / 255, t = Math.min(1, Math.max(0, (c - 0.45) / 0.35)); d[i + 3] = Math.round(t * t * (3 - 2 * t) * 255); }
     g.putImageData(id, 0, 0);
     g.globalCompositeOperation = "source-in"; g.drawImage(cv, 0, 0);
     g.globalCompositeOperation = "destination-over"; g.fillStyle = "#fff"; g.fillRect(0, 0, o.width, o.height);

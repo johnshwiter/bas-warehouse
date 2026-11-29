@@ -13,6 +13,16 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
+    // v30
+    "Save as draft": ["احفظ كمسودة", "Enregistrer le brouillon"], "Draft saved. Nothing changed on the scout yet.": ["المسودة اتحفظت. لسه ما اتغيرش حاجة في بيانات الكشاف.", "Brouillon enregistré. Rien n'a changé sur le scout."],
+    "Draft from": ["مسودة من", "Brouillon du"], "Drafts": ["المسودات", "Brouillons"], "Scan": ["سكان", "Scanner"], "scanned": ["اتعملها سكان", "scanné"],
+    "ID card front": ["البطاقة وش", "Carte recto"], "ID card back": ["البطاقة ضهر", "Carte verso"], "Scan the paper": ["سكان للورقة", "Scanner le papier"],
+    "Finding the corners…": ["بيدور على الأركان…", "Recherche des coins…"], "Drag the yellow dots onto the 4 corners of the paper.": ["اسحب النقط الصفرا على الأربع أركان بتوع الورقة.", "Glissez les points jaunes sur les 4 coins."],
+    "Turn": ["لف", "Tourner"], "Find again": ["دوّر تاني", "Rechercher"], "Done": ["تمام", "Terminé"], "Keep it as it is": ["سيبها زي ما هي", "Garder tel quel"],
+    "Found it. Check the corners, then press Done.": ["لقاها. راجع الأركان وبعدين دوس تمام.", "Trouvé. Vérifiez les coins, puis Terminé."],
+    "I couldn't find the paper. Drag the dots yourself.": ["ما لقيتش الورقة. حرك النقط بنفسك.", "Papier introuvable. Déplacez les points vous-même."],
+    "The scanner didn't load. Drag the dots, or keep it as it is.": ["السكانر ما فتحش. حرك النقط أو سيبها زي ما هي.", "Le scanner n'a pas chargé."],
+    "The scanner didn't open. The photo will be saved as it is.": ["السكانر ما فتحش. الصورة هتتحفظ زي ما هي.", "Le scanner ne s'est pas ouvert. La photo sera enregistrée telle quelle."],
     // v29
     "Father's name in English": ["اسم الأب بالإنجليزي", "Nom du père en anglais"], "Mother's name in English": ["اسم الأم بالإنجليزي", "Nom de la mère en anglais"],
     // v28

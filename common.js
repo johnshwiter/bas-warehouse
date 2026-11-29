@@ -1255,7 +1255,7 @@ BAS.codeWorked = async function () {
 // ---------- Registration details: the form sent to the parents' groups (filled in Group records by the warehouse team) ----------
 (function () {
 const REG = [
-  ["h", "The scout"], ["name_ar", "Arabic name"], ["phone", "Scout's phone (if they have one)", "tel"], ["school", "School"], ["school_year", "School year", "year"], ["birthday", "Birthday", "date"], ["national_id", "National ID", "nid"], ["job", "Their work (if they work)"],
+  ["h", "The scout"], ["name_ar", "Arabic name"], ["phone", "Scout's phone (if they have one)", "tel"], ["school", "School"], ["address", "Address", "area"], ["school_year", "School year", "year"], ["birthday", "Birthday", "date"], ["national_id", "National ID", "nid"], ["job", "Their work (if they work)"],
   ["h", "Father"], ["father_name", "Father's full name"], ["father_name_en", "Father's name in English"], ["father_job", "Father's job"], ["father_phone", "Father's phone", "tel"], ["father_call_ok", "OK to call the father? (busy most of the time → No)", "yn"], ["father_national_id", "Father's national ID", "nid"],
   ["h", "Mother"], ["mother_name", "Mother's full name"], ["mother_name_en", "Mother's name in English"], ["mother_job", "Mother's job (if she works)"], ["mother_phone", "Mother's phone", "tel"], ["mother_national_id", "Mother's national ID", "nid"],
   ["h", "Other"], ["joined_on", "Joined the scouts on (if known)", "date"], ["notes", "Notes on dealing with the scout", "area"], ["confession_father", "Confession father", "father"],
@@ -1278,7 +1278,7 @@ const PP_LABELS = [   // checked in this order, so "الرقم القومي لل
   ["father_national_id", /^الرقم القومي للاب/], ["mother_national_id", /^الرقم القومي للام/], ["national_id", /^الرقم القومي/],
   ["father_name", /^اسم الاب/], ["mother_name", /^اسم الام/], ["names", /^اسم الكشاف/],
   ["father_job", /^مهنه الاب/], ["mother_job", /^مهنه الام/], ["father_phone", /^رقم الاب/], ["mother_phone", /^رقم الام/], ["phone", /^رقم الكشاف/],
-  ["father_call_ok", /^\(?يحبذ الاتصال/], ["school", /^المدرسه/], ["school_year", /^السنه الدراسيه/], ["birthday", /^تاريخ الميلاد/],
+  ["father_call_ok", /^\(?يحبذ الاتصال/], ["school", /^المدرسه/], ["address", /^العنوان/], ["school_year", /^السنه الدراسيه/], ["birthday", /^تاريخ الميلاد/],
   ["joined_on", /^تاريخ الالتحاق/], ["notes", /^ملاحظات/], ["confession_father", /^اب الاعتراف/], ["_end", /^برجاء ارسال|^صوره حديثه/]];
 const AR_MON = ["يناير", "فبراير", "مارس", "ابريل", "مايو", "يونيو", "يوليو", "اغسطس", "سبتمبر", "اكتوبر", "نوفمبر", "ديسمبر"];
 function ppDate(v) {
@@ -1325,7 +1325,7 @@ function parseParents(text) {
   const out = {}, j = k => (raw[k] || []).join(" ").replace(/\s+/g, " ").trim();
   if (j("names")) { const a = ppAr(j("names")).trim(), e = ppEn(j("names")).trim(); if (a) out.name_ar = a; if (e) out.name = e; }
   ["father_name", "mother_name"].forEach(k => { const v = j(k); if (!v) return; const a = ppAr(v).trim(), e = ppEn(v).trim(); out[k] = a || v; if (a && e) out[k + "_en"] = e; });
-  ["school", "father_job", "mother_job", "notes"].forEach(k => { const v = j(k); if (v && !/^(لا|لا يوجد|لايوجد|-|—|no|none)$/i.test(AR_N(v))) out[k] = v; });
+  ["school", "address", "father_job", "mother_job", "notes"].forEach(k => { const v = j(k); if (v && !/^(لا|لا يوجد|لايوجد|-|—|no|none)$/i.test(AR_N(v))) out[k] = v; });
   ["national_id", "father_national_id", "mother_national_id"].forEach(k => { const v = AR_D(j(k)).replace(/\D/g, ""); if (v) out[k] = v; });
   ["phone", "father_phone", "mother_phone"].forEach(k => { const v = BAS.normPhone(j(k)); if (v.length === 11) out[k] = v; });
   ["birthday", "joined_on"].forEach(k => { const v = ppDate(j(k)); if (v) out[k] = v; });
@@ -1356,3 +1356,10 @@ BAS.viewPhoto = function (src) {
   const key = e => { if (e.key === "Escape") close(); };
   v.onclick = close; document.addEventListener("keydown", key); document.body.appendChild(v);
 };
+
+// English names: a capital after every space, as you type ("andrew attia" → "Andrew Attia"). Any box with data-cap.
+document.addEventListener("input", e => {
+  const el = e.target; if (!el || !el.matches || !el.matches("input[data-cap], textarea[data-cap]")) return;
+  const v = el.value, w = v.replace(/(^|[\s\-'])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+  if (w !== v) { const p = el.selectionStart; el.value = w; try { el.setSelectionRange(p, p); } catch (x) {} }
+});

@@ -92,7 +92,7 @@
         const p = BAS.profile;
         const waiting = TRANSFERS.find(x => x.status === "Pending");
         let h = '<div class="panel">' +
-            '<div class="field"><label for="pName">Full name</label><input id="pName" value="' + BAS.esc(p.full_name) + '"></div>' +
+            '<div class="field"><label for="pName">Full name</label><input id="pName" autocapitalize="words" data-cap value="' + BAS.esc(p.full_name) + '"></div>' +
             '<div class="field"><label>Email</label><input value="' + BAS.esc(BAS.user.email || "") + '" disabled></div>' +
             '<div class="grid2"><div class="field"><label>Stage</label><input value="' + BAS.esc(p.section_id ? BAS.sectionName(p.section_id) : "—") + '" disabled></div>' +
             '<div class="field"><label>Account</label><input value="' + (p.role === "admin" ? "Warehouse team" : "Leader") + " · " + BAS.esc(p.approval_status) + '" disabled></div></div>' +

@@ -250,7 +250,7 @@ async function intakeSheet() {
   const [lq, sq] = await Promise.all([supabaseClient.from("reg_links").select("*"), supabaseClient.from("reg_submissions").select("*").eq("status", "new").order("created_at")]);
   if (lq.error || sq.error) { o.innerHTML = '<div class="sheet"><div class="msg err">' + esc(BAS.errText(lq.error || sq.error)) + '</div><button class="btn line" onclick="document.getElementById(\'sheet\').hidden=true">' + esc(T("Close")) + "</button></div>"; return; }
   const L = {}; (lq.data || []).forEach(x => L[x.section_id] = x);
-  const SUBS = sq.data || [];
+  const ALLS = sq.data || [], DRAFTS = ALLS.filter(x => x.draft && x.roster_id), SUBS = ALLS.filter(x => !(x.draft && x.roster_id));
   const secs = BAS.sections.filter(x => x.is_active !== false);
   o.innerHTML = '<div class="sheet" style="max-width:720px"><h2>📥 ' + esc(T("Parents' forms")) + "</h2>" +
     '<p class="meta">' + esc(T("One link per stage. Send it in the stage's parents group. What they send waits here until you save it to the scout.")) + "</p>" +
@@ -260,6 +260,8 @@ async function intakeSheet() {
         '<span class="pill ' + (on ? "ok" : "mut") + '">' + esc(T(on ? "Open" : "Closed")) + "</span>" +
         '<button class="btn sm ' + (on ? "danger" : "gold") + '" data-lk="' + x.id + '" data-on="' + (on ? 0 : 1) + '">' + esc(T(on ? "Close it" : "Open it")) + "</button>" +
         (l ? '<button class="btn line sm" data-cp="' + esc(l.token) + '">📋 ' + esc(T("Copy link")) + '</button><a class="btn line sm" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent("برجاء تسجيل بيانات الكشاف من الرابط ده (مرحلة " + x.name_ar + "):\n" + formUrl(l.token)) + '">WhatsApp</a>' : "") + "</div>"; }).join("") +
+    (DRAFTS.length ? '<div class="group-title" style="margin-top:16px">💾 ' + esc(T("Drafts")) + " (" + DRAFTS.length + ")</div>" +
+      DRAFTS.map(x => { const sc = ALL.find(y => y.id === x.roster_id); return '<div class="row" style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line,#eee)"><div style="flex:1"><b dir="auto">' + esc(sc ? arN(sc) : x.data.name_ar || x.data.name || "?") + '</b><div class="meta">' + esc(secName(x.section_id)) + " · " + esc(BAS.fmtDate(x.updated_at || x.created_at)) + '</div></div><button class="btn gold sm" data-draft="' + x.id + '">' + esc(T("Open")) + "</button></div>"; }).join("") : "") +
     '<div class="group-title" style="margin-top:16px">📨 ' + esc(T("Waiting to be saved")) + " (" + SUBS.length + ")</div>" +
     (SUBS.length ? SUBS.map(x => '<div class="row" style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line,#eee)"><div style="flex:1"><b dir="auto">' + esc(x.data.name_ar || x.data.name || "?") + "</b>" + (x.data.name ? ' <span class="meta" dir="ltr">' + esc(x.data.name) + "</span>" : "") +
         '<div class="meta">' + esc(secName(x.section_id)) + " · " + esc(BAS.fmtDate(x.created_at)) + " · 📎 " + Object.keys(x.files || {}).length + '</div></div><button class="btn gold sm" data-sub="' + x.id + '">' + esc(T("Open")) + "</button></div>").join("")
@@ -273,6 +275,7 @@ async function intakeSheet() {
   });
   o.querySelectorAll("[data-cp]").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(formUrl(b.dataset.cp)); BAS.toast(T("Copied")); } catch (e) { prompt(T("Copy link"), formUrl(b.dataset.cp)); } });
   o.querySelectorAll("[data-sub]").forEach(b => b.onclick = () => subSheet(SUBS.find(x => x.id === Number(b.dataset.sub))));
+  o.querySelectorAll("[data-draft]").forEach(b => b.onclick = () => { const x = DRAFTS.find(y => y.id === Number(b.dataset.draft)), sc = ALL.find(y => y.id === x.roster_id); if (sc) regSheet(sc, x); });
 }
 // whose form is it? the stage's scouts, closest names first
 function subSheet(sub) {
@@ -318,6 +321,7 @@ function subSheet(sub) {
     intakeCount(); intakeSheet();
   };
 }
+const loadJs = (src, name) => window[name] ? Promise.resolve() : new Promise((ok, bad) => { const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc); });
 // a private copy of the papers in Google Drive ("BAS Backups/Scout papers/<stage>/<name>"), in the background
 async function driveCopy(p, list) {
   const tok = (await supabaseClient.auth.getSession()).data.session?.access_token; if (!tok) return;
@@ -342,17 +346,17 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
     if (f[2] === "year") return '<select id="' + id + '"><option value="">—</option>' + YEARS.concat(v && YEARS.indexOf(v) < 0 ? [v] : []).map(y => "<option" + (y === v ? " selected" : "") + ">" + esc(y) + "</option>").join("") + "</select>";
     if (f[2] === "area") return '<textarea id="' + id + '" rows="2" dir="auto">' + esc(v) + "</textarea>";
     if (f[2] === "father") return BAS.fatherField(id, v);
-    return '<input id="' + id + '" dir="auto" value="' + esc(v) + '">';
+    return '<input id="' + id + '" dir="auto"' + (/_en$/.test(f[0]) ? " data-cap" : "") + ' value="' + esc(v) + '">';
   };
   const PAP = BAS.REG.filter(f => f[2] === "file");
   o.innerHTML = '<div class="sheet" style="max-width:640px"><h2 dir="auto">📝 ' + esc(arN(p)) + '</h2><p class="meta">' + esc(T("Paste the parents' message, check the boxes, add the papers, then Save.")) + "</p>" +
     '<div class="panel" style="margin:10px 0"><label for="gPaste" style="display:block;margin-bottom:6px"><b>📋 ' + esc(T("Paste the parents' message")) + '</b></label><textarea id="gPaste" rows="5" dir="auto" style="width:100%;box-sizing:border-box" placeholder="اسم الكشاف/ …"></textarea>' +
     '<button class="btn line sm mt" id="gParse">' + esc(T("Fill the boxes from it")) + '</button><p class="meta" id="gPm"></p></div>' +
-    '<div class="field"><label>' + esc(T("English name (shows in attendance)")) + '</label><input id="g_name" dir="auto" value="' + esc(p.name || "") + '"></div>' +
+    '<div class="field"><label>' + esc(T("English name (shows in attendance)")) + '</label><input id="g_name" dir="auto" data-cap value="' + esc(p.name || "") + '"></div>' +
     F.map(f => f[0] === "h" ? '<div class="group-title" style="margin-top:14px">' + esc(T(f[1])) + "</div>" : '<div class="field"><label>' + esc(T(f[1])) + "</label>" + inp(f) + "</div>").join("") +
     '<div class="group-title" style="margin-top:14px">' + esc(T("Papers")) + "</div>" +
     PAP.map(f => '<div class="field"><label>' + esc(T(f[1])) + (p[f[0]] ? ' <span class="pill ok">✓ ' + esc(T("on file")) + "</span>" : "") + '</label><input type="file" accept="image/*" id="g_' + f[0] + '"></div>').join("") +
-    '<div id="gErr" class="msg err" hidden></div><div class="actions"><button class="btn gold" id="gGo">' + esc(T("Save")) + '</button><button class="btn line" id="gBk">' + esc(T("Back")) + "</button></div></div>";
+    '<div id="gErr" class="msg err" hidden></div><div class="actions"><button class="btn gold" id="gGo">' + esc(T("Save")) + '</button><button class="btn line" id="gDraft">💾 ' + esc(T("Save as draft")) + '</button><button class="btn line" id="gBk">' + esc(T("Back")) + "</button></div></div>";
   o.hidden = false; o.scrollTop = 0;
   let face = null;   // the cropped 4×6 face photo
   $("g_photo_path").insertAdjacentHTML("afterend", '<div id="gFace" class="meta"></div>');
@@ -365,6 +369,19 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
     } catch (e) { face = null; $("gFace").textContent = T("The photo tool didn't open. The photo will be saved as it is."); }
   };
   $("g_photo_path").onchange = () => { const file = $("g_photo_path").files[0]; if (file) cropFace(file); };
+  // papers: scan them (find the corners, flatten) as soon as they're picked
+  const SCAN = {}, PAPER_NAME = { birth_cert_path: "Birth certificate", id_front_path: "ID card front", id_back_path: "ID card back" };
+  const scanPaper = async (k, file) => {
+    try {
+      await loadJs("scan.js", "BASScan");
+      const b = await BASScan.open(file, T(PAPER_NAME[k]));
+      if (!b) return;
+      SCAN[k] = b; let box = $("gSc_" + k);
+      if (!box) { $("g_" + k).insertAdjacentHTML("afterend", '<div class="meta" id="gSc_' + k + '"></div>'); box = $("gSc_" + k); }
+      box.innerHTML = '<img src="' + URL.createObjectURL(b) + '" alt="" style="height:70px;border-radius:6px;margin-top:6px"> ✓ ' + esc(T("scanned"));
+    } catch (e) { BAS.toast(T("The scanner didn't open. The photo will be saved as it is."), "warn"); }
+  };
+  Object.keys(PAPER_NAME).forEach(k => { $("g_" + k).onchange = () => { const f = $("g_" + k).files[0]; if (f) scanPaper(k, f); }; });
   $("gBk").onclick = () => personSheet(p);
   const fill = got => {
     let n = 0, mark = el => { el.style.outline = "2px solid var(--gold, #e3b31c)"; n++; };
@@ -388,7 +405,7 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
     const d = Object.assign({}, sub.data); if (d.confession_father) d.confession_father = BAS.ppFather(d.confession_father);
     if (d.name && /[A-Za-z]/.test(p.name || "") && p.name !== d.name) d.name = undefined;
     const n = fill(Object.fromEntries(Object.entries(d).filter(x => x[1] != null && x[1] !== "")));
-    $("gPm").textContent = "📥 " + T("From the parents' form") + ": " + n + " " + T("boxes filled. Check them, then press Save.");
+    $("gPm").textContent = (sub.draft ? "💾 " + T("Draft from") + " " + BAS.fmtDate(sub.updated_at || sub.created_at) : "📥 " + T("From the parents' form")) + ": " + n + " " + T("boxes filled. Check them, then press Save.");
     $("gPaste").closest(".panel").querySelector("textarea").hidden = true; $("gParse").hidden = true;
     for (const [k, path] of Object.entries(sub.files || {})) {
       supabaseClient.storage.from("intake").download(path).then(r => {
@@ -397,9 +414,31 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
         el.insertAdjacentHTML("afterend", '<div class="meta" id="gPre_' + k + '"><img src="' + URL.createObjectURL(r.data) + '" alt="" style="width:70px;height:70px;object-fit:cover;border-radius:6px;margin-top:6px"> 📎 ' + esc(T("from the parents' form")) +
           (k === "photo_path" ? ' <button type="button" class="btn line sm" id="gCrop">✂️ ' + esc(T("Crop the face")) + "</button>" : "") + "</div>");
         if (k === "photo_path") $("gCrop").onclick = () => cropFace(r.data);
+        else { $("gPre_" + k).insertAdjacentHTML("beforeend", ' <button type="button" class="btn line sm" data-scan="' + k + '">📐 ' + esc(T("Scan")) + "</button>"); $("gPre_" + k).querySelector("[data-scan]").onclick = () => scanPaper(k, r.data); }
       });
     }
   }
+  // a draft: keep what's typed and the photos, without touching the scout's details yet
+  $("gDraft").onclick = async () => {
+    $("gErr").hidden = true; $("gDraft").disabled = true;
+    try {
+      const d = { name: $("g_name").value.trim() }, files = Object.assign({}, sub && sub.files || {}), gone = [];
+      for (const f of F) { if (f[0] === "h") continue; const el = $("g_" + f[0]); if (el && String(el.value).trim()) d[f[0]] = String(el.value).trim(); }
+      for (const f of PAP) {
+        const k = f[0], done = k === "photo_path" ? face : SCAN[k], picked = $("g_" + k).files[0];
+        if (!done && !picked) continue;
+        const blob = done || await BAS.shrinkTo(picked, k === "photo_path" ? 1200 : 1400, 0.82);
+        const path = "draft/" + p.id + "/" + k.replace("_path", "") + "-" + Date.now() + ".jpg";
+        const up = await supabaseClient.storage.from("intake").upload(path, blob, { contentType: "image/jpeg" }); if (up.error) throw up.error;
+        if (files[k]) gone.push(files[k]); files[k] = path;
+      }
+      const r = await supabaseClient.rpc("reg_save_draft", { p_id: sub ? sub.id : null, p_section: p.section_id, p_roster: p.id, p_data: d, p_files: files });
+      if (r.error) throw r.error;
+      if (gone.length) supabaseClient.storage.from("intake").remove(gone).then(() => {});
+      intakeCount(); BAS.toast("💾 " + T("Draft saved. Nothing changed on the scout yet.")); personSheet(p);
+    } catch (e) { $("gErr").textContent = BAS.errText(e); $("gErr").hidden = false; }
+    if ($("gDraft")) $("gDraft").disabled = false;
+  };
   $("gGo").onclick = async () => {
     $("gErr").hidden = true; $("gGo").disabled = true;
     try {
@@ -414,8 +453,9 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
       if (d.mother_job && p.mother_works == null) d.mother_works = "true";
       const papers = {}, old = [], backups = [];
       for (const f of PAP) {
-        const file = $("g_" + f[0]).files[0] || PRE[f[0]] || (f[0] === "photo_path" && face); if (!file) continue;
-        const isFace = f[0] === "photo_path", blob = isFace ? (face || await BAS.shrinkTo(file, 800)) : await BAS.shrinkTo(file, 1400, 0.8);
+        const isFace = f[0] === "photo_path", done = isFace ? face : SCAN[f[0]];
+        const file = done || $("g_" + f[0]).files[0] || PRE[f[0]]; if (!file) continue;
+        const blob = done ? (isFace ? done : await BAS.shrinkTo(done, 1400, 0.8)) : isFace ? await BAS.shrinkTo(file, 800) : await BAS.shrinkTo(file, 1400, 0.8);
         const path = p.section_id + "/" + p.id + (isFace ? "-" : "/" + f[0].replace("_path", "") + "-") + Date.now() + ".jpg";
         const up = await supabaseClient.storage.from(isFace ? "people" : "docs").upload(path, blob, { contentType: "image/jpeg" });
         if (up.error) throw up.error;
@@ -448,7 +488,7 @@ async function personSheet(p) {
     else if (f[2] === "nid") inp = '<input id="' + id + '" inputmode="numeric" maxlength="14" placeholder="14 numbers" dir="ltr" value="' + esc(v || "") + '">';
     else if (f[2] === "area") inp = '<textarea id="' + id + '" rows="2" dir="auto">' + esc(v || "") + "</textarea>";
     else if (f[2] === "father") inp = BAS.fatherField(id, v);
-    else inp = '<input id="' + id + '"' + (f[2] === "tel" ? ' type="tel" inputmode="numeric" maxlength="11" placeholder="01xxxxxxxxx"' : ' dir="auto"') + ' value="' + esc(v || "") + '">';
+    else inp = '<input id="' + id + '"' + (/_en$/.test(f[0]) ? " data-cap" : "") + (f[2] === "tel" ? ' type="tel" inputmode="numeric" maxlength="11" placeholder="01xxxxxxxxx"' : ' dir="auto"') + ' value="' + esc(v || "") + '">';
     return '<div class="field"><label>' + esc(T(f[1])) + "</label>" + (f[2] === "tel" ? '<div class="phrow">' + inp + tel(v) + "</div>" : inp) + "</div>";
   };
   o.innerHTML = '<div class="sheet" style="max-width:600px"><div class="pd-top"><div class="pd-photo" id="rPh">' + (p.photo_path ? "" : "<span>" + esc((p.name || "?").trim().charAt(0)) + "</span>") + "</div>" +
@@ -457,7 +497,7 @@ async function personSheet(p) {
     (p.check_note ? '<div class="msg warn chkbox"><b>✱ ' + esc(T("Needs checking")) + '</b><br><span dir="auto">' + esc(p.check_note) + "</span>" +
       (ed ? '<br><button class="btn ok sm" id="rChk" style="margin-top:8px">✓ ' + esc(T("Checked, remove the ✱")) + "</button>" : "") + "</div>" : "") +
     '<div class="panel">' + (ed ? '<div class="grid2"><div class="field"><label>' + esc(T("Arabic name")) + '</label><input id="r_name_ar" dir="rtl" value="' + esc(p.name_ar || "") + '"></div>' +
-      '<div class="field"><label>' + esc(T("English name (shows in attendance)")) + '</label><input id="r_name" dir="auto" value="' + esc(p.name) + '"></div></div>' : "") +
+      '<div class="field"><label>' + esc(T("English name (shows in attendance)")) + '</label><input id="r_name" dir="auto" data-cap value="' + esc(p.name) + '"></div></div>' : "") +
     '<div class="grid2 rec-grid">' + pf(p).map(input).join("") + "</div>" +
     (p.notes ? '<p class="meta">📝 ' + esc(p.notes) + "</p>" : "") +
     (CAN_EDIT ? "" : '<p class="meta">🔒 ' + esc(T("Only the people chosen by the warehouse team can change these details.")) + "</p>") + "</div>" +
@@ -472,7 +512,10 @@ async function personSheet(p) {
     '<div class="panel"><h3>🕘 ' + esc(T("Changes")) + '</h3><div id="rHist" class="meta">…</div></div></div>';
   o.hidden = false;
   $("rClose").onclick = () => { o.hidden = true; };
-  if ($("rReg")) $("rReg").onclick = () => regSheet(p);
+  if ($("rReg")) $("rReg").onclick = async () => {
+    const q = await supabaseClient.from("reg_submissions").select("*").eq("roster_id", p.id).eq("status", "new").order("id", { ascending: false }).limit(1);
+    regSheet(p, (q.data || [])[0]);
+  };
   if ($("rDel")) $("rDel").onclick = async () => {
     const code = await BAS.askCode(T("Delete") + " " + arN(p) + " " + T("forever?") + " " + T("Their attendance goes with them to Team › Deleted."));
     if (!code) return;
