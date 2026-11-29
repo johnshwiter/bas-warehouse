@@ -1255,9 +1255,9 @@ BAS.codeWorked = async function () {
 // ---------- Registration details: the form sent to the parents' groups (filled in Group records by the warehouse team) ----------
 (function () {
 const REG = [
-  ["h", "The scout"], ["name_ar", "Arabic name"], ["phone", "Scout's phone (if they have one)", "tel"], ["school", "School"], ["address", "Address", "area"], ["school_year", "School year", "year"], ["birthday", "Birthday", "date"], ["national_id", "National ID", "nid"], ["job", "Their work (if they work)"],
+  ["h", "The scout"], ["name_ar", "Arabic name"], ["phone", "Scout's phone (if they have one)", "tel"], ["school", "School"], ["address", "Address", "area"], ["school_year", "School year", "year"], ["birthday", "Birthday", "date"], ["national_id", "National ID", "nid"], ["works", "Do they work?", "yn"], ["job", "Their work"],
   ["h", "Father"], ["father_name", "Father's full name"], ["father_name_en", "Father's name in English"], ["father_job", "Father's job"], ["father_phone", "Father's phone", "tel"], ["father_call_ok", "OK to call the father? (busy most of the time → No)", "yn"], ["father_national_id", "Father's national ID", "nid"],
-  ["h", "Mother"], ["mother_name", "Mother's full name"], ["mother_name_en", "Mother's name in English"], ["mother_job", "Mother's job (if she works)"], ["mother_phone", "Mother's phone", "tel"], ["mother_national_id", "Mother's national ID", "nid"],
+  ["h", "Mother"], ["mother_name", "Mother's full name"], ["mother_name_en", "Mother's name in English"], ["mother_works", "Does the mother work?", "yn"], ["mother_job", "Mother's job"], ["mother_phone", "Mother's phone", "tel"], ["mother_national_id", "Mother's national ID", "nid"],
   ["h", "Other"], ["joined_on", "Joined the scouts on (if known)", "date"], ["notes", "Notes on dealing with the scout", "area"], ["confession_father", "Confession father", "father"],
   ["h", "Papers"], ["photo_path", "A recent face photo (4×6, white background is fine)", "file"], ["birth_cert_path", "Birth certificate", "file"], ["id_front_path", "ID card: front", "file"], ["id_back_path", "ID card: back", "file"]];
 function shrinkTo(file, max, q) {
@@ -1293,7 +1293,7 @@ function ppDate(v) {
 function ppYear(v) {
   const t = AR_N(v).toLowerCase().replace(/\s+/g, " ");
   if (/kg ?1|كي جي ?1|حضانه ?1/.test(t)) return "KG1"; if (/kg ?2|كي جي ?2|حضانه ?2/.test(t)) return "KG2";
-  if (/خريج|بيشتغل|يعمل/.test(t)) return "خريج / بيشتغل";
+  if (/خريج|بيشتغل|يعمل/.test(t)) return "خريج";
   const W = [[1, /\b1\b|اول|الاولي/], [2, /\b2\b|ثاني|تاني|الثانيه|تانيه/], [3, /\b3\b|ثالث|تالت|ثالثه|تالته/], [4, /\b4\b|رابع|رابعه/], [5, /\b5\b|خامس|خامسه/], [6, /\b6\b|سادس|سادسه|ساتت/]];
   const n = (W.find(w => w[1].test(t.replace(/(ابتدائي|اعدادي|ثانوي|جامعه|كليه)/g, " "))) || [])[0];
   if (!n) return "";
@@ -1330,6 +1330,7 @@ function parseParents(text) {
   ["phone", "father_phone", "mother_phone"].forEach(k => { const v = BAS.normPhone(j(k)); if (v.length === 11) out[k] = v; });
   ["birthday", "joined_on"].forEach(k => { const v = ppDate(j(k)); if (v) out[k] = v; });
   if (out.mother_job) out.mother_works = "true";
+  if (out.job) out.works = "true";
   const y = ppYear(j("school_year")); if (y) out.school_year = y;
   const c = AR_N(j("father_call_ok")).toLowerCase();
   if (/^(نعم|اه|ايوه|ايوا|yes|ok|ممكن)/.test(c)) out.father_call_ok = "true"; else if (/^(لا|لأ|no|مش)/.test(c)) out.father_call_ok = "false";
@@ -1363,3 +1364,27 @@ document.addEventListener("input", e => {
   const v = el.value, w = v.replace(/(^|[\s\-'])([a-z])/g, (m, a, b) => a + b.toUpperCase());
   if (w !== v) { const p = el.selectionStart; el.value = w; try { el.setSelectionRange(p, p); } catch (x) {} }
 });
+
+// "Does the mother work?" / "Do they work?": the job box only after Yes; once a job is written, the Yes is implied.
+// pfx: the boxes' id start ("r_", "g_"); gate: when the question applies at all (a graduate, for the scout)
+BAS.workLink = function (pfx, wk, jk, gate, gateEl) {
+  const w = document.getElementById(pfx + wk), j = document.getElementById(pfx + jk); if (!w || !j) return;
+  const fw = w.closest(".field") || w, fj = j.closest(".field") || j, had = !!String(j.value).trim();
+  if (had) w.value = "true";
+  const upd = () => {
+    const g = !gate || gate() || had;
+    fw.hidden = !g || (had && w.value === "true"); fj.hidden = !g || w.value !== "true";
+  };
+  w.addEventListener("change", () => { if (w.value !== "true") j.value = ""; upd(); });
+  if (gateEl) gateEl.addEventListener("change", upd);
+  upd();
+};
+// before saving: a job means "works"; "doesn't work" means no job
+BAS.workFix = function (d) {
+  [["works", "job"], ["mother_works", "mother_job"]].forEach(([w, j]) => {
+    if (d[j] != null && String(d[j]).trim()) d[w] = "true";
+    else if (d[w] === "false" && j in d) d[j] = "";
+  });
+  return d;
+};
+BAS.isGrad = y => /خريج|بيشتغل/.test(String(y || ""));

@@ -13,6 +13,9 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
+    // v31
+    "Do they work?": ["بيشتغل؟", "Travaille-t-il ?"], "Their work": ["شغلته", "Son travail"], "Mother's job": ["شغل الأم", "Travail de la mère"],
+    "The address is missing.": ["العنوان ناقص.", "L'adresse manque."],
     // v30
     "Save as draft": ["احفظ كمسودة", "Enregistrer le brouillon"], "Draft saved. Nothing changed on the scout yet.": ["المسودة اتحفظت. لسه ما اتغيرش حاجة في بيانات الكشاف.", "Brouillon enregistré. Rien n'a changé sur le scout."],
     "Draft from": ["مسودة من", "Brouillon du"], "Drafts": ["المسودات", "Brouillons"], "Scan": ["سكان", "Scanner"], "scanned": ["اتعملها سكان", "scanné"],

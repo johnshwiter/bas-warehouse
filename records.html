@@ -39,13 +39,13 @@
 "use strict";
 const $ = id => document.getElementById(id), esc = s => BAS.esc(s), T = x => BAS.tr ? BAS.tr(x) : x;
 const QS = new URLSearchParams(location.search);
-const YEARS = ["KG1", "KG2"].concat([1, 2, 3, 4, 5, 6].map(n => n + " ابتدائي"), [1, 2, 3].map(n => n + " إعدادي"), [1, 2, 3].map(n => n + " ثانوي"), [1, 2, 3, 4, 5].map(n => "جامعة " + n), ["خريج / بيشتغل"]);
+const YEARS = ["KG1", "KG2"].concat([1, 2, 3, 4, 5, 6].map(n => n + " ابتدائي"), [1, 2, 3].map(n => n + " إعدادي"), [1, 2, 3].map(n => n + " ثانوي"), [1, 2, 3, 4, 5].map(n => "جامعة " + n), ["خريج"]);
 let ALL = [], TAL = [], CAN_EDIT = false;
 const FIELDS = [
   ["national_id", "National ID", "nid"], ["scout_no", "Scout number"], ["birthday", "Birthday", "date"], ["school_year", "School year", "year"], ["school", "School"], ["address", "Address", "area"], ["confession_father", "أب الاعتراف", "father"],
-  ["phone", "Scout's phone", "tel"], ["job", "Their work (if they work)"], ["father_name", "Father's name"], ["father_name_en", "Father's name in English"], ["father_phone", "Father's phone", "tel"], ["father_job", "Father's job"],
+  ["phone", "Scout's phone", "tel"], ["works", "Do they work?", "yn"], ["job", "Their work"], ["father_name", "Father's name"], ["father_name_en", "Father's name in English"], ["father_phone", "Father's phone", "tel"], ["father_job", "Father's job"],
   ["father_call_ok", "OK to call the father?", "yn"], ["father_national_id", "Father's national ID", "nid"],
-  ["mother_name", "Mother's name"], ["mother_name_en", "Mother's name in English"], ["mother_phone", "Mother's phone", "tel"], ["mother_job", "Mother's job"], ["mother_works", "Does the mother work?", "yn"], ["mother_national_id", "Mother's national ID", "nid"],
+  ["mother_name", "Mother's name"], ["mother_name_en", "Mother's name in English"], ["mother_phone", "Mother's phone", "tel"], ["mother_works", "Does the mother work?", "yn"], ["mother_job", "Mother's job"], ["mother_national_id", "Mother's national ID", "nid"],
   ["joined_on", "Joined the scouts on", "date"]];
 const LABEL = { merged: "Joined with", check_note: "Needs checking", name: "Name", photo_path: "Photo", is_active: "Archived / back", section_id: "Stage", tali3a_id: "Tali3a", added: "Added" };
 FIELDS.forEach(f => LABEL[f[0]] = f[1]);
@@ -384,6 +384,7 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
   Object.keys(PAPER_NAME).forEach(k => { $("g_" + k).onchange = () => { const f = $("g_" + k).files[0]; if (f) scanPaper(k, f); }; });
   $("gBk").onclick = () => personSheet(p);
   const fill = got => {
+    got = Object.assign({}, got); if (got.job && !got.works) got.works = "true"; if (got.mother_job && !got.mother_works) got.mother_works = "true";
     let n = 0, mark = el => { el.style.outline = "2px solid var(--gold, #e3b31c)"; n++; };
     for (const k in got) {
       if (k === "mother_works") continue;
@@ -393,8 +394,11 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
       if (el.tagName === "SELECT" && ![...el.options].some(x => x.value === String(got[k]))) continue;
       el.value = String(got[k]); mark(el);
     }
+    ["g_school_year", "g_works", "g_mother_works"].forEach(id => { const el = $(id); if (el) el.dispatchEvent(new Event("change")); });
     return n;
   };
+  BAS.workLink("g_", "works", "job", () => BAS.isGrad($("g_school_year").value), $("g_school_year"));
+  BAS.workLink("g_", "mother_works", "mother_job");
   $("gParse").onclick = () => {
     const n = fill(BAS.parseParents($("gPaste").value));
     $("gPm").textContent = n ? "✓ " + n + " " + T("boxes filled. Check them, add the photos, then press Save.") : T("I couldn't read anything from it. Paste the whole message as it came.");
@@ -450,7 +454,8 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
         if (v && f[2] === "tel" && BAS.normPhone(v).length !== 11) throw new Error("A phone number has to be 11 numbers: " + v);
         d[f[0]] = f[2] === "nid" ? AD(v) : v;
       }
-      if (d.mother_job && p.mother_works == null) d.mother_works = "true";
+      BAS.workFix(d);
+      if (!String(d.address || "").trim()) throw new Error("The address is missing.");
       const papers = {}, old = [], backups = [];
       for (const f of PAP) {
         const isFace = f[0] === "photo_path", done = isFace ? face : SCAN[f[0]];
@@ -541,9 +546,11 @@ async function personSheet(p) {
     if (error) return err(BAS.errText(error));
     BAS.toast(T("Saved")); await load(); personSheet(ALL.find(x => x.id === p.id));
   };
+  BAS.workLink("r_", "works", "job", () => BAS.isGrad($("r_school_year") && $("r_school_year").value), $("r_school_year"));
+  BAS.workLink("r_", "mother_works", "mother_job");
   if ($("rGo")) $("rGo").onclick = async () => {
     const d = { name: $("r_name").value, name_ar: $("r_name_ar").value };
-    pf(p).forEach(f => { d[f[0]] = $("r_" + f[0]).value; });
+    pf(p).forEach(f => { d[f[0]] = $("r_" + f[0]).value; }); BAS.workFix(d);
     $("rGo").disabled = true;
     const { error } = await supabaseClient.rpc("save_person", { p_id: p.id, p: d });
     $("rGo").disabled = false;

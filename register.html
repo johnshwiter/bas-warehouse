@@ -38,19 +38,19 @@
 <script>
 const $ = id => document.getElementById(id), esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const TOKEN = new URLSearchParams(location.search).get("k") || "";
-const YEARS = ["KG1", "KG2"].concat([1, 2, 3, 4, 5, 6].map(n => n + " ابتدائي"), [1, 2, 3].map(n => n + " إعدادي"), [1, 2, 3].map(n => n + " ثانوي"), [1, 2, 3, 4, 5].map(n => "جامعة " + n), ["خريج / بيشتغل"]);
+const YEARS = ["KG1", "KG2"].concat([1, 2, 3, 4, 5, 6].map(n => n + " ابتدائي"), [1, 2, 3].map(n => n + " إعدادي"), [1, 2, 3].map(n => n + " ثانوي"), [1, 2, 3, 4, 5].map(n => "جامعة " + n), ["خريج"]);
 const AD = t => String(t || "").replace(/[٠-٩]/g, c => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[۰-۹]/g, c => "۰۱۲۳۴۵۶۷۸۹".indexOf(c));
 // [key, label, type, required]
 const F = [
   ["h", "الكشاف"],
   ["name_ar", "اسم الكشاف بالعربي", "text", 1], ["name", "اسم الكشاف بالإنجليزي", "en", 1],
-  ["phone", "رقم موبايل الكشاف (لو عنده)", "tel"], ["school", "المدرسة", "text"], ["address", "العنوان", "text", 1], ["school_year", "السنة الدراسية", "year", 1],
+  ["phone", "رقم موبايل الكشاف (لو عنده)", "tel"], ["school", "المدرسة", "text"], ["address", "العنوان", "text", 1], ["school_year", "السنة الدراسية", "year", 1], ["works", "بيشتغل؟", "yn", 1], ["job", "شغلته إيه؟", "text", 1],
   ["birthday", "تاريخ الميلاد", "date", 1], ["national_id", "الرقم القومي للكشاف", "nid"],
   ["h", "الأب"],
   ["father_name", "اسم الأب كامل بالعربي", "text", 1], ["father_name_en", "اسم الأب كامل بالإنجليزي", "en", 1], ["father_job", "مهنة الأب", "text"], ["father_phone", "رقم الأب", "tel", 1],
   ["father_call_ok", "يحبذ الاتصال بالأب؟ (لو مشغول معظم الوقت اختار لا)", "yn", 1], ["father_national_id", "الرقم القومي للأب", "nid"],
   ["h", "الأم"],
-  ["mother_name", "اسم الأم كامل بالعربي", "text", 1], ["mother_name_en", "اسم الأم كامل بالإنجليزي", "en", 1], ["mother_job", "مهنة الأم (لو بتشتغل)", "text"], ["mother_national_id", "الرقم القومي للأم", "nid"], ["mother_phone", "رقم الأم", "tel"],
+  ["mother_name", "اسم الأم كامل بالعربي", "text", 1], ["mother_name_en", "اسم الأم كامل بالإنجليزي", "en", 1], ["mother_works", "الأم بتشتغل؟", "yn", 1], ["mother_job", "شغلانتها إيه؟", "text", 1], ["mother_national_id", "الرقم القومي للأم", "nid"], ["mother_phone", "رقم الأم", "tel"],
   ["h", "معلومات إضافية"],
   ["joined_on", "تاريخ الالتحاق بالكشافة (لو معروف)", "date"], ["notes", "ملاحظات للتعامل مع الكشاف إن وجد / لو في حالة مرضية / أو أي ملاحظات عامة", "area", 0, "هام جداً"], ["confession_father", "أب الاعتراف", "father", 1],
   ["h", "الصور"],
@@ -77,11 +77,20 @@ const FR = [["Athanas", "أثناسيوس"], ["Elia", "إيليا"], ["Augustin"
 const frAr = n => { const w = String(n).replace(/^Fr\.?\s*/i, "").split(/\s+/).map(x => (FR.find(f => new RegExp("^" + f[0], "i").test(x)) || [])[1] || x); return "أبونا " + w.join(" ") + " \u2068(" + n + ")\u2069"; };   // ⁨(…)⁩ keeps the English in one piece in Arabic text
 function form() {
   $("box").innerHTML = F.map(f => f[0] === "h" ? '<div class="group-title">' + esc(f[1]) + "</div>" :
-      '<div class="field"><label for="f_' + f[0] + '">' + esc(f[1]) + (f[3] ? ' <b class="must">*</b>' : "") + (f[4] ? ' <span class="imp">' + esc(f[4]) + "</span>" : "") + "</label>" + input(f) + "</div>").join("") +
+      '<div class="field" id="fd_' + f[0] + '"><label for="f_' + f[0] + '">' + esc(f[1]) + (f[3] ? ' <b class="must">*</b>' : "") + (f[4] ? ' <span class="imp">' + esc(f[4]) + "</span>" : "") + "</label>" + input(f) + "</div>").join("") +
     '<p class="meta">لازم صورة الوش، ومعاها شهادة الميلاد أو البطاقة وش وضهر.</p>' +
     '<div id="err" class="msg err" hidden></div><button class="btn gold big" id="go">إرسال</button><p class="meta" id="prog"></p>';
   F.filter(f => f[2] === "file").forEach(f => $("f_" + f[0]).onchange = e => { const t = $("f_" + f[0] + "T"), x = e.target.files[0]; t.hidden = !x; if (x) t.src = URL.createObjectURL(x); });
   $("go").onclick = send;
+  // "بيشتغل؟" only for a graduate; the job box only after نعم (same for the mother)
+  const yn = k => (document.querySelector('input[name="f_' + k + '"]:checked') || {}).value;
+  const work = () => {
+    const g = /خريج/.test($("f_school_year").value);
+    $("fd_works").hidden = !g; $("fd_job").hidden = !g || yn("works") !== "true";
+    $("fd_mother_job").hidden = yn("mother_works") !== "true";
+  };
+  $("box").addEventListener("change", e => { if (e.target && /^f_(school_year|works|mother_works)$/.test(e.target.id || e.target.name)) work(); });
+  work();
   const fs = $("f_confession_fatherS"); if (fs) fs.onchange = () => { const o = fs.value === "__o"; $("f_confession_father").hidden = !o; $("f_confession_father").value = o ? "" : fs.value; if (o) $("f_confession_father").focus(); };
 }
 function val(f) {
@@ -93,7 +102,7 @@ async function send() {
   $("err").hidden = true;
   const d = {};
   for (const f of F) {
-    if (f[0] === "h" || f[2] === "file") continue;
+    if (f[0] === "h" || f[2] === "file" || $("fd_" + f[0]).hidden) continue;   // questions that don't apply are skipped
     let v = val(f);
     if (f[3] && !v) return err("ناقص: " + f[1]);
     if (!v) continue;
