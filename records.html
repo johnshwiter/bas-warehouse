@@ -42,7 +42,7 @@ const QS = new URLSearchParams(location.search);
 const YEARS = ["KG1", "KG2"].concat([1, 2, 3, 4, 5, 6].map(n => n + " ابتدائي"), [1, 2, 3].map(n => n + " إعدادي"), [1, 2, 3].map(n => n + " ثانوي"), [1, 2, 3, 4, 5].map(n => "جامعة " + n), ["خريج"]);
 let ALL = [], TAL = [], CAN_EDIT = false;
 const FIELDS = [
-  ["national_id", "National ID", "nid"], ["scout_no", "Scout number"], ["birthday", "Birthday", "date"], ["school_year", "School year", "year"], ["school", "School"], ["address", "Address", "area"], ["confession_father", "أب الاعتراف", "father"],
+  ["national_id", "National ID", "nid"], ["birthday", "Birthday", "date"], ["school_year", "School year", "year"], ["school", "School"], ["address", "Address", "area"], ["confession_father", "أب الاعتراف", "father"],
   ["phone", "Scout's phone", "tel"], ["works", "Do they work?", "yn"], ["job", "Their work"], ["father_name", "Father's name"], ["father_name_en", "Father's name in English"], ["father_phone", "Father's phone", "tel"], ["father_job", "Father's job"],
   ["father_call_ok", "OK to call the father?", "yn"], ["father_national_id", "Father's national ID", "nid"],
   ["mother_name", "Mother's name"], ["mother_name_en", "Mother's name in English"], ["mother_phone", "Mother's phone", "tel"], ["mother_works", "Does the mother work?", "yn"], ["mother_job", "Mother's job"], ["mother_national_id", "Mother's national ID", "nid"],
@@ -469,7 +469,8 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
       for (const f of PAP) {
         const isFace = f[0] === "photo_path", done = isFace ? face : SCAN[f[0]];
         const file = done || $("g_" + f[0]).files[0] || PRE[f[0]]; if (!file) continue;
-        const blob = done ? (isFace ? done : await BAS.shrinkTo(done, 1400, 0.8)) : isFace ? await BAS.shrinkTo(file, 800) : await BAS.shrinkTo(file, 1400, 0.8);
+        let blob = done ? (isFace ? done : await BAS.shrinkTo(done, 1400, 0.8)) : isFace ? null : await BAS.shrinkTo(file, 1400, 0.8);
+        if (!blob) { try { await loadJs("photo.js", "BASPhoto"); blob = await BASPhoto.auto(file); } catch (e) { blob = await BAS.shrinkTo(file, 800); } }   // a face not cropped by hand: framed automatically
         const path = p.section_id + "/" + p.id + (isFace ? "-" : "/" + f[0].replace("_path", "") + "-") + Date.now() + ".jpg";
         const up = await supabaseClient.storage.from(isFace ? "people" : "docs").upload(path, blob, { contentType: "image/jpeg" });
         if (up.error) throw up.error;

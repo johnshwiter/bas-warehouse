@@ -13,7 +13,10 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
-    // v33
+    // v34
+    "asks to change the plan settings": ["طالب يغير إعدادات التحضير", "demande à changer les réglages"], "Approve": ["وافق", "Approuver"], "Turn down": ["ارفض", "Refuser"],
+    "Waiting for the warehouse team to approve your change": ["مستني فريق المخزن يوافق على التغيير", "En attente de l'accord de l'équipe"], "Ask to change": ["اطلب التغيير", "Demander le changement"],
+    "Sent to the warehouse team to approve.": ["اتبعت لفريق المخزن يوافق.", "Envoyé à l'équipe pour accord."], "Approved": ["اتوافق", "Approuvé"], "Turned down": ["اترفض", "Refusé"],
     "Edit the photo": ["عدّل الصورة", "Modifier la photo"], "Edit / scan again": ["عدّل / سكان تاني", "Modifier / rescanner"], "Add points": ["ضيف نقط", "Ajouter des points"],
     "Remove the points": ["شيل النقط", "Enlever les points"], "Flattening…": ["بيفردها…", "Aplatissement…"], "Drag the new dots onto the paper's bent edges.": ["اسحب النقط الجديدة على أطراف الورقة المعوجة.", "Placez les nouveaux points sur les bords courbés."],
     "Drag the yellow dots onto the corners. Paper curved? Press Add points and put them on the bent edges.": ["اسحب النقط الصفرا على الأركان. الورقة معوجة؟ دوس ضيف نقط وحطها على الأطراف المعوجة.", "Placez les points jaunes sur les coins. Papier courbé ? Ajoutez des points sur les bords."],

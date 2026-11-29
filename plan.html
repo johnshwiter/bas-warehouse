@@ -112,23 +112,38 @@ function qEditor() {
 // ---------- plan settings (warehouse team and the chosen account) ----------
 function settingsPanel() {
   const s = S();
-  return '<details class="panel plan-set"><summary>⚙️ ' + esc(T("Plan settings")) + "</summary>" +
+  const rq = s.plan_set_request, NM = { plan_days: "Due this many days before", plan_edit_hours: "Can be changed until (hours before it starts, 0 = until it starts)", plan_min_paras: "At least this many paragraphs", plan_remind_noplan: "Remind when a meeting has no plan yet", plan_comments: "Comments on plans" };
+  const yn = v => typeof v === "boolean" ? T(v ? "Yes" : "No") : v;
+  const diff = rq ? Object.keys(NM).filter(k => rq.data && String(rq.data[k]) !== String(s[k] == null ? "" : s[k])).map(k => "<li>" + esc(T(NM[k])) + ": <b>" + esc(yn(s[k])) + " → " + esc(yn(rq.data[k])) + "</b></li>").join("") : "";
+  const box = !rq ? "" : BAS.isAdmin()
+    ? '<div class="msg warn" style="margin-bottom:10px">📝 <b>' + esc(rq.by_name) + "</b> " + esc(T("asks to change the plan settings")) + ":<ul>" + (diff || "<li>—</li>") + '</ul><div class="actions" style="margin:6px 0 0"><button class="btn ok sm" id="psYes">' + esc(T("Approve")) + '</button><button class="btn line sm" id="psNo">' + esc(T("Turn down")) + "</button></div></div>"
+    : '<div class="msg" style="margin-bottom:10px">⏳ ' + esc(T("Waiting for the warehouse team to approve your change")) + ":<ul>" + (diff || "<li>—</li>") + "</ul></div>";
+  return '<details class="panel plan-set"' + (rq && BAS.isAdmin() ? " open" : "") + ' id="settings"><summary>⚙️ ' + esc(T("Plan settings")) + (rq ? " · 📝 1" : "") + "</summary>" + box +
     '<div class="grid2"><div class="field"><label>' + esc(T("Due this many days before")) + '</label><input type="number" min="0" max="14" id="psD" value="' + (s.plan_days == null ? 2 : s.plan_days) + '"></div>' +
     '<div class="field"><label>' + esc(T("Can be changed until (hours before it starts, 0 = until it starts)")) + '</label><input type="number" min="0" max="168" id="psH" value="' + (s.plan_edit_hours || 0) + '"></div>' +
     '<div class="field"><label>' + esc(T("At least this many paragraphs")) + '</label><input type="number" min="0" max="10" id="psP" value="' + (s.plan_min_paras == null ? 3 : s.plan_min_paras) + '"></div><div></div></div>' +
     '<label class="pick' + (s.plan_remind_noplan !== false ? " on" : "") + '"><input type="checkbox" id="psR"' + (s.plan_remind_noplan !== false ? " checked" : "") + "> " + esc(T("Remind when a meeting has no plan yet")) + "</label>" +
     '<label class="pick' + (s.plan_comments ? " on" : "") + '"><input type="checkbox" id="psC"' + (s.plan_comments ? " checked" : "") + "> " + esc(T("Comments on plans")) + "</label>" +
-    '<div class="actions"><button class="btn ok" id="psGo">' + esc(T("Save")) + "</button></div></details>";
+    '<div class="actions"><button class="btn ok" id="psGo">' + esc(T(BAS.isAdmin() ? "Save" : "Ask to change")) + "</button></div></details>";
 }
 function bindSettings() {
   if (!$("psGo")) return;
   ["psR", "psC"].forEach(id => $(id).onchange = () => $(id).closest(".pick").classList.toggle("on", $(id).checked));
   $("psGo").onclick = async () => {
     const v = { plan_days: Number($("psD").value), plan_edit_hours: Number($("psH").value), plan_min_paras: Number($("psP").value), plan_remind_noplan: $("psR").checked, plan_comments: $("psC").checked };
-    const { error } = await supabaseClient.rpc("save_plan_settings", { p: v });
+    const { data, error } = await supabaseClient.rpc("save_plan_settings", { p: v });
     if (error) return BAS.toast(BAS.errText(error), "err");
-    Object.assign(BAS.settings, v); BAS.toast(T("Saved"));
+    if (data === "requested") { BAS.settings.plan_set_request = { by_name: BAS.profile.full_name, data: v }; BAS.toast(T("Sent to the warehouse team to approve.")); }
+    else { Object.assign(BAS.settings, v); BAS.settings.plan_set_request = null; BAS.toast(T("Saved")); }
+    drawList();
   };
+  const answer = async ok => {
+    const { error } = await supabaseClient.rpc("answer_plan_settings", { p_ok: ok });
+    if (error) return BAS.toast(BAS.errText(error), "err");
+    if (ok) Object.assign(BAS.settings, BAS.settings.plan_set_request.data);
+    BAS.settings.plan_set_request = null; BAS.toast(T(ok ? "Approved" : "Turned down")); drawList();
+  };
+  if ($("psYes")) { $("psYes").onclick = () => answer(true); $("psNo").onclick = () => answer(false); }
 }
 
 // ---------- one plan ----------

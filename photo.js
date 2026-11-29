@@ -113,6 +113,14 @@
   }
 
   window.BASPhoto = {
+    // no screen: find the face and frame it exactly like the tool would (for photos saved without opening it)
+    async auto(file) {
+      const img = await fileToImg(file), base = work(img);
+      let box = null; try { box = await findFace(base); } catch (e) {}
+      const o = document.createElement("canvas"); o.width = OUT_W; o.height = OUT_H;
+      draw(o.getContext("2d"), OUT_W, OUT_H, base, frameFor(base, box));
+      return new Promise(ok => o.toBlob(ok, "image/jpeg", 0.88));
+    },
     async open(file) {
       const img = await fileToImg(file), base = work(img);
       const ov = document.createElement("div");

@@ -643,7 +643,13 @@ async function personSheet(p) {
   $("dPf").onchange = async () => {
     const f = $("dPf").files[0]; if (!f) return;
     try {
-      const blob = await shrink(f), path = SECID + "/" + p.id + "-" + Date.now() + ".jpg";
+      // the same face tool as Group records (gold circle, white background); if it can't open, frame it automatically
+      let blob = null;
+      try {
+        if (!window.BASPhoto) await new Promise((ok, bad) => { const sc = document.createElement("script"); sc.src = "photo.js"; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc); });
+        blob = await BASPhoto.open(f); if (!blob) { $("dPf").value = ""; return; }
+      } catch (e) { try { blob = await BASPhoto.auto(f); } catch (x) { blob = await shrink(f); } }
+      const path = SECID + "/" + p.id + "-" + Date.now() + ".jpg";
       const up = await supabaseClient.storage.from("people").upload(path, blob, { contentType: "image/jpeg" });
       if (up.error) throw up.error;
       if (p.photo_path) supabaseClient.storage.from("people").remove([p.photo_path]).then(() => {});
