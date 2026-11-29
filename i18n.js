@@ -13,6 +13,8 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
+    // v32
+    "College": ["الكلية", "Faculté"], "e.g. Engineering, Alexandria University": ["مثلاً: هندسة، جامعة الإسكندرية", "ex. Ingénierie, Université d'Alexandrie"],
     // v31
     "In the app": ["في الأبلكيشن", "Dans l'app"], "Put the face inside the gold circle.": ["حط الوش جوه الدايرة الصفرا.", "Placez le visage dans le cercle doré."],
     "Do they work?": ["بيشتغل؟", "Travaille-t-il ?"], "Their work": ["شغلته", "Son travail"], "Mother's job": ["شغل الأم", "Travail de la mère"],

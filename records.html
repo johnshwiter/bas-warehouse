@@ -51,7 +51,10 @@ const LABEL = { merged: "Joined with", check_note: "Needs checking", name: "Name
 FIELDS.forEach(f => LABEL[f[0]] = f[1]);
 // scout number only where the stage uses it (متقدم ورائدات, مرشح جوالة)
 const hasNo = sid => !!(BAS.allSections.find(s => s.id === sid) || {}).has_scout_no;
-const pf = p => FIELDS.filter(f => f[0] !== "scout_no" || hasNo(p.section_id) || p.scout_no);
+const KADA_KEEP = ["phone", "birthday", "national_id", "confession_father", "school"];
+const pf = p => p.role === "kada"
+  ? FIELDS.filter(f => KADA_KEEP.includes(f[0])).map(f => f[0] === "school" ? ["school", "College"].concat(f.slice(2)) : f)
+  : FIELDS.filter(f => f[0] !== "scout_no" || hasNo(p.section_id) || p.scout_no);
 
 const tName = id => (TAL.find(t => t.id === id) || {}).name || "";
 const secName = id => BAS.sectionName(id);
