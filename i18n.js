@@ -14,6 +14,7 @@
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
     // v31
+    "In the app": ["في الأبلكيشن", "Dans l'app"], "Put the face inside the gold circle.": ["حط الوش جوه الدايرة الصفرا.", "Placez le visage dans le cercle doré."],
     "Do they work?": ["بيشتغل؟", "Travaille-t-il ?"], "Their work": ["شغلته", "Son travail"], "Mother's job": ["شغل الأم", "Travail de la mère"],
     "The address is missing.": ["العنوان ناقص.", "L'adresse manque."],
     // v30

@@ -3,6 +3,7 @@
 // BASPhoto.open(file) → Promise<Blob | null>   (null = cancelled)
 (function () {
   const OUT_W = 600, OUT_H = 900, RATIO = OUT_W / OUT_H;
+  const RING_Y = 0.42;   // the app shows the photo in a circle as wide as the photo, its middle at 42% from the top (bas.css .pd-photo: object-position 50% 26%)
   const T = x => (window.BAS && BAS.tr ? BAS.tr(x) : x), esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const loaded = {};
   const script = src => loaded[src] || (loaded[src] = new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => bad(new Error("load")); document.head.appendChild(s); }));
@@ -18,14 +19,35 @@
     const run = model => new Promise(async (ok) => {
       const fd = new window.FaceDetection({ locateFile: f => "/" + f });
       fd.setOptions({ model, minDetectionConfidence: 0.5 });
-      fd.onResults(r => ok((r.detections || []).map(d => d.boundingBox)));
+      fd.onResults(r => ok((r.detections || []).map(d => Object.assign({}, d.boundingBox, { lm: d.landmarks || [] }))));
       try { await fd.send({ image: cv }); } catch (e) { ok([]); }
       setTimeout(() => fd.close && fd.close(), 0);
     });
-    let b = await run("short"); if (!b.length) b = await run("full");
+    const runOn = (model, img) => new Promise(async (ok) => {
+      const fd = new window.FaceDetection({ locateFile: f => "/" + f });
+      fd.setOptions({ model, minDetectionConfidence: 0.5 });
+      fd.onResults(r => ok((r.detections || []).map(d => Object.assign({}, d.boundingBox, { lm: d.landmarks || [] }))));
+      try { await fd.send({ image: img }); } catch (e) { ok([]); }
+      setTimeout(() => fd.close && fd.close(), 0);
+    });
+    let b = await runOn("short", cv); if (!b.length) b = await runOn("full", cv);
     if (!b.length) return null;
     b.sort((x, y) => y.width * y.height - x.width * x.height);   // the biggest face
-    return b[0];
+    let f = b[0];
+    // look again, zoomed in on that face: on a wide photo the first look gets the size wrong
+    const W = cv.width, H = cv.height, S = Math.min(Math.max(W, H), Math.max(f.width * W, f.height * H) * 2.6);
+    const x0 = Math.max(0, Math.min(W - S, f.xCenter * W - S / 2)), y0 = Math.max(0, Math.min(H - S, f.yCenter * H - S / 2));
+    if (S < Math.max(W, H) * 0.8) {
+      const z = document.createElement("canvas"), side = Math.min(S, W, H); z.width = z.height = 512;
+      z.getContext("2d").drawImage(cv, x0, y0, side, side, 0, 0, 512, 512);
+      const b2 = await runOn("short", z);
+      if (b2.length) {
+        b2.sort((x, y) => y.width * y.height - x.width * x.height);
+        const g = b2[0], mx = v => (x0 + v * side) / W, my = v => (y0 + v * side) / H;
+        f = { xCenter: mx(g.xCenter), yCenter: my(g.yCenter), width: g.width * side / W, height: g.height * side / H, lm: (g.lm || []).map(p => ({ x: mx(p.x), y: my(p.y) })) };
+      }
+    }
+    return f;
   }
   async function whiteBg(cv) {
     await script("/selfie_segmentation.js");
@@ -73,8 +95,15 @@
   // the 4×6 frame around a face: face in the upper middle, room above the head, shoulders below
   function frameFor(cv, box) {
     if (!box) { const h = Math.min(cv.height, cv.width / RATIO); return { cx: cv.width / 2, cy: cv.height / 2, h }; }
-    const fh = box.height * cv.height, h = Math.max(fh * 1.9, 60);   // the face box is about half the photo, like a passport photo
-    return { cx: box.xCenter * cv.width, cy: box.yCenter * cv.height + h * 0.07, h };
+    // ruler = the distance between the eyes (the same for close and far photos): the app's circle ≈ 5 × that,
+    // centred a little below the eyes, so the head (with hair) fills the circle like a passport photo
+    const L = box.lm, W = cv.width, H = cv.height;
+    if (L && L.length >= 2) {
+      const ex = (L[0].x + L[1].x) / 2 * W, ey = (L[0].y + L[1].y) / 2 * H, eye = Math.hypot((L[0].x - L[1].x) * W, (L[0].y - L[1].y) * H);
+      if (eye > 4) { const D = eye * 5, h = D / RATIO; return { cx: ex, cy: ey + eye * 0.45 + (0.5 - RING_Y) * h, h }; }
+    }
+    const D = Math.max(box.width * W, box.height * H) * 1.15, h = Math.max(D / RATIO, 60);
+    return { cx: box.xCenter * W, cy: box.yCenter * H + D * 0.06 + (0.5 - RING_Y) * h, h };
   }
   function draw(ctx, W, H, src, f) {
     const w = f.h * RATIO, k = W / w;
@@ -89,7 +118,9 @@
       const ov = document.createElement("div");
       ov.className = "overlay"; ov.style.zIndex = 300;
       ov.innerHTML = '<div class="sheet" style="max-width:420px;text-align:center"><h2>🙂 ' + esc(T("Face photo")) + '</h2><p class="meta" id="phM">' + esc(T("Finding the face…")) + "</p>" +
-        '<canvas id="phC" width="300" height="450" style="width:240px;height:360px;border-radius:10px;border:1px solid var(--line, #ccc);touch-action:none;cursor:grab;background:#fff"></canvas>' +
+        '<div style="display:flex;gap:14px;align-items:center;justify-content:center"><canvas id="phC" width="300" height="450" style="width:240px;height:360px;border-radius:10px;border:1px solid var(--line, #ccc);touch-action:none;cursor:grab;background:#fff"></canvas>' +
+        '<div style="text-align:center"><canvas id="phP" width="160" height="160" style="width:80px;height:80px;border-radius:50%;border:3px solid #e3b31c;background:#fff;display:block"></canvas><div class="meta" style="margin-top:4px">' + esc(T("In the app")) + "</div></div></div>" +
+        '<p class="meta" style="margin:6px 0 0">' + esc(T("Put the face inside the gold circle.")) + "</p>" +
         '<div class="field" style="margin-top:8px"><label>🔍 ' + esc(T("Zoom")) + '</label><input type="range" id="phZ" min="0.25" max="3" step="0.01" value="1"></div>' +
         '<p class="meta">' + esc(T("Drag the photo to move it.")) + "</p>" +
         '<div class="actions" style="justify-content:center"><button class="btn line" id="phW">⚪ ' + esc(T("White background")) + '</button><button class="btn line" id="phO" hidden>↩ ' + esc(T("Original background")) + "</button></div>" +
@@ -97,7 +128,18 @@
       document.body.appendChild(ov); ov.hidden = false;
       const $ = id => ov.querySelector("#" + id), c = $("phC"), ctx = c.getContext("2d");
       let src = base, f = frameFor(base, null), h0 = f.h, saved = null;
-      const paint = () => draw(ctx, c.width, c.height, src, f);
+      const pv = $("phP"), pctx = pv.getContext("2d");
+      const paint = () => {
+        draw(ctx, c.width, c.height, src, f);
+        // the circle the app will show: dim outside it, gold ring on it
+        const r = c.width / 2, cy = c.height * RING_Y;
+        ctx.save(); ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.beginPath(); ctx.rect(0, 0, c.width, c.height); ctx.arc(r, cy, r - 1, 0, Math.PI * 2, true); ctx.fill("evenodd");
+        ctx.setLineDash([8, 6]); ctx.lineWidth = 3; ctx.strokeStyle = "#e3b31c"; ctx.beginPath(); ctx.arc(r, cy, r - 2, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+        // the round preview: the same circle, from a clean copy
+        const full = document.createElement("canvas"); full.width = 300; full.height = 450; draw(full.getContext("2d"), 300, 450, src, f);
+        pctx.fillStyle = "#fff"; pctx.fillRect(0, 0, pv.width, pv.height);
+        pctx.drawImage(full, 0, 450 * RING_Y - 150, 300, 300, 0, 0, pv.width, pv.height);
+      };
       paint();
       findFace(base).then(box => {
         f = frameFor(base, box); h0 = f.h; $("phZ").value = 1; paint();
