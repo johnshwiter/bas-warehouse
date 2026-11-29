@@ -37,11 +37,34 @@
     });
     const o = document.createElement("canvas"); o.width = cv.width; o.height = cv.height;
     const g = o.getContext("2d");
-    // the mask is small (256 px): blow it up smoothly, soften the steps, then make it solid inside / clear outside
+    // the mask is small (256 px): blow it up smoothly, cut it clean, pull the edge a little inside the person
+    // (so none of the old background is left as an outline), then soften only the last pixel or two
+    const W = o.width, H = o.height;
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
-    g.filter = "blur(" + Math.max(2, Math.round(o.width / 120)) + "px)"; g.drawImage(mask, 0, 0, o.width, o.height); g.filter = "none";
-    const id = g.getImageData(0, 0, o.width, o.height), d = id.data;
-    for (let i = 0; i < d.length; i += 4) { const c = Math.max(d[i], d[i + 3]) / 255, t = Math.min(1, Math.max(0, (c - 0.45) / 0.35)); d[i + 3] = Math.round(t * t * (3 - 2 * t) * 255); }
+    g.filter = "blur(" + Math.max(2, Math.round(W / 150)) + "px)"; g.drawImage(mask, 0, 0, W, H); g.filter = "none";
+    let id = g.getImageData(0, 0, W, H), d = id.data, A = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) A[i] = Math.max(d[i * 4], d[i * 4 + 3]) / 255 > 0.5 ? 1 : 0;
+    const erode = (S, e) => {   // shrink a 0/1 mask by e px (min over a square)
+      const B = new Float32Array(W * H), R = new Float32Array(W * H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let m = 1; for (let k = -e; k <= e && m; k++) { const xx = x + k; if (xx >= 0 && xx < W) m = Math.min(m, S[y * W + xx]); } B[y * W + x] = m; }
+      for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { let m = 1; for (let k = -e; k <= e && m; k++) { const yy = y + k; if (yy >= 0 && yy < H) m = Math.min(m, B[yy * W + x]); } R[y * W + x] = m; }
+      return R;
+    };
+    // the old background's colour: the average of what the model says is background
+    const px = cv.getContext("2d").getImageData(0, 0, W, H).data; let br = 0, bgc = 0, bb = 0, bn = 0;
+    for (let i = 0; i < W * H; i += 3) if (!A[i]) { br += px[i * 4]; bgc += px[i * 4 + 1]; bb += px[i * 4 + 2]; bn++; }
+    const e = Math.max(3, Math.round(W / 110)), inner = erode(A, e * 4);
+    A = erode(A, e);
+    if (bn > 100) {   // near the edge, anything that is still the background's colour goes too (gaps in hair)
+      br /= bn; bgc /= bn; bb /= bn;
+      for (let i = 0; i < W * H; i++) if (A[i] && !inner[i] && Math.hypot(px[i * 4] - br, px[i * 4 + 1] - bgc, px[i * 4 + 2] - bb) < 70) A[i] = 0;
+    }
+    for (let i = 0; i < W * H; i++) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255; d[i * 4 + 3] = A[i] * 255; }
+    g.putImageData(id, 0, 0);
+    const soft = document.createElement("canvas"); soft.width = W; soft.height = H;
+    const sg = soft.getContext("2d"); sg.filter = "blur(" + Math.max(1, Math.round(W / 400)) + "px)"; sg.drawImage(o, 0, 0);
+    g.clearRect(0, 0, W, H); g.drawImage(soft, 0, 0);
+    id = g.getImageData(0, 0, W, H);
     g.putImageData(id, 0, 0);
     g.globalCompositeOperation = "source-in"; g.drawImage(cv, 0, 0);
     g.globalCompositeOperation = "destination-over"; g.fillStyle = "#fff"; g.fillRect(0, 0, o.width, o.height);
