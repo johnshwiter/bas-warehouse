@@ -1388,3 +1388,19 @@ BAS.workFix = function (d) {
   return d;
 };
 BAS.isGrad = y => /خريج|بيشتغل/.test(String(y || ""));
+
+// round face photos in lists: BAS.avatar(p) where the photo goes, then BAS.fillAvatars(box) once the list is on screen
+BAS._av = {};
+BAS.avatar = function (p) {
+  const ini = String(p.name || "?").trim().charAt(0).toUpperCase();
+  return '<span class="pav"' + (p.photo_path ? ' data-ph="' + this.esc(p.photo_path) + '"' : "") + ">" + this.esc(ini) + "</span>";
+};
+BAS.fillAvatars = async function (root) {
+  const els = [...(root || document).querySelectorAll(".pav[data-ph]")]; if (!els.length) return;
+  const now = Date.now(), need = [...new Set(els.map(e => e.dataset.ph).filter(k => !(this._av[k] && this._av[k].t > now)))];
+  for (let i = 0; i < need.length; i += 100) {
+    const r = await supabaseClient.storage.from("people").createSignedUrls(need.slice(i, i + 100), 3600);
+    (r.data || []).forEach(x => { if (x.signedUrl && x.path) this._av[x.path] = { u: x.signedUrl, t: now + 50 * 60000 }; });
+  }
+  els.forEach(e => { const a = this._av[e.dataset.ph]; if (a && !e.querySelector("img")) e.innerHTML = '<img src="' + this.esc(a.u) + '" alt="" loading="lazy">'; });
+};

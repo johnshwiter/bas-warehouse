@@ -407,8 +407,8 @@ function peopleView() {
   const tOpts = sel => '<option value="">No tali3a</option>' + TAL.map(t => '<option value="' + t.id + '"' + (t.id === sel ? " selected" : "") + ">" + esc(t.name) + "</option>").join("");
   const role = p => { const r = p.profile_id && ROLES[p.profile_id]; return r ? ' <span class="pill info">' + esc({ head: "قائد المرحلة", deputy: "نائب قائد المرحلة", assistant: "مساعد قائد المرحلة" }[r]) + "</span>" : ""; };
   // just the name; tap it (or Details) for everything else
-  const row = p => '<div class="person prow" data-p="' + p.id + '"><div><b>' + gTag(p.gender) + " " + esc(p.name) + "</b>" + chk(p) + star(p) + cake(p) + (p.profile_id ? ' <span class="pill mut">ACCOUNT</span>' : "") + role(p) +
-    (p.role !== "kada" && p.tali3a_id ? ' <small class="mut">' + esc(tName(p.tali3a_id)) + "</small>" : "") + (p.gender ? "" : ' <span class="pill warn">' + esc(T("boy / girl?")) + "</span>") + "</div>" +
+  const row = p => '<div class="person prow" data-p="' + p.id + '"><div class="pwho">' + BAS.avatar(p) + '<div><b>' + gTag(p.gender) + " " + esc(p.name) + "</b>" + chk(p) + star(p) + cake(p) + (p.profile_id ? ' <span class="pill mut">ACCOUNT</span>' : "") + role(p) +
+    (p.role !== "kada" && p.tali3a_id ? ' <small class="mut">' + esc(tName(p.tali3a_id)) + "</small>" : "") + (p.gender ? "" : ' <span class="pill warn">' + esc(T("boy / girl?")) + "</span>") + "</div></div>" +
     '<button class="btn line sm" data-det>' + esc(T("Details")) + "</button></div>";
   const K = kadaSorted(), A = ROSTER.filter(p => p.role !== "kada");
   const kadaAcc = K.filter(p => p.profile_id);
@@ -427,7 +427,7 @@ function peopleView() {
     '<button class="btn line" id="tNew">+ New tali3a</button></div></div>' +
     '<div><div class="actions" style="margin:0 0 8px"><input type="search" class="psearch" id="pq" placeholder="Search a name…" autocomplete="off" style="flex:1;margin:0">' + myTalBtn() + sortSel() + "</div>" +
     (ROSTER.length ? ordered().map(g => gTitle(g) + g.list.map(row).join("")).join("") : '<div class="empty">No scouts yet. Add them on the left.</div>') + "</div></div>";
-  $("view").innerHTML = h;
+  $("view").innerHTML = h; BAS.fillAvatars($("view"));
   if ($("pEmpty")) $("pEmpty").onclick = async () => {
     const code = await BAS.askCode(T("Delete the kada with no account, no details and no attendance in this stage") + " (" + empty.length + ")?");
     if (!code) return;
@@ -495,10 +495,10 @@ async function tali3aSheet(t) {
         '<p class="meta">' + esc(T("✓✓ = already was both this round.")) + " " + esc(T("When the time is up, the leaders of this tali3a get a reminder every week until you pick someone new.")) + '</p><button class="btn gold sm" id="aSet">' + esc(T("Save")) + "</button>") +
     "</div>" +
     '<div class="panel"><h3>' + esc(T("Scouts in this tali3a")) + " (" + mem.length + ")</h3>" +
-    (mem.length ? mem.map(p => '<div class="person prow" data-tp="' + p.id + '"><div><b>' + gTag(p.gender) + " " + esc(p.name) + "</b>" + chk(p) + star(p) + cake(p) + '</div><button class="btn line sm" data-trm="' + p.id + '" title="' + esc(T("Take out of the tali3a")) + '">✕</button></div>').join("") : '<div class="empty">—</div>') +
+    (mem.length ? mem.map(p => '<div class="person prow" data-tp="' + p.id + '"><div class="pwho">' + BAS.avatar(p) + "<div><b>" + gTag(p.gender) + " " + esc(p.name) + "</b>" + chk(p) + star(p) + cake(p) + '</div></div><button class="btn line sm" data-trm="' + p.id + '" title="' + esc(T("Take out of the tali3a")) + '">✕</button></div>').join("") : '<div class="empty">—</div>') +
     (others.length ? '<div class="actions"><div class="field" style="flex:1;margin:0"><select id="tAddSel"><option value="">' + esc(T("Add a scout…")) + "</option>" + others.map(p => '<option value="' + p.id + '">' + esc(p.name) + (p.tali3a_id ? " · " + esc(tName(p.tali3a_id)) : "") + "</option>").join("") + '</select></div><button class="btn gold sm" id="tAddGo">+ ' + esc(T("Add")) + "</button></div>" : "") +
     '</div><div class="actions"><button class="btn line" id="tBk">Back</button></div></div>';
-  o.hidden = false;
+  o.hidden = false; BAS.fillAvatars(o);
   o.onclick = e => { if (e.target === o) o.hidden = true; };
   $("tBk").onclick = () => { o.hidden = true; };
   $("tEd").onclick = () => { if (TALEDIT) TALEDIT(t); };
