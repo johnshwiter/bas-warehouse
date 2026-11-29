@@ -38,7 +38,7 @@
     small.getContext("2d").drawImage(cnv, 0, 0, small.width, small.height);
     const area = small.width * small.height, src = cv.imread(small), g = new cv.Mat();
     cv.cvtColor(src, g, cv.COLOR_RGBA2GRAY); cv.GaussianBlur(g, g, new cv.Size(5, 5), 0);
-    let best = null, bestA = area * 0.12;
+    let best = null, bestA = area * 0.12, bestC = null;
     const quad = c => {   // c: a contour → 4 points or null
       const hull = new cv.Mat(); cv.convexHull(c, hull, false, true);
       const peri = cv.arcLength(hull, true); let res = null;
@@ -56,7 +56,8 @@
         const c = cs.get(i), a0 = cv.contourArea(c);
         if (a0 > area * 0.08 && a0 < area * 0.98) {
           const q = quad(c);
-          if (q) { const m = cv.matFromArray(4, 1, cv.CV_32SC2, q.flatMap(p => [p.x, p.y])), a = cv.contourArea(m); m.delete(); if (a > bestA) { bestA = a; best = q; } }
+          if (q) { const m = cv.matFromArray(4, 1, cv.CV_32SC2, q.flatMap(p => [p.x, p.y])), a = cv.contourArea(m); m.delete();
+            if (a > bestA) { bestA = a; best = q; bestC = []; for (let j = 0; j < c.rows; j++) bestC.push({ x: c.data32S[j * 2], y: c.data32S[j * 2 + 1] }); } }
         }
         c.delete();
       }
@@ -68,7 +69,43 @@
       for (const inv of [false, true]) { const t = new cv.Mat(); cv.threshold(g, t, 0, 255, (inv ? cv.THRESH_BINARY_INV : cv.THRESH_BINARY) + cv.THRESH_OTSU); cv.morphologyEx(t, t, cv.MORPH_OPEN, kk); tryEdges(t); t.delete(); }
       kk.delete();
     } finally { src.delete(); g.delete(); }
-    return best ? order(best.map(p => ({ x: p.x / k, y: p.y / k }))) : null;
+    if (!best) return null;
+    const P = order(best.map(p => ({ x: p.x / k, y: p.y / k })));
+    return { P, E: bentEdges(P, bestC.map(p => ({ x: p.x / k, y: p.y / k }))) };
+  }
+  // the paper's own outline between its corners → points along each edge, so a bent paper is followed automatically
+  function bentEdges(P, C) {
+    const E = { top: [], right: [], bottom: [], left: [] }; if (!C || C.length < 12) return E;
+    const near = q => { let bi = 0, bd = Infinity; C.forEach((p, i) => { const d = Math.hypot(p.x - q.x, p.y - q.y); if (d < bd) { bd = d; bi = i; } }); return bi; };
+    const I = P.map(near), n = C.length;
+    const walk = (a, b, dir) => { const out = []; for (let i = a; i !== b; i = (i + dir + n) % n) out.push(C[i]); out.push(C[b]); return out; };
+    const path = (a, b) => {   // the way round from corner a to corner b that doesn't pass the other corners
+      const others = I.filter(x => x !== I[a] && x !== I[b]), f = walk(I[a], I[b], 1), r = walk(I[a], I[b], -1);
+      return others.some(o => f.indexOf(C[o]) > 0 && f.indexOf(C[o]) < f.length - 1) ? r : f;
+    };
+    const sample = (pts, A, B) => {   // up to 5 points, evenly along the outline; skipped if it's basically straight or looks wrong
+      if (pts.length < 3) return [];
+      const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+      const len = Math.hypot(B.x - A.x, B.y - A.y), tot = L[L.length - 1]; if (!len || tot > len * 1.35) return [];
+      const out = []; let maxDev = 0;
+      for (let k = 1; k <= 5; k++) { const want = tot * k / 6; let j = 0; while (j < L.length - 2 && L[j + 1] < want) j++;
+        const f = Math.min(1, Math.max(0, (want - L[j]) / ((L[j + 1] - L[j]) || 1))), p = { x: pts[j].x + (pts[j + 1].x - pts[j].x) * f, y: pts[j].y + (pts[j + 1].y - pts[j].y) * f }, dev = Math.abs((B.x - A.x) * (A.y - p.y) - (A.x - p.x) * (B.y - A.y)) / len; maxDev = Math.max(maxDev, dev); out.push({ x: p.x, y: p.y }); }
+      return maxDev > len * 0.008 && maxDev < len * 0.2 ? out : [];
+    };
+    E.top = sample(path(0, 1), P[0], P[1]); E.bottom = sample(path(3, 2), P[3], P[2]);
+    E.left = sample(path(0, 3), P[0], P[3]); E.right = sample(path(1, 2), P[1], P[2]);
+    return E;
+  }
+  // the "scanned" look: stretch the light and dark so the paper is clean and the writing is clear
+  function enhance(cnv) {
+    const g = cnv.getContext("2d"), id = g.getImageData(0, 0, cnv.width, cnv.height), d = id.data, H = new Uint32Array(256);
+    for (let i = 0; i < d.length; i += 4) H[(d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10 | 0]++;
+    const tot = d.length / 4; let lo = 0, hi = 255, acc = 0;
+    for (; lo < 255 && (acc += H[lo]) < tot * 0.01; lo++); acc = 0; for (; hi > 0 && (acc += H[hi]) < tot * 0.05; hi--);
+    if (hi - lo < 40) return cnv;
+    const k = 255 / (hi - lo);
+    for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) d[i + c] = Math.max(0, Math.min(255, (d[i + c] - lo) * k));
+    g.putImageData(id, 0, 0); return cnv;
   }
   // a tilted rectangle's real shape (Zhang & He, "whiteboard scanning"); null if it can't tell
   function trueRatio(P, u0, v0) {
@@ -150,14 +187,17 @@
       const img = await fileToImg(file); let base = work(img, 2200);
       const ov = document.createElement("div"); ov.className = "overlay"; ov.style.zIndex = 300;
       ov.innerHTML = '<div class="sheet" style="max-width:520px;text-align:center"><h2>📄 ' + esc(title || T("Scan the paper")) + '</h2><p class="meta" id="scM">' + esc(T("Finding the corners…")) + "</p>" +
-        '<div id="scW" style="position:relative;display:inline-block;touch-action:none;max-width:100%"><canvas id="scC" style="max-width:100%;max-height:58vh;display:block;border-radius:8px"></canvas><svg id="scS" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"></svg>' +
+        '<div id="scV" hidden><img id="scI" alt="" style="max-width:100%;max-height:60vh;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.2)">' +
+        '<div class="actions" style="justify-content:center"><button class="btn gold" id="scUse">✓ ' + esc(T("Use it")) + '</button><button class="btn line" id="scFix">✏️ ' + esc(T("Adjust")) + "</button></div></div>" +
+        '<div id="scEd"><div id="scW" style="position:relative;display:inline-block;touch-action:none;max-width:100%"><canvas id="scC" style="max-width:100%;max-height:58vh;display:block;border-radius:8px"></canvas><svg id="scS" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"></svg>' +
         '<canvas id="scL" width="240" height="240" hidden style="position:absolute;top:-10px;width:120px;height:120px;border-radius:50%;border:3px solid #e3b31c;box-shadow:0 4px 14px rgba(0,0,0,.4);pointer-events:none;background:#000"></canvas></div>' +
         '<p class="meta">' + esc(T("Drag the yellow dots onto the corners. Paper curved? Press Add points and put them on the bent edges.")) + "</p>" +
         '<div class="actions" style="justify-content:center;flex-wrap:wrap"><button class="btn line" id="scAdd">➕ ' + esc(T("Add points")) + '</button><button class="btn line" id="scClr" hidden>↺ ' + esc(T("Remove the points")) + '</button><button class="btn line" id="scR">↻ ' + esc(T("Turn")) + '</button><button class="btn line" id="scA">✨ ' + esc(T("Find again")) + "</button></div>" +
-        '<div class="actions" style="justify-content:center"><button class="btn gold" id="scOk">' + esc(T("Done")) + '</button><button class="btn line" id="scRaw">' + esc(T("Keep it as it is")) + '</button><button class="btn line" id="scNo">' + esc(T("Cancel")) + "</button></div></div>";
+        '<div class="actions" style="justify-content:center"><button class="btn gold" id="scOk">' + esc(T("Done")) + '</button><button class="btn line" id="scRaw">' + esc(T("Keep it as it is")) + '</button><button class="btn line" id="scNo">' + esc(T("Cancel")) + "</button></div></div>" +
+        '<div class="actions" style="justify-content:center" id="scV2" hidden><button class="btn line" id="scRaw2">' + esc(T("Keep it as it is")) + '</button><button class="btn line" id="scNo2">' + esc(T("Cancel")) + "</button></div></div>";
       document.body.appendChild(ov); ov.hidden = false;
       const $ = id => ov.querySelector("#" + id), c = $("scC"), svg = $("scS"), lp = $("scL"), lg = lp.getContext("2d");
-      let P = null, E = { top: [], right: [], bottom: [], left: [] }, cv = null;
+      let P = null, E = { top: [], right: [], bottom: [], left: [] }, cv = null, found = false;
       const inset = () => { const m = 0.06; return [{ x: base.width * m, y: base.height * m }, { x: base.width * (1 - m), y: base.height * m }, { x: base.width * (1 - m), y: base.height * (1 - m) }, { x: base.width * m, y: base.height * (1 - m) }]; };
       const all = () => P.map((p, i) => ({ p, k: "c", i })).concat(...["top", "right", "bottom", "left"].map(s => E[s].map((p, i) => ({ p, k: s, i }))));
       const draw = () => {
@@ -178,11 +218,16 @@
       };
       const auto = async () => {
         $("scM").textContent = T("Finding the corners…"); E = { top: [], right: [], bottom: [], left: [] };
-        try { cv = cv || await loadCv(); const f = findCorners(cv, base); P = f || inset(); $("scM").textContent = f ? T("Found it. Check the corners, then press Done.") : T("I couldn't find the paper. Drag the dots yourself."); }
+        try {
+          cv = cv || await loadCv(); const f = findCorners(cv, base);
+          found = !!f; if (f) { P = f.P; E = f.E; } else P = inset();
+          const bent = f && ["top", "right", "bottom", "left"].some(s => E[s].length);
+          $("scM").textContent = !f ? T("I couldn't find the paper. Drag the dots yourself.") : bent ? T("Found it, with its bends. Press Done (or fix a dot first).") : T("Found it. Check the corners, then press Done.");
+        }
         catch (e) { P = P || inset(); $("scM").textContent = T("The scanner didn't load. Drag the dots, or keep it as it is."); }
         draw();
       };
-      P = inset(); draw(); auto();
+      P = inset(); draw(); auto().then(() => { if (found) showResult(); });
       let drag = null;
       const pt = e => { const b = svg.getBoundingClientRect(); return { x: Math.min(base.width, Math.max(0, (e.clientX - b.left) / b.width * base.width)), y: Math.min(base.height, Math.max(0, (e.clientY - b.top) / b.height * base.height)) }; };
       svg.onpointerdown = e => {
@@ -204,16 +249,26 @@
       $("scR").onclick = () => { const H = base.height; base = rotate(base, 90); P = order(P.map(p => ({ x: H - p.y, y: p.x }))); E = { top: [], right: [], bottom: [], left: [] }; draw(); };
       $("scA").onclick = auto;
       const toBlob = cnv => new Promise(ok => cnv.toBlob(ok, "image/jpeg", 0.85));
+      const flat = async () => ["top", "right", "bottom", "left"].some(s => E[s].length) ? enhance(unwarp(base, P, E)) : enhance(flatten(cv = cv || await loadCv(), base, order(P)));
+      let ready = null;   // the automatic result, shown before the dots
+      const showResult = async () => {
+        $("scM").textContent = T("Flattening…"); await new Promise(r => setTimeout(r, 30));
+        try { ready = await toBlob(await flat()); } catch (e) { ready = null; return; }
+        $("scI").src = URL.createObjectURL(ready); $("scV").hidden = false; $("scV2").hidden = false; $("scEd").hidden = true;
+        $("scM").textContent = T("Scanned and flattened. Use it, or adjust if something's cut off.");
+      };
       return new Promise(ok => {
         const done = v => { ov.remove(); ok(v); };
-        $("scNo").onclick = () => done(null);
+        $("scNo").onclick = $("scNo2").onclick = () => done(null);
+        $("scUse").onclick = () => done(ready);
+        $("scFix").onclick = () => { $("scV").hidden = true; $("scV2").hidden = true; $("scEd").hidden = false; $("scM").textContent = T("Drag the yellow dots onto the corners. Paper curved? Press Add points and put them on the bent edges."); draw(); };
+        $("scRaw2").onclick = async () => done(await toBlob(work(base, 1400)));
         $("scRaw").onclick = async () => done(await toBlob(work(base, 1400)));
         $("scOk").onclick = async () => {
           $("scOk").disabled = true; $("scM").textContent = T("Flattening…");
           await new Promise(r => setTimeout(r, 30));
           try {
-            if (["top", "right", "bottom", "left"].some(s => E[s].length)) return done(await toBlob(unwarp(base, P, E)));
-            cv = cv || await loadCv(); done(await toBlob(flatten(cv, base, order(P))));
+            done(await toBlob(await flat()));
           } catch (e) { done(await toBlob(work(base, 1400))); }
         };
       });

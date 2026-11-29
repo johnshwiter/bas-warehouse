@@ -13,6 +13,9 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
+    // v36
+    "Use it": ["استخدمها", "Utiliser"], "Adjust": ["عدّل", "Ajuster"], "Scanned and flattened. Use it, or adjust if something's cut off.": ["اتعملها سكان واتفردت. استخدمها، أو عدّل لو حاجة مقصوصة.", "Scanné et aplati. Utilisez-le, ou ajustez si quelque chose est coupé."],
+    "Found it, with its bends. Press Done (or fix a dot first).": ["لقاها بالتعويجة بتاعتها. دوس تمام (أو صلّح نقطة الأول).", "Trouvé, avec ses courbes. Appuyez sur Terminé."],
     // v35
     "College / School": ["الكلية / المدرسة", "Faculté / École"],
     // v34
