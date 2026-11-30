@@ -13,6 +13,15 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
+    // v42
+    "Service preferences": ["رغبات الخدمة", "Vœux de service"], "The form is closed now.": ["الاستمارة مقفولة دلوقتي.", "Le formulaire est fermé."], "You sent it": ["إنت بعتها", "Envoyé"],
+    "You can change it until it closes.": ["تقدر تعدلها لحد ما تتقفل.", "Vous pouvez la modifier jusqu'à la fermeture."], "Save changes": ["احفظ التعديل", "Enregistrer"], "Send": ["ابعت", "Envoyer"], "Sent ✓": ["اتبعتت ✓", "Envoyé ✓"],
+    "Answered": ["ردوا", "Ont répondu"], "Not yet": ["لسه", "Pas encore"], "Stages": ["المراحل", "Étapes"], "1st choice": ["الاختيار الأول", "1er choix"], "2nd choice": ["الاختيار التاني", "2e choix"],
+    "Can help with": ["يقدروا يساعدوا في", "Peuvent aider pour"], "Download (Excel)": ["نزّلها (Excel)", "Télécharger (Excel)"], "Didn't fill it yet": ["لسه ما ملوهاش", "Pas encore rempli"],
+    "The form is open": ["الاستمارة مفتوحة", "Formulaire ouvert"], "The form is closed": ["الاستمارة مقفولة", "Formulaire fermé"], "🔒 Close the form": ["🔒 اقفل الاستمارة", "🔒 Fermer le formulaire"],
+    "🔓 Open the form (tells every kad)": ["🔓 افتح الاستمارة (هيوصل لكل القادة)", "🔓 Ouvrir (prévient tous les chefs)"], "The form": ["الاستمارة", "Le formulaire"], "Answers": ["الردود", "Réponses"],
+    "Close the form? Nobody can send or change answers after this.": ["تقفل الاستمارة؟ محدش هيقدر يبعت أو يعدل بعد كده.", "Fermer ? Plus personne ne pourra répondre ni modifier."],
+    "Open the form? Every kad gets a notification.": ["تفتح الاستمارة؟ كل القادة هيوصلهم إشعار.", "Ouvrir ? Chaque chef recevra une notification."], "is open": ["مفتوحة", "est ouvert"], "Fill it": ["املاها", "Remplir"],
     // v41
     "Home": ["الرئيسية", "Accueil"], "My next meeting": ["الاجتماع الجاي", "Ma prochaine réunion"], "Today": ["النهارده", "Aujourd'hui"], "Tomorrow": ["بكرة", "Demain"], "Leading": ["بيقود", "Mène"],
     "تحضير sent": ["التحضير اتبعت", "تحضير envoyé"], "تحضير written, not sent": ["التحضير مكتوب ولسه ما اتبعتش", "تحضير écrit, pas envoyé"], "تحضير not written yet": ["التحضير لسه ما اتكتبش", "تحضير pas encore écrit"],

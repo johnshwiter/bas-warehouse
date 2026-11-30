@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>رغبات الخدمة | BAS</title>
+<link rel="icon" href="logo.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#17196A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BAS">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<meta name="color-scheme" content="only light">
+<link rel="stylesheet" href="bas.css">
+<script>(function(){var t="light";try{t=localStorage.getItem("basTheme")==="dark"?"dark":"light"}catch(e){}document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content="only "+t})()</script>
+</head>
+<body>
+<main class="page narrow">
+  <div class="head"><div><p class="eyebrow" id="yr">رغبات الخدمة</p><h1 data-ar="رغبات <em>الخدمة</em>">Service <em>preferences</em></h1></div></div>
+  <div id="mgr"></div>
+  <div id="view"><div class="empty">Loading…</div></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="common.js"></script>
+<script src="i18n.js"></script>
+<script>
+"use strict";
+// رغبات الخدمة: every kad fills it once a year (they can change it while it's open).
+// The warehouse team, القائد العام and المساعدين open/close it and see the answers. Moving kada to new stages is done later, after the meeting.
+const $ = id => document.getElementById(id), esc = s => BAS.esc(s), T = x => BAS.tr ? BAS.tr(x) : x;
+const STAGES = ["براعم", "أشبال و زهرات", "كشاف و مرشدات", "متقدم و رائدات", "جوالة"];
+const HELP = ["Media", "Database & افتقاد", "قمصان", "علاقات عامة", "مخزن", "Other"];
+const Q = [["bothered", "إيه اللي ضايقك السنة دي؟"], ["liked", "إيه اللي عجبك السنة دي؟"], ["develop", "عايز تطور إيه في نفسك أو في الخدمة؟"], ["topics", "مواضيع عايزها تتناقش في اجتماع القادة"], ["comments", "أي تعليقات تانية"]];
+let F = {}, TAB = "form", ANS = null;
+const sel = (id, v, none) => '<select id="' + id + '"><option value="">' + esc(none) + "</option>" + STAGES.map(s => "<option" + (s === v ? " selected" : "") + ">" + esc(s) + "</option>").join("") + "</select>";
+function formView() {
+  const m = F.mine || {}, open = F.open;
+  if (!open && !F.mine) { $("view").innerHTML = '<div class="empty">🔒 ' + esc(T("The form is closed now.")) + "</div>"; return; }
+  const dis = open ? "" : " disabled";
+  $("view").innerHTML = (F.mine ? '<div class="msg ' + (open ? "info" : "") + '">✅ ' + esc(T("You sent it")) + " · " + esc(BAS.fmtDateTime(m.updated_at)) + (open ? " · " + esc(T("You can change it until it closes.")) : " · 🔒 " + esc(T("The form is closed now."))) + "</div>" : "") +
+    '<div class="panel" dir="rtl">' +
+    '<div class="field"><label>الاسم <b class="must">*</b></label><input id="sN" dir="auto" value="' + esc(m.name || F.name || "") + '"' + dis + "></div>" +
+    '<div class="grid2"><div class="field"><label>الاختيار الأول للمرحلة <b class="must">*</b></label>' + sel("sC1", m.choice1, "—") + '</div><div class="field"><label>الاختيار التاني للمرحلة</label>' + sel("sC2", m.choice2, "—") + "</div></div>" +
+    '<div class="field"><label>تقدر تساعد في إيه؟</label><div class="acc-ticks">' + HELP.map(h => '<label class="pick' + ((m.help || []).indexOf(h) >= 0 ? " on" : "") + '"><input type="checkbox" data-h="' + esc(h) + '"' + ((m.help || []).indexOf(h) >= 0 ? " checked" : "") + dis + "> " + esc(h === "Other" ? "حاجة تانية" : h) + "</label>").join("") + "</div>" +
+    '<input id="sHo" dir="auto" placeholder="اكتب الحاجة التانية" value="' + esc(m.help_other || "") + '"' + ((m.help || []).indexOf("Other") >= 0 ? "" : " hidden") + dis + "></div>" +
+    Q.map(q => '<div class="field"><label>' + esc(q[1]) + '</label><textarea id="s_' + q[0] + '" rows="3" dir="auto"' + dis + ">" + esc(m[q[0]] || "") + "</textarea></div>").join("") +
+    '<div id="sErr" class="msg err" hidden></div>' + (open ? '<button class="btn gold big" id="sGo">' + esc(T(F.mine ? "Save changes" : "Send")) + "</button>" : "") + "</div>";
+  document.querySelectorAll("[data-h]").forEach(c => c.onchange = () => { c.closest(".pick").classList.toggle("on", c.checked); if (c.dataset.h === "Other") $("sHo").hidden = !c.checked; });
+  if (!open) return;
+  $("sGo").onclick = async () => {
+    const d = { name: $("sN").value, choice1: $("sC1").value, choice2: $("sC2").value, help: [...document.querySelectorAll("[data-h]:checked")].map(c => c.dataset.h), help_other: $("sHo").value };
+    Q.forEach(q => { d[q[0]] = $("s_" + q[0]).value; });
+    if (!d.choice1) { $("sErr").textContent = "اختار المرحلة الأولى."; $("sErr").hidden = false; return; }
+    if (d.choice2 && d.choice2 === d.choice1) { $("sErr").textContent = "الاختيار التاني لازم يبقى مرحلة تانية."; $("sErr").hidden = false; return; }
+    $("sGo").disabled = true;
+    const { error } = await supabaseClient.rpc("svc_submit", { p: d });
+    $("sGo").disabled = false;
+    if (error) { $("sErr").textContent = BAS.errText(error); $("sErr").hidden = false; return; }
+    BAS.toast(T("Sent ✓")); load();
+  };
+}
+async function answersView() {
+  if (!ANS) { const { data, error } = await supabaseClient.rpc("svc_answers"); if (error) { $("view").innerHTML = '<div class="msg err">' + esc(BAS.errText(error)) + "</div>"; return; } ANS = data; }
+  const A = ANS.answers || [], M = ANS.missing || [];
+  const cnt = k => STAGES.map(s => [s, A.filter(a => a[k] === s).length]);
+  const bar = (n, max) => '<span class="sv-bar"><i style="width:' + (max ? Math.round(100 * n / max) : 0) + '%"></i></span>';
+  const c1 = cnt("choice1"), c2 = cnt("choice2"), mx = Math.max(1, ...c1.map(x => x[1]), ...c2.map(x => x[1]));
+  let h = '<div class="kpis"><div class="kpi ok"><p>' + esc(T("Answered")) + "</p><h3>" + A.length + '</h3></div><div class="kpi warn"><p>' + esc(T("Not yet")) + "</p><h3>" + M.length + "</h3></div></div>" +
+    '<div class="panel"><h3>' + esc(T("Stages")) + '</h3><table class="ltable sv-t"><tr><th></th><th>' + esc(T("1st choice")) + "</th><th>" + esc(T("2nd choice")) + "</th></tr>" +
+    STAGES.map((s, i) => "<tr><td>" + esc(s) + "</td><td>" + c1[i][1] + " " + bar(c1[i][1], mx) + "</td><td>" + c2[i][1] + " " + bar(c2[i][1], mx) + "</td></tr>").join("") + "</table>" +
+    '<h3 class="mt">' + esc(T("Can help with")) + "</h3><div class=\"meta\">" + HELP.map(x => esc(x === "Other" ? "حاجة تانية" : x) + ": <b>" + A.filter(a => (a.help || []).indexOf(x) >= 0).length + "</b>").join(" · ") + "</div>" +
+    '<div class="actions mt"><button class="btn line sm" id="sCsv">⬇ ' + esc(T("Download (Excel)")) + "</button></div></div>" +
+    A.map(a => '<div class="panel sv-a" dir="rtl"><div><b dir="auto">' + esc(a.name) + "</b> " + (a.stage ? '<small class="mut">' + esc(a.stage) + "</small>" : "") + '<small class="mut" style="float:left">' + esc(BAS.fmtDate(a.updated_at)) + "</small></div>" +
+      '<div class="meta">١: <b>' + esc(a.choice1 || "—") + "</b> · ٢: <b>" + esc(a.choice2 || "—") + "</b>" + ((a.help || []).length ? " · 🤝 " + esc(a.help.map(x => x === "Other" ? (a.help_other || "حاجة تانية") : x).join("، ")) : "") + "</div>" +
+      Q.filter(q => a[q[0]]).map(q => '<div class="sv-q"><small class="mut">' + esc(q[1]) + '</small><div dir="auto">' + esc(a[q[0]]) + "</div></div>").join("") + "</div>").join("") +
+    (M.length ? '<div class="panel"><h3>' + esc(T("Didn't fill it yet")) + " (" + M.length + ')</h3><div class="meta">' + M.map(x => "<bdi>" + esc(x.name) + "</bdi>" + (x.stage ? " <small>(" + esc(x.stage) + ")</small>" : "")).join("، ") + "</div></div>" : "");
+  $("view").innerHTML = h;
+  $("sCsv").onclick = () => {
+    const H = ["الاسم", "المرحلة دلوقتي", "الاختيار الأول", "الاختيار التاني", "يقدر يساعد في", "حاجة تانية"].concat(Q.map(q => q[1]), ["آخر تعديل"]);
+    const rows = A.map(a => [a.name, a.stage || "", a.choice1 || "", a.choice2 || "", (a.help || []).join("، "), a.help_other || ""].concat(Q.map(q => a[q[0]] || ""), [a.updated_at]));
+    const csv = "﻿" + [H].concat(rows).map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\r\n");
+    const u = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })), l = document.createElement("a"); l.href = u; l.download = "رغبات الخدمة " + ANS.year + ".csv"; l.click(); setTimeout(() => URL.revokeObjectURL(u), 2000);
+  };
+}
+function mgr() {
+  if (!F.can_manage) { $("mgr").innerHTML = ""; return; }
+  $("mgr").innerHTML = '<div class="panel"><div>' + (F.open ? "🔓 <b>" + esc(T("The form is open")) + "</b>" : "🔒 <b>" + esc(T("The form is closed")) + "</b>") + '</div><div class="actions" style="margin:8px 0 0;align-items:center">' +
+    '<input id="sY" value="' + esc(F.year) + '" style="max-width:140px" dir="ltr"' + (F.open ? " disabled" : "") + '><button class="btn ' + (F.open ? "line" : "gold") + ' sm" id="sOpen">' + esc(T(F.open ? "🔒 Close the form" : "🔓 Open the form (tells every kad)")) + "</button></div></div>" +
+    '<div class="tabs"><button class="tab' + (TAB === "form" ? " on" : "") + '" data-tb="form">' + esc(T("The form")) + '</button><button class="tab' + (TAB === "ans" ? " on" : "") + '" data-tb="ans">' + esc(T("Answers")) + "</button></div>";
+  $("sOpen").onclick = async () => {
+    if (!confirm(T(F.open ? "Close the form? Nobody can send or change answers after this." : "Open the form? Every kad gets a notification."))) return;
+    const { error } = await supabaseClient.rpc("svc_set", { p_open: !F.open, p_year: $("sY").value }); if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast(T("Saved ✓")); load();
+  };
+  document.querySelectorAll("[data-tb]").forEach(b => b.onclick = () => { TAB = b.dataset.tb; ANS = null; mgr(); draw(); });
+}
+function draw() { TAB === "ans" && F.can_manage ? answersView() : formView(); }
+async function load() {
+  const { data, error } = await supabaseClient.rpc("svc_form");
+  if (error || !data) { $("view").innerHTML = '<div class="msg err">' + esc(error ? BAS.errText(error) : "—") + "</div>"; return; }
+  F = data; $("yr").textContent = "رغبات الخدمة " + F.year; mgr(); draw();
+}
+(async function () {
+  await BAS.init("service");
+  if (!BAS.requireApproved()) return;
+  load();
+})();
+</script>
+</body>
+</html>

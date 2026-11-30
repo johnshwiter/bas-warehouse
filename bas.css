@@ -881,3 +881,7 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .home-k{margin:0}.home-b{margin:6px 0 0;padding-inline-start:18px;line-height:1.8}.home-b .today{font-weight:700;color:var(--gold-d,#a07a00)}
 .home-s td,.home-s th{white-space:nowrap}
 [data-theme="dark"] .home-big{color:var(--text)}
+
+/* v42: service preferences */
+.sv-bar{display:inline-block;width:70px;height:8px;background:var(--line);border-radius:4px;vertical-align:middle;overflow:hidden}.sv-bar i{display:block;height:100%;background:var(--gold)}
+.sv-t td{white-space:nowrap}.sv-q{margin-top:8px}.sv-a .meta{margin-top:4px}

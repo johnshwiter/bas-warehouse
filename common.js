@@ -148,7 +148,7 @@ const BAS = {
       G.push({ t: "", items: [["plan", "plan.html", "Meeting plans"], ["ohda", "ohda.html", "Camps & 3ohda"]].concat(this.allStages() ? [] : [["attendance", "attendance.html", "Attendance"]]).concat(this.groupRole() || this.allStages() || !this.canRecords() ? [] : [["records", "records.html", "Group records"]]) });
       G.push({ t: "More", items: [["s-news", "section.html#news", "Announcements"], ["profile", "profile.html", "Profile"], ["help", "help.html", "Help"]] });
     }
-    if (this.isApproved() && (mine || this.groupRole() || this.isAdmin())) G.unshift({ t: "", items: [["home", "home.html", "Home"]] });
+    if (this.isApproved() && (mine || this.groupRole() || this.isAdmin())) G.unshift({ t: "", items: [["home", "home.html", "Home"], ["service", "service.html", "رغبات الخدمة"]] });
     return G;
   },
   _badges: {},
@@ -176,6 +176,7 @@ const BAS = {
   },
   ICON_MORE: {
     home: '<path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
+    service: '<path d="M9 3h6v3H9z"/><rect x="4" y="5" width="16" height="16" rx="2"/><path d="m8 13 2 2 5-5"/>',
     plan: '<path d="M8 3h8v3H8z"/><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 11h8M8 15h5"/>',
     kada: '<circle cx="9" cy="7" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6 1.5 0 2.8.5 3.9 1.4"/><path d="m14 18 2 2 4-4"/>',
     records: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M13 13h5M13 16.5h5"/>',

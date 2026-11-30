@@ -84,6 +84,8 @@ function render(D) {
   const { data, error } = await supabaseClient.rpc("home_summary");
   if (error) { $("view").innerHTML = '<div class="msg err">' + esc(BAS.errText(error)) + "</div>"; return; }
   render(data || {});
+  const sv = await supabaseClient.rpc("svc_form");
+  if (!sv.error && sv.data && sv.data.open && !sv.data.mine) $("view").insertAdjacentHTML("afterbegin", '<div class="msg info">📝 <b>' + esc("رغبات الخدمة " + sv.data.year) + "</b> " + esc(T("is open")) + ' <a class="btn gold sm" href="service.html">' + esc(T("Fill it")) + "</a></div>");
 })();
 </script>
 </body>
