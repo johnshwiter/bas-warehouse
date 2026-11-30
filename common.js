@@ -1185,6 +1185,56 @@ BAS.detailsNudge = async function () {
   } catch (e) {}
 };
 
+// ---------- 🩹 medical kada (students or graduates): for the first-aid box ----------
+// the Yes/No set in Group records wins; empty = a guess from "College / School"
+(function () {
+  const n = t => String(t || "").toLowerCase().replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[\u064B-\u0652ـ]/g, "").replace(/[^a-z0-9\u0621-\u064A ]+/g, " ").replace(/\s+/g, " ").trim();
+  // whole words or parts of words that mean a medical field or a doctor's specialty
+  const WORDS = ["طب", "طبيب", "طبيبه", "دكتور", "صيدله", "صيدلي", "اسنان", "تمريض", "ممرض", "ممرضه", "علاج طبيعي", "مخ واعصاب", "اعصاب", "باطنه", "جراحه", "عظام", "نسا وتوليد", "جلديه", "انف واذن", "تخدير", "اشعه", "تحاليل", "بيطري",
+    "med", "medicine", "medical", "mbbch", "mbbs", "doctor", "pharmacy", "pharma", "pharmacist", "pharmaceutical", "saydla", "saydala", "sydla", "saidala", "dentistry", "dental", "dentist", "asnan", "nursing", "nurse", "tamrid", "tamreed", "physio", "physiotherapy", "physical therapy",
+    "neurology", "mo5 w a3sab", "a3sab", "surgery", "pediatrics", "cardiology", "orthopedics", "radiology", "anesthesia", "veterinary", "vet", "tebb", "teb", "tib", "kasr el aini", "pediatric"];
+  const W = WORDS.map(n);
+  const lev = (a, b) => { const m = a.length, k = b.length; if (Math.abs(m - k) > 1) return 9; const d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= k; j++) d[0][j] = j;
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= k; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][k]; };
+  BAS.medGuess = function (school) {
+    const s = n(school); if (!s) return false;
+    const words = s.split(" "), padded = " " + s + " ";
+    for (const w of W) {
+      if (w.indexOf(" ") > 0) { if (padded.indexOf(" " + w + " ") >= 0) return true; continue; }
+      for (const x of words) {
+        const y = x.replace(/^(ال|بال|وال|كليه)/, "");
+        if (x === w || y === w) return true;
+        if (w.length >= 5 && (lev(x, w) <= 1 || lev(y, w) <= 1)) return true;   // one letter wrong or missing, long words only
+      }
+    }
+    return false;
+  };
+  BAS.isMedical = p => p.medical === true ? true : p.medical === false ? false : BAS.medGuess(p.school);
+})();
+
+// ---------- siblings: found on their own (same father's/mother's phone or national ID) or linked by hand ----------
+// BAS.siblingsBox(el, scoutId, { edit: can link/unlink, open: id => open that person here (return false if not possible) })
+BAS.siblingsBox = async function (el, id, o) {
+  if (!el) return; o = o || {}; const T = x => BAS.tr(x), esc = BAS.esc;
+  const { data, error } = await supabaseClient.rpc("siblings", { p_id: id }); if (error) { el.hidden = true; return; }
+  const L = data || [];
+  el.innerHTML = '<span class="mut">👨‍👩‍👧 ' + esc(T("Siblings")) + ":</span> " + (L.length ? L.map(s => '<span class="sib-c"><button type="button" class="linkbtn" data-sopen="' + s.id + '">' + esc(s.name_ar || s.name) + "</button> <small class=\"mut\">" + esc(s.stage) + "</small>" +
+      (o.edit ? ' <button type="button" class="linkbtn" data-sun="' + s.id + '" title="' + esc(T("Not a sibling")) + '">✕</button>' : "") + "</span>").join("") : '<span class="mut">' + esc(T("none found")) + "</span>") +
+    (o.edit ? ' <button type="button" class="btn line sm" data-sadd>+ ' + esc(T("Link a sibling")) + '</button><div class="sib-find" hidden><input type="search" placeholder="' + esc(T("Type a name…")) + '"><div class="sib-res"></div></div>' : "");
+  el.hidden = false;
+  el.querySelectorAll("[data-sopen]").forEach(b => b.onclick = () => { const s = L.find(x => x.id === Number(b.dataset.sopen)); if (!(o.open && s.open && o.open(s.id) !== false)) BAS.toast(s.name + " · " + s.stage); });
+  const set = async (b, link) => { const r = await supabaseClient.rpc("set_sibling", { p_a: id, p_b: b, p_link: link }); if (r.error) return BAS.toast(BAS.errText(r.error), "err"); BAS.toast(T("Saved ✓")); BAS.siblingsBox(el, id, o); };
+  el.querySelectorAll("[data-sun]").forEach(b => b.onclick = () => { if (confirm("Not brother or sister? They won't show here any more.")) set(Number(b.dataset.sun), false); });
+  const add = el.querySelector("[data-sadd]"); if (!add) return;
+  const box = el.querySelector(".sib-find"), inp = box.querySelector("input"), res = box.querySelector(".sib-res");
+  add.onclick = () => { box.hidden = !box.hidden; if (!box.hidden) inp.focus(); };
+  let t; inp.oninput = () => { clearTimeout(t); t = setTimeout(async () => {
+    const r = await supabaseClient.rpc("find_scout", { p_q: inp.value }); const F = (r.data || []).filter(x => x.id !== id && !L.some(s => s.id === x.id));
+    res.innerHTML = F.map(x => '<button type="button" class="btn line sm" data-spick="' + x.id + '">' + esc(x.name_ar || x.name) + ' <small class="mut">' + esc(x.stage) + "</small></button>").join("") || (inp.value.trim().length > 1 ? '<span class="mut">' + esc(T("No one found")) + "</span>" : "");
+    res.querySelectorAll("[data-spick]").forEach(b => b.onclick = () => set(Number(b.dataset.spick), true));
+  }, 300); };
+};
+
 // a view-only account sees one line at the top of every page
 BAS.viewOnlyNote = function () {
   const main = document.querySelector("main"); if (!main || document.getElementById("voCard")) return;
@@ -1349,12 +1399,13 @@ function parseParents(text) {
 BAS.REG = REG; BAS.shrinkTo = shrinkTo; BAS.parseParents = parseParents; BAS.ppFather = ppFather;
 })();
 
-// ---------- the home-screen icon: navy (default) or white; the name is always BAS ----------
+// ---------- the home-screen icon: navy (default), white or navy with a gold frame; the name is always BAS ----------
 BAS.appIcon = function (v) {
   try { if (v) localStorage.setItem("basIcon", v); v = localStorage.getItem("basIcon") || "navy"; } catch (e) { v = "navy"; }
-  const w = v === "white", a = document.querySelector('link[rel="apple-touch-icon"]'), m = document.querySelector('link[rel="manifest"]');
-  if (a) a.href = w ? "apple-touch-icon-white.png" : "apple-touch-icon.png";
-  if (m) m.href = w ? "manifest-white.json" : "manifest.json";
+  if (["navy", "white", "gold"].indexOf(v) < 0) v = "navy";
+  const x = v === "navy" ? "" : "-" + v, a = document.querySelector('link[rel="apple-touch-icon"]'), m = document.querySelector('link[rel="manifest"]');
+  if (a) a.href = "apple-touch-icon" + x + ".png";
+  if (m) m.href = "manifest" + x + ".json";
   return v;
 };
 BAS.appIcon();

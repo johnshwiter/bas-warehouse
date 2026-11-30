@@ -869,3 +869,8 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .rec-miss { flex: none; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
 .rec-miss.m0 { background: #e6f4ea; color: #1f6b35; } .rec-miss.m1 { background: #fff1d6; color: #8a5a00; } .rec-miss.m2 { background: #fde8e8; color: #9b1c1c; }
 .rec-peek { padding: 0 2px 12px 56px; font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--line); line-height: 1.7; }
+
+/* v39: siblings */
+.sib{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:8px 0 10px;font-size:14px}
+.sib-c{background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:999px;padding:3px 10px}
+.sib-find{flex-basis:100%}.sib-find input{width:100%;margin:6px 0}.sib-res{display:flex;flex-wrap:wrap;gap:6px}

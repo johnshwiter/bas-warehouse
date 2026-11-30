@@ -275,15 +275,18 @@ function fmtTimes(a, b) { return a ? to12(a) + (b ? " – " + to12(b) : "") : ""
 
 // ---------- 3ohda ----------
 const W = { light: 1, medium: 2, heavy: 3 };
+// 🩹 the first-aid box goes to medical kada first (students or graduates)
+const isFA = l => /first\s*aid|اسعاف|إسعاف/i.test(BAS.lineName(l) + " " + ((BY[l.item_id] || {}).name_ar || ""));
+const isMed = p => { if (p.role !== "kada") return false; const r = ROSTER.find(x => x.id === p.roster_id); return !!r && BAS.isMedical(r); };
 function autoDistribute() {
-  const people = PEOPLE.map(p => ({ id: p.id, gender: p.gender, role: p.role, load: 0 }));
+  const people = PEOPLE.map(p => ({ id: p.id, gender: p.gender, role: p.role, med: isMed(p), load: 0 }));
   const cap = p => (p.role === "kada" ? 1.5 : 1) * (p.gender === "F" ? 0.75 : 1);
-  const lines = R.items.filter(l => qtyOf(l) > 0).map(l => { const it = BY[l.item_id] || {}; return { key: l.item_id + ":" + (l.variant_id || ""), item_id: l.item_id, variant_id: l.variant_id, qty: qtyOf(l), w: W[it.weight] || 1, kada: !!it.kada_only, max: it.max_per_person }; })
+  const lines = R.items.filter(l => qtyOf(l) > 0).map(l => { const it = BY[l.item_id] || {}; return { key: l.item_id + ":" + (l.variant_id || ""), fa: isFA(l), item_id: l.item_id, variant_id: l.variant_id, qty: qtyOf(l), w: W[it.weight] || 1, kada: !!it.kada_only, max: it.max_per_person }; })
     .sort((a, b) => b.w - a.w || b.qty - a.qty);
   const grid = {};
   people.forEach(p => { grid[p.id] = {}; });
   lines.forEach(l => {
-    let elig = people.filter(p => (!l.kada || p.role === "kada") && (l.w < 3 || p.gender === "M" || p.role === "kada"));
+    let elig = l.fa && people.some(p => p.med) ? people.filter(p => p.med) : people.filter(p => (!l.kada || p.role === "kada") && (l.w < 3 || p.gender === "M" || p.role === "kada"));
     if (!elig.length) elig = people.filter(p => !l.kada || p.role === "kada");
     if (!elig.length) elig = people;
     const chunk = l.max || (l.qty >= 20 ? 10 : l.qty >= 6 ? 3 : 1);
@@ -309,10 +312,10 @@ function ohdaView() {
   const custOf = (pid, k) => CUST.find(c => c.person_id === pid && c.item_id + ":" + (c.variant_id || "") === k);
   const issued = BAS.OUT.indexOf(R.status) >= 0 || R.status === "Returned";
   let h = (admin ? '<div class="actions" style="margin:0 0 10px"><button class="btn gold" id="ohAuto">🎲 Distribute automatically</button>' + (GRID ? '<button class="btn ok" id="ohSave">Save 3ohda</button><button class="btn line" id="ohUndo">Undo changes</button>' : "") +
-      '<span class="meta">Heavy items go to boys and kada, kada carry more, "kada only" items (like flags) go to kada. Change any number, then save.</span></div>' : "") +
+      '<span class="meta">Heavy items go to boys and kada, kada carry more, "kada only" items (like flags) go to kada, 🩹 the first-aid box goes to a medical kad. Change any number, then save.</span></div>' : "") +
     (!CUST.length && !GRID ? '<div class="empty">' + (admin ? "Not distributed yet. Press Distribute automatically." : "The warehouse team hasn't distributed the items yet.") + "</div>" :
-    '<div class="panel tscroll"><table class="ltable ohgrid"><tr><th>Person</th>' + cols.map(l => '<th class="num">' + esc(BAS.lineName(l)) + "<br><small>" + (BAS.tr ? BAS.tr((BY[l.item_id] || {}).weight || "light") : "") + "</small></th>").join("") + "</tr>" +
-      PEOPLE.map(p => "<tr><td>" + gTag(p.gender) + " " + esc(p.name) + ' <small class="mut">' + esc(roleName(p.role)) + "</small></td>" + cols.map(l => {
+    '<div class="panel tscroll"><table class="ltable ohgrid"><tr><th>Person</th>' + cols.map(l => '<th class="num">' + (isFA(l) ? "🩹 " : "") + esc(BAS.lineName(l)) + "<br><small>" + (BAS.tr ? BAS.tr((BY[l.item_id] || {}).weight || "light") : "") + "</small></th>").join("") + "</tr>" +
+      PEOPLE.map(p => "<tr><td>" + gTag(p.gender) + " " + esc(p.name) + (isMed(p) ? ' <span title="' + esc(BAS.tr("Medical")) + '">🩹</span>' : "") + ' <small class="mut">' + esc(roleName(p.role)) + "</small></td>" + cols.map(l => {
         const k = l.item_id + ":" + (l.variant_id || ""), v = g[p.id][k] || 0, c = custOf(p.id, k);
         if (admin && (GRID || !issued)) return '<td class="num"><input type="number" min="0" value="' + v + '" data-cell="' + p.id + "|" + k + '"></td>';
         if (admin && c && issued) return '<td class="num">' + c.qty + ' <button class="linkbtn sm" data-back="' + c.id + '" data-q="' + c.qty + '">' + (c.returned_qty >= c.qty ? "✅" : "↩ " + c.returned_qty + "/" + c.qty) + "</button></td>";

@@ -13,6 +13,13 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
+    // v39
+    "Siblings": ["إخواته", "Frères et sœurs"], "none found": ["مافيش", "aucun"], "Link a sibling": ["ضيف أخ أو أخت", "Lier un frère/une sœur"], "Not a sibling": ["مش أخوه", "Pas frère/sœur"],
+    "Type a name…": ["اكتب اسم…", "Tapez un nom…"], "No one found": ["مالقيناش حد", "Personne trouvé"],
+    "Not brother or sister? They won't show here any more.": ["مش إخوات؟ مش هيظهروا هنا تاني.", "Pas frère ou sœur ? Ils ne s'afficheront plus ici."],
+    "🩹 Medical (student or graduate)": ["🩹 طبي (طالب أو خريج)", "🩹 Médical (étudiant ou diplômé)"], "Yes (from the college)": ["أيوه (من الكلية)", "Oui (d'après la faculté)"],
+    "Medical": ["طبي", "Médical"],
+    "Heavy items go to boys and kada, kada carry more, \"kada only\" items (like flags) go to kada, 🩹 the first-aid box goes to a medical kad. Change any number, then save.": ["الحاجات التقيلة للولاد والقادة، القادة بيشيلوا أكتر، حاجات \"القادة بس\" (زي الأعلام) للقادة، و🩹 شنطة الإسعافات لقائد في المجال الطبي. غيّر أي رقم وبعدين احفظ.", "Les objets lourds vont aux garçons et aux chefs, les chefs portent plus, les objets « chefs seulement » (comme les drapeaux) vont aux chefs, 🩹 la trousse de secours va à un chef du domaine médical. Modifiez puis enregistrez."],
     // v38
     "Who to call first?": ["نتصل بمين الأول؟", "Qui appeler en premier ?"], "The father first": ["الأب الأول", "Le père d'abord"], "The mother first": ["الأم الأول", "La mère d'abord"],
     "OK to call the father": ["ينفع نكلم الأب", "On peut appeler le père"], "Call the mother first": ["كلموا الأم الأول", "Appeler la mère d'abord"], "Call the father first": ["كلموا الأب الأول", "Appeler le père d'abord"],

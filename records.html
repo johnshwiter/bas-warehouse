@@ -44,17 +44,17 @@ let ALL = [], TAL = [], CAN_EDIT = false;
 const FIELDS = [
   ["national_id", "National ID", "nid"], ["birthday", "Birthday", "date"], ["school_year", "School year", "year"], ["school", "School"], ["address", "Address", "area"], ["confession_father", "أب الاعتراف", "father"],
   ["phone", "Scout's phone", "tel"], ["works", "Do they work?", "yn"], ["job", "Their work"], ["father_name", "Father's name"], ["father_name_en", "Father's name in English"], ["father_phone", "Father's phone", "tel"], ["father_job", "Father's job"],
-  ["father_call_ok", "OK to call the father?", "yn"], ["call_first", "Who to call first?", "cf"], ["father_national_id", "Father's national ID", "nid"],
+  ["father_call_ok", "OK to call the father?", "yn"], ["call_first", "Who to call first?", "cf"], ["medical", "🩹 Medical (student or graduate)", "yn"], ["father_national_id", "Father's national ID", "nid"],
   ["mother_name", "Mother's name"], ["mother_name_en", "Mother's name in English"], ["mother_phone", "Mother's phone", "tel"], ["mother_works", "Does the mother work?", "yn"], ["mother_job", "Mother's job"], ["mother_national_id", "Mother's national ID", "nid"],
   ["joined_on", "Joined the scouts on", "date"]];
 const LABEL = { merged: "Joined with", check_note: "Needs checking", name: "Name", photo_path: "Photo", is_active: "Archived / back", section_id: "Stage", tali3a_id: "Tali3a", added: "Added" };
 FIELDS.forEach(f => LABEL[f[0]] = f[1]);
 // scout number only where the stage uses it (متقدم ورائدات, مرشح جوالة)
 const hasNo = sid => !!(BAS.allSections.find(s => s.id === sid) || {}).has_scout_no;
-const KADA_KEEP = ["phone", "birthday", "national_id", "confession_father", "school", "address", "father_job"];
+const KADA_KEEP = ["phone", "birthday", "national_id", "confession_father", "school", "address", "father_job", "medical"];
 const pf = p => p.role === "kada"
   ? FIELDS.filter(f => KADA_KEEP.includes(f[0])).map(f => f[0] === "school" ? ["school", "College / School"].concat(f.slice(2)) : f)
-  : FIELDS.filter(f => f[0] !== "scout_no" || hasNo(p.section_id) || p.scout_no);
+  : FIELDS.filter(f => f[0] !== "medical" && (f[0] !== "scout_no" || hasNo(p.section_id) || p.scout_no));
 
 const tName = id => (TAL.find(t => t.id === id) || {}).name || "";
 const secName = id => BAS.sectionName(id);
@@ -62,7 +62,7 @@ const waNum = n => { let d = String(n).replace(/\D/g, ""); if (d.startsWith("00"
 const yn = v => v === true ? T("Yes") : v === false ? T("No") : "";
 const CF = v => v === "father" ? T("The father first") : v === "mother" ? T("The mother first") : "";
 const cfSel = (id, v) => '<select id="' + id + '"><option value="">—</option><option value="father"' + (v === "father" ? " selected" : "") + ">" + esc(T("The father first")) + '</option><option value="mother"' + (v === "mother" ? " selected" : "") + ">" + esc(T("The mother first")) + "</option></select>";
-const show = (p, k) => k === "birthday" || k === "joined_on" ? (p[k] ? BAS.fmtDate(p[k]) : "") : k === "mother_works" || k === "father_call_ok" ? yn(p[k]) : k === "call_first" ? CF(p[k]) : (p[k] || "");
+const show = (p, k) => k === "birthday" || k === "joined_on" ? (p[k] ? BAS.fmtDate(p[k]) : "") : k === "mother_works" || k === "father_call_ok" ? yn(p[k]) : k === "call_first" ? CF(p[k]) : k === "medical" ? (p.medical == null ? (BAS.isMedical(p) ? "🩹 " + T("Yes (from the college)") : "") : yn(p.medical)) : (p[k] || "");
 const chk = p => p.check_note ? ' <span class="chk" title="' + esc(T("Needs checking") + ": " + p.check_note) + '">✱</span>' : "";
 // the same name in Arabic and English → the same consonants (مينا عادل = Mina Adel = M N · D L)
 const SK_AR = { "ب": "B", "پ": "B", "ت": "T", "ث": "T", "ط": "T", "ج": "G", "چ": "G", "ح": "H", "خ": "H", "ه": "H", "د": "D", "ض": "D", "ذ": "Z", "ر": "R", "ز": "Z", "س": "S", "ص": "S", "ش": "X", "ف": "F", "ڤ": "F", "ق": "K", "ك": "K", "ک": "K", "ل": "L", "م": "M", "ن": "N" };
@@ -544,6 +544,7 @@ async function personSheet(p) {
     (p.is_active ? "" : ' · <span class="pill warn">' + esc(T("ARCHIVED")) + "</span>") + "</div></div></div>" +
     (p.check_note ? '<div class="msg warn chkbox"><b>✱ ' + esc(T("Needs checking")) + '</b><br><span dir="auto">' + esc(p.check_note) + "</span>" +
       (ed ? '<br><button class="btn ok sm" id="rChk" style="margin-top:8px">✓ ' + esc(T("Checked, remove the ✱")) + "</button>" : "") + "</div>" : "") +
+    (p.role !== "kada" ? '<div class="sib" id="rSib" hidden></div>' : "") +
     '<div class="panel">' + (ed ? '<div class="grid2"><div class="field"><label>' + esc(T("Arabic name")) + '</label><input id="r_name_ar" dir="rtl" value="' + esc(p.name_ar || "") + '"></div>' +
       '<div class="field"><label>' + esc(T("English name (shows in attendance)")) + '</label><input id="r_name" dir="auto" data-cap value="' + esc(p.name) + '"></div></div>' : "") +
     '<div class="grid2 rec-grid">' + pf(p).map(input).join("") + "</div>" +
@@ -559,6 +560,7 @@ async function personSheet(p) {
     '<button class="btn line" id="rClose">' + esc(T("Close")) + "</button></div>" +
     '<div class="panel"><h3>🕘 ' + esc(T("Changes")) + '</h3><div id="rHist" class="meta">…</div></div></div>';
   o.hidden = false;
+  BAS.siblingsBox($("rSib"), p.id, { edit: CAN_EDIT, open: id => { const x = ALL.find(q => q.id === id); if (!x) return false; personSheet(x); } });
   $("rClose").onclick = () => { o.hidden = true; };
   if ($("rReg")) $("rReg").onclick = async () => {
     const q = await supabaseClient.from("reg_submissions").select("*").eq("roster_id", p.id).eq("status", "new").order("id", { ascending: false }).limit(1);
@@ -623,7 +625,7 @@ async function personSheet(p) {
   if (!$("rHist")) return;
   if (h.error || !h.data.length) { $("rHist").textContent = T(h.error ? "Not available." : "No changes yet."); return; }
   const val = (f, v) => v == null || v === "" ? "—" : f === "section_id" ? secName(Number(v)) : f === "tali3a_id" ? (tName(Number(v)) || "#" + v) : f === "is_active" ? T(v === "true" ? "Brought back" : "Archived") :
-    f === "mother_works" || f === "father_call_ok" ? yn(v === "true" ? true : false) : f === "call_first" ? CF(v) : f === "birthday" || f === "joined_on" ? BAS.fmtDate(v) : f === "photo_path" ? "📷" : v;
+    f === "mother_works" || f === "father_call_ok" ? yn(v === "true" ? true : false) : f === "call_first" ? CF(v) : f === "medical" ? yn(v === "true" ? true : v === "false" ? false : null) : f === "birthday" || f === "joined_on" ? BAS.fmtDate(v) : f === "photo_path" ? "📷" : v;
   const undo = f => CAN_EDIT && p.is_active && ["added", "merged", "is_active", "section_id", "tali3a_id"].indexOf(f) < 0;
   $("rHist").innerHTML = '<ul class="rec-h">' + h.data.map(x => "<li><b>" + esc(T(LABEL[x.field] || x.field)) + "</b>: " +
     (x.field === "added" ? "" : '<span class="mut" dir="auto">' + esc(val(x.field, x.old_value)) + "</span> → ") + '<span dir="auto">' + esc(val(x.field, x.new_value)) + "</span>" +

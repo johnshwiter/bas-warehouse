@@ -589,6 +589,7 @@ async function personSheet(p) {
     '<label class="btn line sm" style="margin-top:6px">📷 ' + esc(T(p.photo_path ? "Change photo" : "Add a photo")) + '<input type="file" id="dPf" accept="image/*" hidden></label>' + (p.photo_path ? ' <button class="btn line sm" id="dPx">' + esc(T("Remove photo")) + "</button>" : "") + "</div></div>" +
     (p.check_note ? '<div class="msg warn chkbox"><b>✱ ' + esc(T("Needs checking")) + '</b><br><span dir="auto">' + esc(p.check_note) + "</span>" +
       (BAS.can("records_edit") ? '<br><button class="btn ok sm" id="dChk" style="margin-top:8px">✓ ' + esc(T("Checked, remove the ✱")) + "</button>" : '<br><small>' + esc(T("Tell the people who edit Group records when it's checked.")) + "</small>") + "</div>" : "") +
+    '<div class="sib" id="dSib" hidden></div>' +
     '<div class="panel"><div class="grid2"><div class="field"><label>Name</label><input id="dN" autocapitalize="words" data-cap value="' + esc(p.name) + '"' + (p.profile_id && !(p.role === "kada" && (BAS.isAdmin() || ["head", "deputy", "assistant"].indexOf(ROLES[BAS.profile.id] || BAS.profile.stage_role) >= 0)) ? " readonly" : "") + "></div>" +
     '<div class="field"><label>Boy / girl</label><select id="dG">' + (p.gender ? "" : '<option value="" selected disabled>' + esc(T("Choose boy / girl")) + "</option>") + '<option value="M"' + (p.gender === "M" ? " selected" : "") + '>♂ Boy</option><option value="F"' + (p.gender === "F" ? " selected" : "") + ">♀ Girl</option></select></div></div>" +
     '<div class="grid2"><div class="field"><label>Birthday</label><input type="date" id="dB" value="' + esc(p.birthday || "") + '"></div>' +
@@ -610,6 +611,7 @@ async function personSheet(p) {
     (p.role === "kada" && BAS.isAdmin() ? '<button class="btn danger" id="dKill">🗑 ' + esc(T(p.profile_id ? "Remove the account" : "Delete forever")) + "</button>" : "") +
     (p.role !== "kada" && !p.profile_id && BAS.isAdmin() ? '<button class="btn danger" id="dDelS">🗑 ' + esc(T("Delete forever")) + "</button>" : "") + '<button class="btn line" id="dBack">Back</button></div></div>';
   o.hidden = false;
+  if (!kada) BAS.siblingsBox($("dSib"), p.id, { edit: true, open: id => { const x = ROSTER.find(q => q.id === id); if (!x) return false; personSheet(x); } });
   // a scout's details are changed only by the people chosen for Group records
   if (!kada && !BAS.can("records_edit")) {
     ["dN", "dB", "dY", "dJ", "dFn", "dFp", "dMn", "dMp"].forEach(id => { if ($(id)) $(id).disabled = true; });
