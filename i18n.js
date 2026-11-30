@@ -13,6 +13,17 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
+    // v43
+    "From a photo": ["من صورة", "Depuis une photo"], "Attendance from a photo": ["الحضور من صورة", "Présences depuis une photo"],
+    "Take or choose photos of the group. The faces are matched with the photos saved in BAS, here on this phone. Nothing is sent anywhere.": ["صوّر المجموعة أو اختار صور. الوشوش بتتقارن بالصور المتسجلة في BAS هنا على الموبايل ده. مفيش حاجة بتتبعت لأي مكان.", "Prenez ou choisissez des photos du groupe. Les visages sont comparés aux photos de BAS, ici sur ce téléphone. Rien n'est envoyé."],
+    "Choose photos": ["اختار صور", "Choisir des photos"], "Getting the face tool ready (the first time takes a minute)…": ["بنجهز أداة الوشوش (أول مرة بتاخد دقيقة)…", "Préparation de l'outil (la première fois prend une minute)…"],
+    "Learning the faces": ["بيتعرف على الوشوش", "Apprentissage des visages"], "Looking for faces": ["بيدور على الوشوش", "Recherche des visages"],
+    "Nobody in this stage has a face photo yet, so there's nothing to match with.": ["مفيش حد في المرحلة عنده صورة وش لسه، فمفيش حاجة نقارن بيها.", "Personne n'a encore de photo, rien à comparer."],
+    "The face tool didn't work on this phone.": ["أداة الوشوش ما اشتغلتش على الموبايل ده.", "L'outil n'a pas fonctionné sur ce téléphone."], "Faces found": ["وشوش اتلاقت", "Visages trouvés"],
+    "No face photo yet, so they can't be found": ["مالهمش صورة وش لسه، فمش هيتلاقوا", "Pas de photo, introuvables"], "Not one of ours / skip": ["مش مننا / سيبه", "Pas des nôtres / passer"],
+    "Is this": ["ده", "Est-ce"], "Who is this?": ["مين ده؟", "Qui est-ce ?"], "Mark present": ["علّمهم حاضرين", "Marquer présents"],
+    "Anyone not found stays as they are: mark them by hand. Nothing is saved until you press Finish.": ["اللي ما اتلاقاش بيفضل زي ما هو: علّمه بإيدك. مفيش حاجة بتتحفظ غير لما تدوس خلصت.", "Ceux non trouvés restent tels quels. Rien n'est enregistré avant Terminer."],
+    "marked present. Check the list, then Finish.": ["اتعلموا حاضرين. راجع القائمة وبعدين خلصت.", "marqués présents. Vérifiez puis Terminer."],
     // v42
     "Service preferences": ["رغبات الخدمة", "Vœux de service"], "The form is closed now.": ["الاستمارة مقفولة دلوقتي.", "Le formulaire est fermé."], "You sent it": ["إنت بعتها", "Envoyé"],
     "You can change it until it closes.": ["تقدر تعدلها لحد ما تتقفل.", "Vous pouvez la modifier jusqu'à la fermeture."], "Save changes": ["احفظ التعديل", "Enregistrer"], "Send": ["ابعت", "Envoyer"], "Sent ✓": ["اتبعتت ✓", "Envoyé ✓"],

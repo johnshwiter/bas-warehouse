@@ -885,3 +885,10 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 /* v42: service preferences */
 .sv-bar{display:inline-block;width:70px;height:8px;background:var(--line);border-radius:4px;vertical-align:middle;overflow:hidden}.sv-bar i{display:block;height:100%;background:var(--gold)}
 .sv-t td{white-space:nowrap}.sv-q{margin-top:8px}.sv-a .meta{margin-top:4px}
+
+/* v43: attendance from a photo */
+.fs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:10px 0}
+.fs-c{border:2px solid var(--line);border-radius:12px;padding:8px;text-align:center;background:var(--card)}
+.fs-c img{width:96px;height:96px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 6px}
+.fs-c.ok{border-color:var(--ok)}.fs-c.ask{border-color:#E0A11B}.fs-c.unk{border-style:dashed}
+.fs-c .fs-n{font-size:13px;margin-bottom:6px}.fs-c select{width:100%;font-size:13px}.fs-c .seg{display:flex;justify-content:center}

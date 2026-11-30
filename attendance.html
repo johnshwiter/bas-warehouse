@@ -183,7 +183,7 @@ function takeView() {
   if (!ROSTER.length) { $("view").innerHTML = h + '<div class="empty">Nobody in the stage\'s list yet. <a class="lnk" href="#people" data-go="people">Add names</a></div>'; bindTake(); return; }
   if (RESTORED) h += '<div class="msg info restored">♻️ ' + esc(T("Your marks that weren't saved were brought back from this phone. Press Save draft or Finish.")) + ' <button class="linkbtn" id="aDropD">' + esc(T("Drop them")) + "</button></div>";
   h += '<input type="search" class="psearch" id="aq" placeholder="Search a name…" value="' + esc(Q) + '" autocomplete="off">' +
-    '<div class="actions" style="margin:0 0 8px">' + myTalBtn() + sortSel() + (locked() ? "" : '<button class="btn line sm" id="allP">✓ Everyone present</button><button class="btn line sm" id="allU">👕🧣 Everyone in uniform + foulard</button>') + "</div>";
+    '<div class="actions" style="margin:0 0 8px">' + myTalBtn() + sortSel() + (locked() ? "" : '<button class="btn gold sm" id="fsBtn">📷 ' + esc(T("From a photo")) + '</button><button class="btn line sm" id="allP">✓ Everyone present</button><button class="btn line sm" id="allU">👕🧣 Everyone in uniform + foulard</button>') + "</div>";
   ordered().forEach(g => {
     h += gTitle(g) + '<div class="att-list">' + g.list.map(rowHTML).join("") + "</div>";
   });
@@ -254,6 +254,12 @@ function bindTake() {
     dropDraft(); CUR = null; DIRTY = false; BAS.toast(BAS.isAdmin() ? T("Deleted. It's in Team › Deleted if you need it back.") : "Deleted"); load();
   };
   if ($("aq")) $("aq").oninput = () => { Q = $("aq").value; filter(); };
+  if ($("fsBtn")) $("fsBtn").onclick = async () => {
+    if (!window.BASFace) await new Promise((ok, bad) => { const sc = document.createElement("script"); sc.src = "facescan.js"; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc); });
+    BASFace.open({ roster: ROSTER, sheet: $("sheet"), onDone: ids => {
+      let n = 0; ids.forEach(id => { const st = STATE[id]; if (st && !isHere(st)) { st.status = "present"; n++; } });
+      DIRTY = true; keepDraft(); takeView(); BAS.toast("📷 " + n + " " + T("marked present. Check the list, then Finish.")); } });
+  };
   if ($("allP")) $("allP").onclick = () => { ROSTER.forEach(p => { STATE[p.id].status = "present"; }); DIRTY = true; keepDraft(); takeView(); };
   if ($("allU")) $("allU").onclick = () => { ROSTER.forEach(p => { STATE[p.id].uniform = true; STATE[p.id].foulard = true; }); DIRTY = true; keepDraft(); takeView(); };
   if ($("aFin")) $("aFin").onclick = () => save(true);
