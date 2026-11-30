@@ -73,7 +73,7 @@ async function answersView() {
     STAGES.map((s, i) => "<tr><td>" + esc(s) + "</td><td>" + c1[i][1] + " " + bar(c1[i][1], mx) + "</td><td>" + c2[i][1] + " " + bar(c2[i][1], mx) + "</td></tr>").join("") + "</table>" +
     '<h3 class="mt">' + esc(T("Can help with")) + "</h3><div class=\"meta\">" + HELP.map(x => esc(x === "Other" ? "حاجة تانية" : x) + ": <b>" + A.filter(a => (a.help || []).indexOf(x) >= 0).length + "</b>").join(" · ") + "</div>" +
     '<div class="actions mt"><button class="btn line sm" id="sCsv">⬇ ' + esc(T("Download (Excel)")) + "</button></div></div>" +
-    A.map(a => '<div class="panel sv-a" dir="rtl"><div><b dir="auto">' + esc(a.name) + "</b> " + (a.stage ? '<small class="mut">' + esc(a.stage) + "</small>" : "") + '<small class="mut" style="float:left">' + esc(BAS.fmtDate(a.updated_at)) + "</small></div>" +
+    A.map(a => '<div class="panel sv-a" dir="rtl"><div><b dir="auto">' + esc(a.name) + "</b> " + (a.morasha7 ? '<span class="pill gold">مرشح</span>' : a.stage ? '<small class="mut">' + esc(a.stage) + "</small>" : "") + '<small class="mut" style="float:left">' + esc(BAS.fmtDate(a.updated_at)) + "</small></div>" +
       '<div class="meta">١: <b>' + esc(a.choice1 || "—") + "</b> · ٢: <b>" + esc(a.choice2 || "—") + "</b>" + ((a.help || []).length ? " · 🤝 " + esc(a.help.map(x => x === "Other" ? (a.help_other || "حاجة تانية") : x).join("، ")) : "") + "</div>" +
       Q.filter(q => a[q[0]]).map(q => '<div class="sv-q"><small class="mut">' + esc(q[1]) + '</small><div dir="auto">' + esc(a[q[0]]) + "</div></div>").join("") + "</div>").join("") +
     (M.length ? '<div class="panel"><h3>' + esc(T("Didn't fill it yet")) + " (" + M.length + ')</h3><div class="meta">' + M.map(x => "<bdi>" + esc(x.name) + "</bdi>" + (x.stage ? " <small>(" + esc(x.stage) + ")</small>" : "")).join("، ") + "</div></div>" : "");
@@ -95,6 +95,20 @@ function mgr() {
     const { error } = await supabaseClient.rpc("svc_set", { p_open: !F.open, p_year: $("sY").value }); if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast(T("Saved ✓")); load();
   };
   document.querySelectorAll("[data-tb]").forEach(b => b.onclick = () => { TAB = b.dataset.tb; ANS = null; mgr(); draw(); });
+  linkBox();
+}
+// المرشحين: one secret link, no account needed (they can also make accounts and fill it here)
+async function linkBox(act) {
+  const { data: L, error } = await supabaseClient.rpc("svc_link_admin", act || { p_open: null, p_new: false });
+  if (error || !L) return;
+  const url = location.origin + "/svc-form.html?k=" + L.token;
+  let el = document.getElementById("lnkBox"); if (!el) { el = document.createElement("div"); el.id = "lnkBox"; el.className = "panel"; $("mgr").querySelector(".panel").after(el); }
+  el.innerHTML = "<div>🔗 <b>" + esc(T("Link for المرشحين (no account needed)")) + "</b> · " + (L.open ? "🔓 " + esc(T("open")) : "🔒 " + esc(T("closed"))) + "</div>" +
+    '<p class="meta">' + esc(T("They choose their name from the مرشح جوالة list. It only works while the form is open too. They can also make accounts and fill it in the site.")) + "</p>" +
+    '<div class="actions" style="margin:6px 0 0"><button class="btn ' + (L.open ? "line" : "gold") + ' sm" id="lkOpen">' + esc(T(L.open ? "🔒 Close the link" : "🔓 Open the link")) + '</button><button class="btn line sm" id="lkCopy">📋 ' + esc(T("Copy the link")) + '</button><button class="linkbtn" id="lkNew">' + esc(T("New link (the old one stops working)")) + "</button></div>";
+  $("lkOpen").onclick = () => linkBox({ p_open: !L.open, p_new: false }).then(() => BAS.toast(T("Saved ✓")));
+  $("lkNew").onclick = () => { if (confirm(T("Make a new link? The old link stops working."))) linkBox({ p_open: null, p_new: true }); };
+  $("lkCopy").onclick = async () => { try { await navigator.clipboard.writeText(url); BAS.toast(T("Copied ✓")); } catch (e) { prompt(T("Copy the link"), url); } };
 }
 function draw() { TAB === "ans" && F.can_manage ? answersView() : formView(); }
 async function load() {

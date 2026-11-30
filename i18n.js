@@ -13,6 +13,11 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
+    // v45
+    "Link for المرشحين (no account needed)": ["لينك للمرشحين (من غير حساب)", "Lien pour les candidats (sans compte)"], "open": ["مفتوح", "ouvert"], "closed": ["مقفول", "fermé"],
+    "They choose their name from the مرشح جوالة list. It only works while the form is open too. They can also make accounts and fill it in the site.": ["بيختاروا اسمهم من قائمة مرشح جوالة. بيشتغل بس والاستمارة مفتوحة. وممكن كمان يعملوا حسابات ويملوها من الموقع.", "Ils choisissent leur nom dans la liste. Fonctionne seulement si le formulaire est ouvert. Ils peuvent aussi créer un compte."],
+    "🔒 Close the link": ["🔒 اقفل اللينك", "🔒 Fermer le lien"], "🔓 Open the link": ["🔓 افتح اللينك", "🔓 Ouvrir le lien"], "Copy the link": ["انسخ اللينك", "Copier le lien"],
+    "New link (the old one stops working)": ["لينك جديد (القديم يبطل)", "Nouveau lien (l'ancien ne marche plus)"], "Make a new link? The old link stops working.": ["تعمل لينك جديد؟ القديم هيبطل يشتغل.", "Créer un nouveau lien ? L'ancien ne marchera plus."], "Copied ✓": ["اتنسخ ✓", "Copié ✓"],
     // v44
     "Ideas from the منهج": ["أفكار من المنهج", "Idées depuis le منهج"], "المنهج": ["المنهج", "Le منهج"], "Replace the paragraphs you wrote with this idea?": ["تبدل الفقرات اللي كتبتها بالفكرة دي؟", "Remplacer vos paragraphes par cette idée ?"],
     "Filled in. Choose who is responsible for each paragraph, change anything, then send.": ["اتملت. اختار مين مسؤول عن كل فقرة، غيّر اللي إنت عايزه، وبعدين ابعت.", "Rempli. Choisissez les responsables, modifiez, puis envoyez."],
