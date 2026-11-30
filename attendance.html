@@ -33,7 +33,7 @@ const $ = id => document.getElementById(id);
 const esc = s => BAS.esc(s);
 const T = x => BAS.tr ? BAS.tr(x) : x;
 const QS = new URLSearchParams(location.search);
-let SECID = null, SEC = null, TAB = (location.hash || "#take").slice(1), MEET = [], ROSTER = [], TAL = [], TL = [], RECS = [], PROF = [], ROLES = {}, PANEL = "";
+let SUBST = {}, CANSET = false, SECID = null, SEC = null, TAB = (location.hash || "#take").slice(1), MEET = [], ROSTER = [], TAL = [], TL = [], RECS = [], PROF = [], ROLES = {}, PANEL = "";
 let CUR = null, STATE = {}, DIRTY = false, Q = "", GROUP = "tali3a", SUBS = [], HIST = null;
 const YEARS = ["KG1", "KG2"].concat([1, 2, 3, 4, 5, 6].map(n => n + " ابتدائي"), [1, 2, 3].map(n => n + " إعدادي"), [1, 2, 3].map(n => n + " ثانوي"), [1, 2, 3, 4, 5].map(n => "جامعة " + n), ["خريج"]);
 
@@ -88,6 +88,7 @@ async function load(meetId) {
     const hr = await supabaseClient.rpc("att_year_records", { p_section: SECID }); HIST = hr.error ? null : (hr.data || []);
     const ys = subYear();
     SUBS = ROSTER.length && ys ? (await supabaseClient.from("sub_payments").select("*").eq("year_start", ys).in("roster_id", ROSTER.map(p => p.id))).data || [] : [];
+    const ss = await supabaseClient.rpc("sub_state", { p_section: SECID }); SUBST = ss.error || !ss.data ? {} : ss.data; CANSET = !!SUBST.can_settings || BAS.isAdmin();
     if (BAS.allStages()) PROF = await BAS.q(supabaseClient.from("profiles").select("id, full_name, stage_role").eq("section_id", SECID).eq("approval_status", "approved"));
     pickMeeting(meetId || (CUR && CUR.id));
     render();
@@ -550,28 +551,32 @@ function noTali3aSheet() {
 }
 
 // ---------- moving up: many people to another stage (their details and attendance go with them) ----------
+const mvBand = p => { if (p.role === "kada") return ""; const st = stats(p); return st.total ? ' <span class="band ' + (st.pct >= 75 ? "g" : st.pct >= 50 ? "y" : "r") + '">' + st.pct + "%</span>" : ""; };
 function moveSheet(only, to) {
+  if (!CANSET) return BAS.toast(T("Only قائد المرحلة, the warehouse team, القائد العام and المساعدين can move people to another stage."), "err");
   const pre = Array.isArray(only) ? only : only ? [only] : [];
   const o = $("sheet"), others = BAS.sections.filter(x => x.id !== SECID);
   const L = kadaSorted().concat(ROSTER.filter(p => p.role !== "kada").sort((a, b) => a.name.localeCompare(b.name))).filter(p => !p.profile_id);
   const years = [...new Set(L.map(p => p.school_year).filter(Boolean))];
   o.innerHTML = '<div class="sheet" style="max-width:560px"><h2>⇪ ' + esc(T("Move to another stage")) + '</h2><p class="meta">' + esc(T("Their details, subscription and this year's attendance go with them. Their tali3a and 3arif role stay here.")) + "</p>" +
     '<div class="field"><label>' + esc(T("New stage")) + '</label><select id="mvTo"><option value="">—</option>' + others.map(x => '<option value="' + x.id + '"' + (to === x.id ? " selected" : "") + ">" + esc(x.name_ar) + "</option>").join("") + "</select></div>" +
-    '<div class="actions" style="margin:0 0 6px"><select id="mvPick"><option value="">' + esc(T("Tick a group…")) + '</option><option value="all">' + esc(T("Everyone")) + "</option>" +
+    '<div class="actions" style="margin:0 0 6px"><select id="mvPick"><option value="">' + esc(T("Tick a group…")) + '</option><option value="p75">⬆ ' + esc(T("End of the year: scouts at 75% or more")) + '</option><option value="all">' + esc(T("Everyone")) + "</option>" +
       TAL.map(t => '<option value="t' + t.id + '">' + esc(t.name) + "</option>").join("") + years.map(y => '<option value="y' + esc(y) + '">' + esc(y) + "</option>").join("") + '<option value="none">' + esc(T("Nobody")) + "</option></select></div>" +
-    '<div class="mvlist">' + L.map(p => '<label class="pick' + (pre.indexOf(p.id) >= 0 ? " on" : "") + '"><input type="checkbox" data-mv="' + p.id + '"' + (pre.indexOf(p.id) >= 0 ? " checked" : "") + "> " + esc(p.name) + ' <small class="mut">' + esc(p.role === "kada" ? T("Kada") : [p.tali3a_id ? tName(p.tali3a_id) : "", p.school_year || ""].filter(Boolean).join(" · ")) + "</small></label>").join("") + "</div>" +
+    '<div class="mvlist">' + L.map(p => '<label class="pick' + (pre.indexOf(p.id) >= 0 ? " on" : "") + '"><input type="checkbox" data-mv="' + p.id + '"' + (pre.indexOf(p.id) >= 0 ? " checked" : "") + "> " + esc(p.name) + ' <small class="mut">' + esc(p.role === "kada" ? T("Kada") : [p.tali3a_id ? tName(p.tali3a_id) : "", p.school_year || ""].filter(Boolean).join(" · ")) + "</small>" + mvBand(p) + "</label>").join("") + "</div>" +
     '<div id="mvErr" class="msg err" hidden></div><div class="actions"><button class="btn gold" id="mvGo">' + esc(T("Move")) + ' <span id="mvN"></span></button><button class="btn line" id="mvBk">Back</button></div></div>';
   o.hidden = false; $("mvBk").onclick = () => { o.hidden = true; };
   if (pre.length) { const f = o.querySelector('[data-mv="' + pre[0] + '"]'); if (f) f.scrollIntoView({ block: "center" }); }
   const cnt = () => { const n = o.querySelectorAll("[data-mv]:checked").length; $("mvN").textContent = n ? "(" + n + ")" : ""; o.querySelectorAll("[data-mv]").forEach(c => c.closest(".pick").classList.toggle("on", c.checked)); };
   o.querySelectorAll("[data-mv]").forEach(c => c.onchange = cnt); cnt();
   $("mvPick").onchange = () => { const v = $("mvPick").value; o.querySelectorAll("[data-mv]").forEach(c => { const p = ROSTER.find(x => x.id === Number(c.dataset.mv));
-    if (v === "all") c.checked = true; else if (v === "none") c.checked = false; else if (v[0] === "t" && p.tali3a_id === Number(v.slice(1))) c.checked = true; else if (v[0] === "y" && p.school_year === v.slice(1)) c.checked = true; }); cnt(); };
+    if (v === "p75") { const st = p.role === "kada" ? null : stats(p); c.checked = !!st && (!st.total || st.pct >= 75); } else if (v === "all") c.checked = true; else if (v === "none") c.checked = false; else if (v[0] === "t" && p.tali3a_id === Number(v.slice(1))) c.checked = true; else if (v[0] === "y" && p.school_year === v.slice(1)) c.checked = true; }); cnt(); };
   $("mvGo").onclick = async () => {
     const ids = [...o.querySelectorAll("[data-mv]:checked")].map(c => Number(c.dataset.mv)), to = Number($("mvTo").value);
     if (!to) { $("mvErr").textContent = T("Choose the new stage."); $("mvErr").hidden = false; return; }
     if (!ids.length) { $("mvErr").textContent = T("Tick who moves."); $("mvErr").hidden = false; return; }
-    if (!confirm(T("Move") + " " + ids.length + " → " + BAS.sectionName(to) + "?")) return;
+    const nm = BAS.sectionName(to), typed = prompt(T("Move") + " " + ids.length + " → " + nm + ". " + T("To confirm, type the new stage's name:") + " " + nm);
+    if (typed === null) return;
+    if (BAS.norm(typed).replace(/\s/g, "") !== BAS.norm(nm).replace(/\s/g, "")) { $("mvErr").textContent = T("The name doesn't match. Nothing was moved."); $("mvErr").hidden = false; return; }
     const { data, error } = await supabaseClient.rpc("move_people", { p_ids: ids, p_section: to });
     if (error) { $("mvErr").textContent = BAS.errText(error); $("mvErr").hidden = false; return; }
     o.hidden = true; BAS.toast(T("Moved") + ": " + data); load(CUR && CUR.id);
@@ -703,23 +708,50 @@ function shrink(file) {
 }
 
 // ---------- yearly subscription ----------
+// who collects: one switch for the whole group (open/closed) and, per stage, the head / people he picks / each tali3a's leaders
+const WHO = { head: "قائد المرحلة only", picked: "People قائد المرحلة picks", tali3a: "Each tali3a's leaders (for their own tali3a)" };
+function subHead() {
+  const S = SUBST, who = S.who || "head", names = who === "picked" ? (S.picker_names || []) : who === "head" ? (S.head_names || []) : [];
+  let h = '<div class="panel subhead"><div>' + (S.open ? '🔓 <b>' + esc(T("Collecting is open")) + "</b>" : '🔒 <b>' + esc(T("Collecting is closed")) + "</b> · " + esc(T("everyone can see, no one can change (except the warehouse team)"))) + "</div>" +
+    '<div class="meta">' + esc(T("Who collects")) + ": " + esc(T(WHO[who])) + (names.length ? " · " + esc(names.join("، ")) : "") + "</div>";
+  if (S.can_open) h += '<div class="actions" style="margin:8px 0 0"><button class="btn ' + (S.open ? "line" : "gold") + ' sm" id="subOpen">' + esc(T(S.open ? "🔒 Close collecting (all stages)" : "🔓 Open collecting (all stages)")) + "</button></div>";
+  if (CANSET) h += '<details class="mt"><summary>' + esc(T("Change who collects")) + "</summary>" +
+    '<div class="field"><select id="subWho">' + Object.keys(WHO).map(k => '<option value="' + k + '"' + (k === who ? " selected" : "") + ">" + esc(T(WHO[k])) + "</option>").join("") + "</select></div>" +
+    '<div id="subPk" class="acc-ticks"' + (who === "picked" ? "" : " hidden") + ">" + (S.people || []).map(p => '<label class="pick' + ((S.pickers || []).indexOf(p.id) >= 0 ? " on" : "") + '"><input type="checkbox" data-subp="' + p.id + '"' + ((S.pickers || []).indexOf(p.id) >= 0 ? " checked" : "") + "> " + esc(p.name) + "</label>").join("") + "</div>" +
+    '<button class="btn ok sm" id="subWhoGo">' + esc(T("Save")) + "</button></details>";
+  return h + "</div>";
+}
+function bindSubHead() {
+  if ($("subOpen")) $("subOpen").onclick = async () => { const on = !SUBST.open; if (!confirm(T(on ? "Open collecting for every stage?" : "Close collecting for every stage? People can still see the payments."))) return;
+    const { error } = await supabaseClient.rpc("set_sub_open", { p_on: on }); if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast(T("Saved ✓")); load(CUR && CUR.id); };
+  if ($("subWho")) {
+    $("subWho").onchange = () => { $("subPk").hidden = $("subWho").value !== "picked"; };
+    $("view").querySelectorAll("[data-subp]").forEach(c => c.onchange = () => c.closest(".pick").classList.toggle("on", c.checked));
+    $("subWhoGo").onclick = async () => { const pk = [...$("view").querySelectorAll("[data-subp]:checked")].map(c => c.dataset.subp);
+      const { error } = await supabaseClient.rpc("set_sub_who", { p_section: SECID, p_who: $("subWho").value, p_pickers: pk }); if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast(T("Saved ✓")); load(CUR && CUR.id); };
+  }
+}
 function subsView() {
   const amt = subAmount();
   if (!(amt > 0)) { $("view").innerHTML = '<div class="empty">' + esc(T("The warehouse team hasn't set the subscription amount for this year yet.")) + (BAS.isAdmin() ? ' <a class="lnk" href="mizania.html?fund=group">' + esc(T("Set it in Group money")) + "</a>" : "") + "</div>"; return; }
   const all = kadaSorted().concat(ROSTER.filter(p => p.role !== "kada").sort((a, b) => a.name.localeCompare(b.name)));
   const done = all.filter(p => paidOf(p.id) >= amt).length, total = all.reduce((t, p) => t + paidOf(p.id), 0);
-  const row = p => { const pd = paidOf(p.id), left = Math.max(0, amt - pd), mine = SUBS.filter(x => x.roster_id === p.id);
+  const CAN = new Set(SUBST.can || []), canPay = p => BAS.isAdmin() || CAN.has(p.id);
+  const row = p => { const pd = paidOf(p.id), left = Math.max(0, amt - pd), mine = SUBS.filter(x => x.roster_id === p.id), ok = canPay(p);
     return '<div class="person' + (left ? "" : " paid") + '"><div><b>' + gTag(p.gender) + " " + esc(p.name) + "</b>" + (p.role === "kada" ? ' <small class="mut">' + esc(T("Kada")) + "</small>" : "") +
       '<div class="meta">' + (left ? (pd ? BAS.money(pd) + " " + esc(T("paid")) + " · " + BAS.money(left) + " " + esc(T("left")) : esc(T("Not paid"))) : "✅ " + esc(T("Paid")) + " " + BAS.money(pd)) +
-      mine.map(x => ' · <span class="nowrap">' + esc(BAS.fmtDate(x.paid_on)) + " " + BAS.money(x.amount) + ' <button class="linkbtn sm" data-sdel="' + x.id + '" aria-label="Remove">✕</button></span>').join("") + "</div></div>" +
-      (left ? '<div class="actions" style="margin:0"><button class="btn ok sm" data-spay="' + p.id + '" data-amt="' + left + '">' + esc(T("Paid")) + " " + BAS.money(left) + '</button><button class="btn line sm" data-spart="' + p.id + '">' + esc(T("Part…")) + "</button></div>" : "") + "</div>"; };
+      mine.map(x => ' · <span class="nowrap">' + esc(BAS.fmtDate(x.paid_on)) + " " + BAS.money(x.amount) + (ok ? ' <button class="linkbtn sm" data-sdel="' + x.id + '" aria-label="Remove">✕</button>' : "") + "</span>").join("") + "</div></div>" +
+      (left && ok ? '<div class="actions" style="margin:0"><button class="btn ok sm" data-spay="' + p.id + '" data-amt="' + left + '">' + esc(T("Paid")) + " " + BAS.money(left) + '</button><button class="btn line sm" data-spart="' + p.id + '">' + esc(T("Part…")) + "</button></div>" : "") + "</div>"; };
+  const MINE = SUBST.who === "tali3a" ? (SUBST.mine || []) : [], myT = all.filter(p => p.tali3a_id && MINE.indexOf(p.tali3a_id) >= 0 && paidOf(p.id) < amt);
   const ask = PAYASK && ROSTER.find(p => p.id === PAYASK.id);
   const askLeft = ask ? Math.max(0, amt - paidOf(ask.id)) : 0, askAmt = ask ? (PAYASK.amt > 0 ? PAYASK.amt : askLeft) : 0;
   $("view").innerHTML = (ask ? '<div class="msg info ai-pay">🤖 ' + (askLeft ? esc(T("Mark as paid")) + ": <b>" + esc(ask.name) + "</b> · " + BAS.money(askAmt) + '<div class="actions" style="margin:8px 0 0"><button class="btn ok sm" id="apGo">' + esc(T("Save")) + '</button><button class="btn line sm" id="apNo">' + esc(T("Cancel")) + "</button></div>"
       : "<b>" + esc(ask.name) + "</b> " + esc(T("already paid")) + ' ✅ <button class="linkbtn" id="apNo">✕</button>') + "</div>" : "") +
     '<div class="kpis"><div class="kpi"><p>' + esc(T("Subscription this year")) + "</p><h3>" + BAS.money(amt) + '</h3></div><div class="kpi ok"><p>' + esc(T("Paid")) + "</p><h3>" + done + " / " + all.length + '</h3></div><div class="kpi gold"><p>' + esc(T("Collected")) + "</p><h3>" + BAS.money(total) + ' <small class="mut">/ ' + BAS.money(amt * all.length) + "</small></h3></div></div>" +
+    subHead() +
     '<input type="search" class="psearch" id="sq" placeholder="Search a name…" autocomplete="off">' +
-    '<div class="group-title">' + esc(T("Not paid yet")) + " (" + (all.length - done) + ")</div>" + (all.filter(p => paidOf(p.id) < amt).map(row).join("") || '<div class="empty">👌</div>') +
+    (myT.length ? '<div class="group-title">⭐ ' + esc(T("Your tali3a: not paid yet")) + " (" + myT.length + ")</div>" + myT.map(row).join("") : "") +
+    '<div class="group-title">' + esc(T(myT.length ? "Not paid yet: the rest" : "Not paid yet")) + " (" + (all.length - done - myT.length) + ")</div>" + (all.filter(p => paidOf(p.id) < amt && myT.indexOf(p) < 0).map(row).join("") || '<div class="empty">👌</div>') +
     '<div class="group-title">' + esc(T("Paid")) + " (" + done + ")</div>" + (all.filter(p => paidOf(p.id) >= amt).map(row).join("") || '<div class="empty">—</div>');
   $("sq").oninput = () => { const q = BAS.norm($("sq").value); document.querySelectorAll("#view .person").forEach(el => { el.hidden = !!q && !BAS.norm(el.querySelector("b").textContent).includes(q); }); };
   const pay = async (id, a, note) => { const { error } = await supabaseClient.rpc("record_sub", { p_roster: id, p_amount: a, p_note: note || null }); if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast("Saved"); load(CUR && CUR.id); };
@@ -727,37 +759,11 @@ function subsView() {
   if ($("apGo")) $("apGo").onclick = () => { const a = PAYASK; PAYASK = null; pay(a.id, askAmt); };
   if ($("apNo")) $("apNo").onclick = () => { PAYASK = null; subsView(); };
   document.querySelectorAll("[data-spart]").forEach(b => b.onclick = () => { const v = prompt("How much did they pay (EGP)?"); if (v === null) return; if (!(Number(v) > 0)) return BAS.toast("Write a number", "err"); pay(Number(b.dataset.spart), Number(v)); });
+  bindSubHead();
   document.querySelectorAll("[data-sdel]").forEach(b => b.onclick = async () => { if (!confirm("Remove this payment?")) return; const { error } = await supabaseClient.rpc("delete_sub", { p_id: Number(b.dataset.sdel) }); if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast("Removed"); load(CUR && CUR.id); });
 }
 
 // ---------- settings for this stage ----------
-// ---------- end of year: choose who moves up to the next stage ----------
-function promoteSheet() {
-  const A = ROSTER.filter(p => p.role !== "kada").map(p => ({ p, st: stats(p) })).sort((a, b) => (b.st.total ? b.st.pct : -1) - (a.st.total ? a.st.pct : -1));
-  const others = BAS.sections.filter(x => x.id !== SECID), next = others.find(x => x.id > SECID) || others[0];
-  const o = $("sheet");
-  o.innerHTML = '<div class="sheet" style="max-width:560px"><h2>⬆ ' + esc(T("Move up to the next stage")) + '</h2><p class="meta">' + esc(T("Everyone is ticked except under 75%. Untick anyone who stays, tick anyone who moves anyway.")) + "</p>" +
-    '<div class="field"><label>' + esc(T("To")) + '</label><select id="prTo">' + others.map(x => '<option value="' + x.id + '"' + (next && x.id === next.id ? " selected" : "") + ">" + esc(x.name_ar) + "</option>").join("") + "</select></div>" +
-    '<div class="actions" style="margin:0 0 6px"><button class="btn line sm" id="prAll">' + esc(T("Tick all")) + '</button><button class="btn line sm" id="prNone">' + esc(T("Untick all")) + "</button></div>" +
-    '<div class="mvlist">' + A.map(({ p, st }) => { const low = st.total && st.pct < 75, on = !low;
-      return '<label class="pick' + (on ? " on" : "") + '" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-pr="' + p.id + '"' + (on ? " checked" : "") + '> <b dir="auto" style="flex:1">' + esc(p.name) + "</b>" +
-        (st.total ? '<span class="band ' + (st.pct >= 75 ? "g" : st.pct >= 50 ? "y" : "r") + '">' + st.pct + "%</span>" : '<span class="z">—</span>') + "</label>"; }).join("") + "</div>" +
-    '<div class="actions"><button class="btn gold" id="prGo">⬆ ' + esc(T("Move")) + ' (<span id="prN"></span>)</button><button class="btn line" id="prBk">' + esc(T("Back")) + "</button></div></div>";
-  o.hidden = false;
-  const boxes = [...o.querySelectorAll("[data-pr]")], cnt = () => { $("prN").textContent = boxes.filter(b => b.checked).length; boxes.forEach(b => b.closest(".pick").classList.toggle("on", b.checked)); };
-  boxes.forEach(b => b.onchange = cnt); cnt();
-  $("prAll").onclick = () => { boxes.forEach(b => b.checked = true); cnt(); };
-  $("prNone").onclick = () => { boxes.forEach(b => b.checked = false); cnt(); };
-  $("prBk").onclick = () => { o.hidden = true; };
-  $("prGo").onclick = async () => {
-    const ids = boxes.filter(b => b.checked).map(b => Number(b.dataset.pr)), to = Number($("prTo").value), toS = BAS.sections.find(x => x.id === to);
-    if (!ids.length) return;
-    if (!confirm(T("Move") + " " + ids.length + " → " + toS.name_ar + "? " + T("Their details, subscription and this year's attendance go with them. Their tali3a and 3arif role stay here."))) return;
-    const { error } = await supabaseClient.rpc("move_people", { p_ids: ids, p_section: to });
-    if (error) return BAS.toast(BAS.errText(error), "err");
-    o.hidden = true; BAS.toast("⬆ " + ids.length + " → " + toS.name_ar); load(CUR && CUR.id);
-  };
-}
 
 // ---------- افتقاد: after every meeting, each tali3a's leaders reach every scout (done ✓ or call 📞) ----------
 let EFT_M = null, EFT = [];
@@ -802,7 +808,7 @@ async function eftView() {
 function setView() {
   const roles = PROF.filter(p => p.stage_role && p.stage_role !== "leader");
   const w = (k, d) => num(SEC["att_w_" + k], d);
-  $("view").innerHTML = '<div class="panel" style="max-width:600px"><h3>⬆ ' + esc(T("End of the year")) + '</h3><p class="meta">' + esc(T("Choose who moves up to the next stage. Everyone above 75% is ticked; you decide the rest.")) + '</p><button class="btn gold" id="sPromo">⬆ ' + esc(T("Move up to the next stage")) + "</button></div>" +
+  $("view").innerHTML = (CANSET ? "" : '<div class="msg info">🔒 ' + esc(T("Only قائد المرحلة, the warehouse team, القائد العام and المساعدين can change these.")) + "</div>") +
     '<div class="panel" style="max-width:600px"><h3>' + esc(T("How attendance is counted")) + '</h3><p class="meta">' + esc(T("Every stage decides. Each mark is worth a number from 0 to 1 in the Final %.")) + "</p>" +
     '<div class="grid3">' + [["present", "✓ Present", 1], ["late", "Late", 0], ["half", "½ Half", 0.5], ["excused", "Excused", 0.25], ["absent", "Absent", 0]].map(x => '<div class="field"><label>' + esc(T(x[1])) + '</label><input type="number" step="0.05" min="0" max="1" data-w="' + x[0] + '" value="' + w(x[0], x[2]) + '"></div>').join("") + "</div>" +
     '<div class="grid2"><div class="field"><label>' + esc(T("Does Excused count as \"came\" in the Attended %?")) + '</label><select id="sExc"><option value="0"' + (SEC.att_excused_came ? "" : " selected") + ">" + esc(T("No")) + '</option><option value="1"' + (SEC.att_excused_came ? " selected" : "") + ">" + esc(T("Yes")) + "</option></select></div>" +
@@ -821,10 +827,10 @@ function setView() {
     "<li>" + esc(T("Yearly subscription: a month after the scout year starts, and every month after, the stage's leaders and the warehouse team get how many haven't paid.")) + "</li></ul>" +
     '<p class="meta">' + esc(T("The stage roles (قائد المرحلة, نائب, مساعدين) are set by the warehouse team.")) + (BAS.isAdmin() ? ' <a class="lnk" href="team.html#people">' + esc(T("Set them in Accounts")) + "</a>" : "") + "</p>" +
     (roles.length ? '<div class="meta">' + roles.map(p => esc(p.full_name) + ": " + esc({ head: "قائد المرحلة", deputy: "نائب قائد المرحلة", assistant: "مساعد قائد المرحلة" }[p.stage_role])).join(" · ") + "</div>" : "") + "</div>" +
-    '<div class="panel" style="max-width:600px"><h3>📝 ' + esc(T("Meeting plans (تحضير)")) + '</h3><label class="pick' + (SEC.att_plan_only ? " on" : "") + '"><input type="checkbox" id="sPO"' + (SEC.att_plan_only ? " checked" : "") + (BAS.isAdmin() ? "" : " disabled") + "> " +
+    '<div class="panel" style="max-width:600px"><h3>📝 ' + esc(T("Meeting plans (تحضير)")) + '</h3><label class="pick' + (SEC.att_plan_only ? " on" : "") + '"><input type="checkbox" id="sPO"' + (SEC.att_plan_only ? " checked" : "") + (CANSET ? "" : " disabled") + "> " +
       esc(T("Meetings only come from the meeting plan")) + '</label><p class="meta">' + esc(T("When on, a meeting appears only when its plan is sent: no \"+ Meeting without items\", and bookings or calendar events don't make meetings. Only the warehouse team changes this.")) + "</p></div>" +
-    '<div class="panel" style="max-width:600px"><h3>' + esc(T("Once a year")) + '</h3><p class="meta">' + esc(T("Move scouts or kada to another stage. Their details, subscription and this year's attendance go with them.")) + '</p><button class="btn line" id="sMove">⇪ ' + esc(T("Move to another stage")) + "</button></div>";
-  $("sPromo").onclick = promoteSheet;
+    '<div class="panel" style="max-width:600px"><h3>' + esc(T("Move to another stage")) + '</h3><p class="meta">' + esc(T("End of the year, or anyone in the wrong stage: scouts or kada. Their details, subscription and this year's attendance go with them.")) + '</p><button class="btn gold" id="sMove">⇪ ' + esc(T("Move to another stage")) + "</button></div>";
+  if (!CANSET) $("view").querySelectorAll("input, select, button").forEach(x => { x.disabled = true; });
   $("sSave").onclick = async () => {
     const W = {}; document.querySelectorAll("[data-w]").forEach(x => { W[x.dataset.w] = Number(x.value); });
     const al = Number($("sAl").value), ex = $("sExc").value === "1";
@@ -833,7 +839,7 @@ function setView() {
     Object.keys(W).forEach(k => { SEC["att_w_" + k] = W[k]; }); SEC.att_alert_pct = al; SEC.att_excused_came = ex; BAS.toast("Saved");
   };
   $("sMove").onclick = () => moveSheet();
-  if ($("sPO") && BAS.isAdmin()) $("sPO").onchange = async () => {
+  if ($("sPO") && CANSET) $("sPO").onchange = async () => {
     const on = $("sPO").checked;
     const { error } = await supabaseClient.rpc("set_plan_only", { p_section: SECID, p_on: on });
     if (error) { $("sPO").checked = !on; return BAS.toast(BAS.errText(error), "err"); }

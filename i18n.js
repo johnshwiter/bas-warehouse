@@ -13,6 +13,24 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
+    // v40
+    "Only قائد المرحلة, the warehouse team, القائد العام and المساعدين can change these.": ["قائد المرحلة وفريق المخزن والقائد العام والمساعدين بس اللي يقدروا يغيروا دول.", "Seuls le chef d'étape, l'équipe du dépôt, le chef général et ses adjoints peuvent modifier ceci."],
+    "Only قائد المرحلة, the warehouse team, القائد العام and المساعدين can move people to another stage.": ["قائد المرحلة وفريق المخزن والقائد العام والمساعدين بس اللي يقدروا ينقلوا ناس لمرحلة تانية.", "Seuls le chef d'étape, l'équipe du dépôt, le chef général et ses adjoints peuvent changer quelqu'un d'étape."],
+    "End of the year, or anyone in the wrong stage: scouts or kada. Their details, subscription and this year's attendance go with them.": ["آخر السنة، أو أي حد في مرحلة غلط: كشافة أو قادة. بياناتهم والاشتراك وحضور السنة دي بيتنقلوا معاهم.", "Fin d'année, ou quelqu'un dans la mauvaise étape : scouts ou chefs. Leurs infos, cotisation et présences de l'année les suivent."],
+    "End of the year: scouts at 75% or more": ["آخر السنة: الكشافة اللي ٧٥٪ أو أكتر", "Fin d'année : scouts à 75 % ou plus"],
+    "To confirm, type the new stage's name:": ["للتأكيد، اكتب اسم المرحلة الجديدة:", "Pour confirmer, tapez le nom de la nouvelle étape :"],
+    "The name doesn't match. Nothing was moved.": ["الاسم مش مطابق. ماحدش اتنقل.", "Le nom ne correspond pas. Personne n'a été déplacé."],
+    "Collecting is open": ["التحصيل مفتوح", "Collecte ouverte"], "Collecting is closed": ["التحصيل مقفول", "Collecte fermée"],
+    "everyone can see, no one can change (except the warehouse team)": ["الكل يقدر يشوف، ماحدش يقدر يغير (غير فريق المخزن)", "tout le monde voit, personne ne modifie (sauf l'équipe du dépôt)"],
+    "Who collects": ["مين بيحصّل", "Qui collecte"], "قائد المرحلة only": ["قائد المرحلة بس", "Le chef d'étape seulement"], "People قائد المرحلة picks": ["ناس يختارهم قائد المرحلة", "Les personnes choisies par le chef d'étape"],
+    "Each tali3a's leaders (for their own tali3a)": ["قادة كل طليعة (لطليعتهم بس)", "Les chefs de chaque patrouille (pour leur patrouille)"],
+    "🔒 Close collecting (all stages)": ["🔒 اقفل التحصيل (كل المراحل)", "🔒 Fermer la collecte (toutes les étapes)"], "🔓 Open collecting (all stages)": ["🔓 افتح التحصيل (كل المراحل)", "🔓 Ouvrir la collecte (toutes les étapes)"],
+    "Not paid yet: the rest": ["لسه مادفعوش: الباقي", "Pas encore payé : les autres"],
+    "Change who collects": ["غيّر مين بيحصّل", "Changer qui collecte"], "Your tali3a: not paid yet": ["طليعتك: لسه مادفعوش", "Votre patrouille : pas encore payé"],
+    "Open collecting for every stage?": ["تفتح التحصيل لكل المراحل؟", "Ouvrir la collecte pour toutes les étapes ?"],
+    "Close collecting for every stage? People can still see the payments.": ["تقفل التحصيل لكل المراحل؟ الناس هتفضل تشوف المدفوع.", "Fermer la collecte pour toutes les étapes ? Les paiements restent visibles."],
+    "Collecting is closed now, or you are not the one collecting for this person.": ["التحصيل مقفول دلوقتي، أو إنت مش اللي بتحصّل من الشخص ده.", "La collecte est fermée, ou ce n'est pas vous qui collectez pour cette personne."],
+    "Only قائد المرحلة, the warehouse team, القائد العام and المساعدين can change the stage's settings.": ["قائد المرحلة وفريق المخزن والقائد العام والمساعدين بس اللي يقدروا يغيروا إعدادات المرحلة.", "Seuls le chef d'étape, l'équipe du dépôt, le chef général et ses adjoints peuvent modifier les réglages."],
     // v39
     "Siblings": ["إخواته", "Frères et sœurs"], "none found": ["مافيش", "aucun"], "Link a sibling": ["ضيف أخ أو أخت", "Lier un frère/une sœur"], "Not a sibling": ["مش أخوه", "Pas frère/sœur"],
     "Type a name…": ["اكتب اسم…", "Tapez un nom…"], "No one found": ["مالقيناش حد", "Personne trouvé"],
