@@ -129,7 +129,7 @@ const BAS = {
       G.push({ t: "Money", items: [["mizania", "mizania.html", "Mizania"], ["group", "mizania.html?fund=group", "Group money"], ["money", "team.html#money", "Compensation"]] });
       G.push({ t: "Warehouse", items: [["maint", "team.html#maint", "Maintenance"], ["wait", "team.html#wait", "Waitlist"]] });
       G.push({ t: "Messages", items: [["chat", "team.html#chat", "Messages"], ["news", "team.html#news", "Announcements"]] });
-      G.push({ t: "People", items: [["records", "records.html", "Group records"], ["kada", "kada.html", "Kada attendance"]] });
+      G.push({ t: "People", items: [["records", "records.html", "Group records"], ["kada", "kada.html", "Kada attendance"], ["service", "service.html", "رغبات الخدمة"]] });
       G.push({ t: "Team", items: [["people", "team.html#people", "Accounts"], ["trash", "team.html#trash", "Deleted"], ["log", "team.html#log", "Activity"], ["settings", "team.html#settings", "Settings"], ["help", "help.html", "Help"]] });
       if (mine) G.push({ t: "My stage", items: [["s-dash", "section.html?id=" + mine + "#dash", "My stage"], ["s-requests", "section.html?id=" + mine + "#requests", "Our requests"], ["s-chat", "section.html?id=" + mine + "#chat", "Stage chat"]] });
     } else if (this.isApproved()) {
@@ -146,9 +146,9 @@ const BAS = {
       G.push({ t: "My stage", items: [["s-dash", "section.html#dash", "Dashboard"], ["s-requests", "section.html#requests", "Requests"], ["s-history", "section.html#history", "History & search"],
         ["s-equipment", "section.html#equipment", "Equipment out / back"], ["s-money", "section.html#money", "Missing & compensation"], ["s-chat", "section.html#chat", "Messages"], ["s-wait", "section.html#wait", "Waitlist"]] });
       G.push({ t: "", items: [["plan", "plan.html", "Meeting plans"], ["ohda", "ohda.html", "Camps & 3ohda"]].concat(this.allStages() ? [] : [["attendance", "attendance.html", "Attendance"]]).concat(this.groupRole() || this.allStages() || !this.canRecords() ? [] : [["records", "records.html", "Group records"]]) });
-      G.push({ t: "More", items: [["s-news", "section.html#news", "Announcements"], ["profile", "profile.html", "Profile"], ["help", "help.html", "Help"]] });
+      G.push({ t: "More", items: [["s-news", "section.html#news", "Announcements"], ["service", "service.html", "رغبات الخدمة"], ["profile", "profile.html", "Profile"], ["help", "help.html", "Help"]] });
     }
-    if (this.isApproved() && (mine || this.groupRole() || this.isAdmin())) G.unshift({ t: "", items: [["home", "home.html", "Home"], ["service", "service.html", "رغبات الخدمة"]] });
+    if (this.isApproved() && (mine || this.groupRole() || this.isAdmin())) G.unshift({ t: "", items: [["home", "home.html", "Home"]] });
     return G;
   },
   _badges: {},
