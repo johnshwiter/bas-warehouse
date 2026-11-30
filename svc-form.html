@@ -35,38 +35,28 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
 <script src="common.js"></script>
+<script src="svcq.js"></script>
 <script>
 "use strict";
 // رغبات الخدمة for المرشحين: no account needed. The link is opened and closed from the form page in BAS.
 const $ = id => document.getElementById(id), esc = s => BAS.esc(s);
 const TOKEN = new URLSearchParams(location.search).get("k") || "";
-const STAGES = ["براعم", "أشبال و زهرات", "كشاف و مرشدات", "متقدم و رائدات", "جوالة"];
-const HELP = ["Media", "Database & افتقاد", "قمصان", "علاقات عامة", "مخزن", "Other"];
-const Q = [["bothered", "إيه اللي ضايقك السنة دي؟"], ["liked", "إيه اللي عجبك السنة دي؟"], ["develop", "عايز تطور إيه في نفسك أو في الخدمة؟"], ["topics", "مواضيع عايزها تتناقش في اجتماع القادة"], ["comments", "أي تعليقات تانية"]];
-const sel = id => '<select id="' + id + '"><option value="">—</option>' + STAGES.map(s => "<option>" + esc(s) + "</option>").join("") + "</select>";
 let INFO = null;
 function form() {
   $("box").innerHTML = '<div class="field"><label>اسمك <b class="must">*</b></label><select id="who"><option value="">اختار اسمك</option>' +
       INFO.people.map(p => '<option value="' + p.id + '">' + esc(p.name) + (p.done ? " ✓" : "") + "</option>").join("") + '</select><p class="meta" id="whoNote" hidden>إنت بعتها قبل كده. لو بعتها تاني، الجديدة هتحل محل القديمة.</p></div>' +
-    '<div class="field"><label>الاختيار الأول للمرحلة <b class="must">*</b></label>' + sel("c1") + '</div><div class="field"><label>الاختيار التاني للمرحلة</label>' + sel("c2") + "</div>" +
-    '<div class="field"><label>تقدر تساعد في إيه؟</label>' + HELP.map(h => '<label class="pick"><input type="checkbox" data-h="' + esc(h) + '"> ' + esc(h === "Other" ? "حاجة تانية" : h) + "</label>").join("") +
-    '<input id="ho" dir="auto" placeholder="اكتب الحاجة التانية" hidden></div>' +
-    Q.map(q => '<div class="field"><label>' + esc(q[1]) + '</label><textarea id="q_' + q[0] + '" rows="3" dir="auto"></textarea></div>').join("") +
-    '<div id="err" class="msg err" hidden></div><button class="btn gold big" id="go">ابعت</button>';
+    SVCQ.html(INFO.questions || [], {}, false) + '<div id="err" class="msg err" hidden></div><button class="btn gold big" id="go">ابعت</button>';
+  SVCQ.bind($("box"));
   $("who").onchange = () => { const p = INFO.people.find(x => x.id === Number($("who").value)); $("whoNote").hidden = !(p && p.done); };
-  document.querySelectorAll("[data-h]").forEach(c => c.onchange = () => { c.closest(".pick").classList.toggle("on", c.checked); if (c.dataset.h === "Other") $("ho").hidden = !c.checked; });
   $("go").onclick = async () => {
     const err = m => { $("err").textContent = m; $("err").hidden = false; };
     $("err").hidden = true;
     if (!$("who").value) return err("اختار اسمك.");
-    if (!$("c1").value) return err("اختار المرحلة الأولى.");
-    if ($("c2").value && $("c2").value === $("c1").value) return err("الاختيار التاني لازم يبقى مرحلة تانية.");
-    const d = { choice1: $("c1").value, choice2: $("c2").value, help: [...document.querySelectorAll("[data-h]:checked")].map(c => c.dataset.h), help_other: $("ho").value };
-    Q.forEach(q => { d[q[0]] = $("q_" + q[0]).value; });
+    const r = SVCQ.read(INFO.questions || []); if (r.error) return err("جاوب على: " + r.error);
     $("go").disabled = true;
-    const { error } = await supabaseClient.rpc("svc_link_submit", { p_token: TOKEN, p_roster: Number($("who").value), p: d });
+    const { error } = await supabaseClient.rpc("svc_link_submit", { p_token: TOKEN, p_roster: Number($("who").value), p: { answers: r.answers } });
     $("go").disabled = false;
-    if (error) return err(/closed/.test(error.message) ? "الاستمارة اتقفلت." : /many/.test(error.message) ? "في ناس كتير بتبعت دلوقتي. جرب كمان كام دقيقة." : "ما اتبعتتش. جرب تاني.");
+    if (error) return err(/closed/.test(error.message) ? "الاستمارة اتقفلت." : /many/.test(error.message) ? "في ناس كتير بتبعت دلوقتي. جرب كمان كام دقيقة." : /Answer: (.*)/.test(error.message) ? "جاوب على: " + error.message.match(/Answer: (.*)/)[1] : "ما اتبعتتش. جرب تاني.");
     $("box").innerHTML = '<div class="msg info" style="text-align:center;font-size:18px">✅ اتبعتت. شكرًا!</div>';
   };
 }

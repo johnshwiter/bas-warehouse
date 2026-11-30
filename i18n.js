@@ -13,6 +13,12 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
+    // v46
+    "✏️ Edit the questions": ["✏️ عدّل الأسئلة", "✏️ Modifier les questions"], "Short answer": ["إجابة قصيرة", "Réponse courte"], "Long answer": ["إجابة طويلة", "Réponse longue"],
+    "One choice": ["اختيار واحد", "Un seul choix"], "Several choices": ["أكتر من اختيار", "Plusieurs choix"], "Question": ["السؤال", "Question"], "Type": ["النوع", "Type"], "Required": ["لازم يتجاوب", "Obligatoire"],
+    "Options (one on each line)": ["الاختيارات (كل واحد في سطر)", "Options (une par ligne)"], "Add \"something else\" with a box to write it": ["ضيف \"حاجة تانية\" مع خانة يكتبها فيها", "Ajouter « autre chose » avec une case"],
+    "Add a question": ["ضيف سؤال", "Ajouter une question"], "Save the questions": ["احفظ الأسئلة", "Enregistrer les questions"], "Cancel": ["إلغاء", "Annuler"], "has answers": ["عليه ردود", "a des réponses"],
+    "Changes show for everyone straight away, in the site and on the المرشحين link. A question that already has answers can't be removed or change its type.": ["التعديل بيظهر للكل على طول، في الموقع وفي لينك المرشحين. السؤال اللي عليه ردود ماينفعش يتشال أو يتغير نوعه.", "Les changements s'affichent tout de suite. Une question avec des réponses ne peut pas être supprimée ni changer de type."],
     // v45
     "Link for المرشحين (no account needed)": ["لينك للمرشحين (من غير حساب)", "Lien pour les candidats (sans compte)"], "open": ["مفتوح", "ouvert"], "closed": ["مقفول", "fermé"],
     "They choose their name from the مرشح جوالة list. It only works while the form is open too. They can also make accounts and fill it in the site.": ["بيختاروا اسمهم من قائمة مرشح جوالة. بيشتغل بس والاستمارة مفتوحة. وممكن كمان يعملوا حسابات ويملوها من الموقع.", "Ils choisissent leur nom dans la liste. Fonctionne seulement si le formulaire est ouvert. Ils peuvent aussi créer un compte."],
