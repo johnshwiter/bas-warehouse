@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Home | BAS</title>
+<link rel="icon" href="logo.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#17196A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BAS">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<meta name="color-scheme" content="only light">
+<link rel="stylesheet" href="bas.css">
+<script>(function(){var t="light";try{t=localStorage.getItem("basTheme")==="dark"?"dark":"light"}catch(e){}document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content="only "+t})()</script>
+</head>
+<body>
+<main class="page narrow">
+  <div class="head"><div><p class="eyebrow" id="hi">…</p><h1 data-ar="الرئيسية">Ho<em>me</em></h1></div></div>
+  <div id="view"><div class="empty">Loading…</div></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="common.js"></script>
+<script src="i18n.js"></script>
+<script>
+"use strict";
+// Home: my next meeting and its تحضير, my tali3a, my stage, the warehouse; القائد العام and المساعدين also see one line per stage
+const $ = id => document.getElementById(id), esc = s => BAS.esc(s), T = x => BAS.tr ? BAS.tr(x) : x;
+const fmtT = t => { if (!t) return ""; let [h, m] = t.slice(0, 5).split(":").map(Number); const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return h + ":" + String(m).padStart(2, "0") + " " + ap; };
+const when = d => { const n = Math.round((new Date(d + "T00:00:00") - new Date(BAS.todayISO() + "T00:00:00")) / 864e5); return n === 0 ? T("Today") : n === 1 ? T("Tomorrow") : BAS.fmtDate(d, true); };
+const card = (icon, title, body, link) => '<div class="panel home-c"><h3>' + icon + " " + esc(T(title)) + "</h3>" + body + (link ? '<div class="actions" style="margin:10px 0 0">' + link + "</div>" : "") + "</div>";
+const btn = (href, txt, cls) => '<a class="btn ' + (cls || "line") + ' sm" href="' + href + '">' + esc(T(txt)) + "</a>";
+const names = L => L.map(n => '<bdi>' + esc(n) + "</bdi>").join("، ");
+function render(D) {
+  $("hi").textContent = BAS.welcomeText ? BAS.welcomeText() : (T("Welcome") + ", " + (D.name || ""));
+  let h = "";
+  if (D.section_id) {
+    // 1) my next meeting
+    const n = D.next, m = D.next_meeting;
+    if (n) {
+      const st = n.sent ? '<span class="pill paid">✅ ' + esc(T("تحضير sent")) + "</span>" : n.written ? '<span class="pill low">📝 ' + esc(T("تحضير written, not sent")) + "</span>" : '<span class="pill late">✍️ ' + esc(T("تحضير not written yet")) + "</span>";
+      h += card("📅", "My next meeting", '<div class="home-big">' + esc(when(n.date)) + (n.time ? " · " + esc(fmtT(n.time)) : "") + "</div>" +
+        '<div class="meta">' + [n.place, n.leader ? T("Leading") + ": " + n.leader : ""].filter(Boolean).map(esc).join(" · ") + "</div><div class=\"mt\">" + st + "</div>",
+        btn("plan.html?id=" + n.plan_id, "Open the تحضير", n.sent ? "line" : "gold") + (m ? btn("attendance.html#take", "Attendance") : ""));
+    } else if (m) {
+      h += card("📅", "My next meeting", '<div class="home-big">' + esc(when(m.date)) + (m.time ? " · " + esc(fmtT(m.time)) : "") + "</div>" + (m.title ? '<div class="meta" dir="auto">' + esc(m.title) + "</div>" : "") +
+        '<div class="mt"><span class="pill late">✍️ ' + esc(T("No تحضير yet")) + "</span></div>", btn("plan.html?new=1&d=" + m.date, "Write the تحضير", "gold") + btn("attendance.html#take", "Attendance"));
+    } else h += card("📅", "My next meeting", '<p class="meta">' + esc(T("No meeting planned yet.")) + "</p>", btn("plan.html?new=1", "Plan one", "gold"));
+    // 2) my tali3a
+    if ((D.tali3as || []).length) {
+      h += card("⭐", D.tali3as.length > 1 ? "My tali3as" : "My tali3a", D.tali3as.map(t => '<div class="home-t"><b dir="auto">' + esc(t.name) + '</b> <small class="mut">' + t.count + " " + esc(T("scouts")) + "</small>" +
+        (D.last ? '<div class="meta">' + (t.absent.length ? "✗ " + esc(T("Absent last meeting")) + " (" + t.absent.length + "): " + names(t.absent) : "✓ " + esc(T("Everyone came last meeting"))) + "</div>" +
+          '<div class="meta">' + (t.eft_left.length ? "📞 " + esc(T("افتقاد left")) + " (" + t.eft_left.length + "): " + names(t.eft_left) : "✅ " + esc(T("افتقاد done"))) + "</div>" : "") + "</div>").join(""),
+        D.tali3as.some(t => t.eft_left.length) ? btn("attendance.html#eft", "Do the افتقاد", "gold") : "");
+    }
+    // 3) my stage
+    const L = D.last, S = D.subs, B = D.birthdays || [];
+    let st = "";
+    if (L) st += '<div class="kpis home-k"><div class="kpi ok"><p>' + esc(T("Scouts last meeting")) + "</p><h3>" + L.came + " / " + L.scouts + "</h3><small class=\"mut\">" + esc(BAS.fmtDate(L.date, true)) + '</small></div><div class="kpi"><p>' + esc(T("Kada")) + "</p><h3>" + L.kada_came + " / " + L.kada + "</h3></div>" +
+      (S ? '<div class="kpi gold"><p>' + esc(T("Subscription paid")) + "</p><h3>" + S.paid + " / " + S.people + "</h3></div>" : "") + "</div>";
+    else st += '<p class="meta">' + esc(T("No finished meeting yet this year.")) + "</p>";
+    st += '<div class="mt"><b>🎂 ' + esc(T("Birthdays (next 2 weeks)")) + "</b>" + (B.length ? '<ul class="home-b">' + B.map(b => "<li" + (b.in === 0 ? ' class="today"' : "") + '><bdi>' + esc(b.name) + "</bdi>" + (b.kada ? ' <small class="mut">' + esc(T("Kada")) + "</small>" : "") + " · " + esc(b.in === 0 ? "🎉 " + T("Today") : when(b.date)) + "</li>").join("") + "</ul>" : '<p class="meta">' + esc(T("None in the next 2 weeks.")) + "</p>") + "</div>";
+    h += card("👥", "My stage", st, btn("attendance.html#sum", "Summary") + btn("attendance.html#subs", "Subscription"));
+    // 4) warehouse
+    const W = D.warehouse || {};
+    h += card("📦", "Warehouse", '<div class="meta">' + [W.open + " " + T("requests waiting"), W.out + " " + T("out now (to return)"), W.owed > 0 ? T("owed") + " " + BAS.money(W.owed) : T("nothing owed")].map(esc).join(" · ") + "</div>",
+      btn(D.is_admin ? "team.html" : "section.html", "Open the warehouse") + btn("book.html", "+ New booking"));
+  } else if (!D.group_lead) h += '<div class="empty">' + esc(T("You're not in a stage yet. Ask the warehouse team.")) + "</div>";
+  // 5) all stages, one line each
+  if ((D.stages || []).length) {
+    h += '<div class="panel home-c"><h3>🧭 ' + esc(T("All stages")) + '</h3><div class="tscroll"><table class="ltable home-s"><tr><th>' + esc(T("Stage")) + "</th><th>" + esc(T("Last meeting")) + "</th><th>" + esc(T("افتقاد left")) + "</th><th>" + esc(T("Next تحضير")) + "</th>" + (D.stages.some(s => s.unpaid != null) ? "<th>" + esc(T("Not paid")) + "</th>" : "") + "</tr>" +
+      D.stages.map(s => '<tr><td><a class="lnk" href="attendance.html?s=' + s.id + '#sum">' + esc(s.name) + "</a></td><td>" + (s.last ? '<span class="band ' + (s.pct >= 75 ? "g" : s.pct >= 50 ? "y" : "r") + '">' + (s.pct == null ? "—" : s.pct + "%") + "</span> <small class=\"mut\">" + esc(BAS.fmtDate(s.last, true)) + "</small>" : "—") + "</td>" +
+        "<td>" + (s.last ? (s.eft_left ? "📞 " + s.eft_left : "✅") : "—") + "</td><td>" + (s.next ? (s.next.sent ? "✅ " : "✍️ ") + esc(BAS.fmtDate(s.next.date, true)) : '<span class="mut">' + esc(T("none")) + "</span>") + "</td>" +
+        (s.unpaid != null ? "<td>" + (s.unpaid ? s.unpaid : "✅") + "</td>" : "") + "</tr>").join("") + "</table></div></div>";
+  }
+  $("view").innerHTML = h || '<div class="empty">—</div>';
+}
+(async function () {
+  await BAS.init("home");
+  if (!BAS.requireApproved()) return;
+  const { data, error } = await supabaseClient.rpc("home_summary");
+  if (error) { $("view").innerHTML = '<div class="msg err">' + esc(BAS.errText(error)) + "</div>"; return; }
+  render(data || {});
+})();
+</script>
+</body>
+</html>

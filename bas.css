@@ -874,3 +874,10 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .sib{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:8px 0 10px;font-size:14px}
 .sib-c{background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:999px;padding:3px 10px}
 .sib-find{flex-basis:100%}.sib-find input{width:100%;margin:6px 0}.sib-res{display:flex;flex-wrap:wrap;gap:6px}
+
+/* v41: home */
+.home-c h3{margin:0 0 8px}.home-big{font-size:22px;font-weight:800;color:var(--navy)}
+.home-t{padding:8px 0;border-top:1px solid var(--line)}.home-t:first-of-type{border-top:0;padding-top:0}
+.home-k{margin:0}.home-b{margin:6px 0 0;padding-inline-start:18px;line-height:1.8}.home-b .today{font-weight:700;color:var(--gold-d,#a07a00)}
+.home-s td,.home-s th{white-space:nowrap}
+[data-theme="dark"] .home-big{color:var(--text)}

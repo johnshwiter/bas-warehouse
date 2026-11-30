@@ -13,6 +13,19 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
+    // v41
+    "Home": ["الرئيسية", "Accueil"], "My next meeting": ["الاجتماع الجاي", "Ma prochaine réunion"], "Today": ["النهارده", "Aujourd'hui"], "Tomorrow": ["بكرة", "Demain"], "Leading": ["بيقود", "Mène"],
+    "تحضير sent": ["التحضير اتبعت", "تحضير envoyé"], "تحضير written, not sent": ["التحضير مكتوب ولسه ما اتبعتش", "تحضير écrit, pas envoyé"], "تحضير not written yet": ["التحضير لسه ما اتكتبش", "تحضير pas encore écrit"],
+    "Open the تحضير": ["افتح التحضير", "Ouvrir le تحضير"], "No تحضير yet": ["مافيش تحضير لسه", "Pas encore de تحضير"], "Write the تحضير": ["اكتب التحضير", "Écrire le تحضير"],
+    "No meeting planned yet.": ["مافيش اجتماع متخطط لسه.", "Aucune réunion prévue."], "Plan one": ["خطط واحد", "En prévoir une"],
+    "My tali3a": ["طليعتي", "Ma patrouille"], "My tali3as": ["طلايعي", "Mes patrouilles"], "scouts": ["كشاف", "scouts"], "Absent last meeting": ["غابوا الاجتماع اللي فات", "Absents à la dernière réunion"],
+    "Everyone came last meeting": ["الكل جه الاجتماع اللي فات", "Tout le monde était là"], "افتقاد left": ["افتقاد فاضل", "افتقاد restant"], "افتقاد done": ["الافتقاد خلص", "افتقاد fait"], "Do the افتقاد": ["اعمل الافتقاد", "Faire le افتقاد"],
+    "Scouts last meeting": ["الكشافة الاجتماع اللي فات", "Scouts à la dernière réunion"], "Subscription paid": ["دفعوا الاشتراك", "Cotisation payée"], "No finished meeting yet this year.": ["مافيش اجتماع خلص السنة دي لسه.", "Aucune réunion terminée cette année."],
+    "Birthdays (next 2 weeks)": ["أعياد الميلاد (الأسبوعين الجايين)", "Anniversaires (2 semaines)"], "None in the next 2 weeks.": ["مافيش في الأسبوعين الجايين.", "Aucun dans les 2 semaines."],
+    "My stage": ["مرحلتي", "Mon étape"], "Warehouse": ["المخزن", "Dépôt"], "requests waiting": ["طلبات مستنية", "demandes en attente"], "out now (to return)": ["بره دلوقتي (ترجع)", "sortis (à rendre)"],
+    "owed": ["عليكم", "dû"], "nothing owed": ["مفيش فلوس عليكم", "rien à payer"], "Open the warehouse": ["افتح المخزن", "Ouvrir le dépôt"], "+ New booking": ["+ حجز جديد", "+ Nouvelle réservation"],
+    "You're not in a stage yet. Ask the warehouse team.": ["إنت لسه مش في مرحلة. اسأل فريق المخزن.", "Vous n'êtes dans aucune étape. Demandez à l'équipe du dépôt."],
+    "All stages": ["كل المراحل", "Toutes les étapes"], "Stage": ["المرحلة", "Étape"], "Last meeting": ["آخر اجتماع", "Dernière réunion"], "Next تحضير": ["التحضير الجاي", "Prochain تحضير"], "Not paid": ["مادفعوش", "Pas payé"], "none": ["مافيش", "aucun"],
     // v40
     "Only قائد المرحلة, the warehouse team, القائد العام and المساعدين can change these.": ["قائد المرحلة وفريق المخزن والقائد العام والمساعدين بس اللي يقدروا يغيروا دول.", "Seuls le chef d'étape, l'équipe du dépôt, le chef général et ses adjoints peuvent modifier ceci."],
     "Only قائد المرحلة, the warehouse team, القائد العام and المساعدين can move people to another stage.": ["قائد المرحلة وفريق المخزن والقائد العام والمساعدين بس اللي يقدروا ينقلوا ناس لمرحلة تانية.", "Seuls le chef d'étape, l'équipe du dépôt, le chef général et ses adjoints peuvent changer quelqu'un d'étape."],

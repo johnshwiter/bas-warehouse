@@ -75,8 +75,8 @@ const BAS = {
     if (!this.user) return "auth.html";
     if (!this.isApproved()) return "auth.html?pending=1";
     if (this.isAdmin()) return "team.html";
-    if (!this.profile.section_id) return this.allStages() ? "attendance.html" : this.canRecords() ? "records.html" : "profile.html";
-    return "section.html";
+    if (!this.profile.section_id) return this.groupRole() ? "home.html" : this.allStages() ? "attendance.html" : this.canRecords() ? "records.html" : "profile.html";
+    return "home.html";
   },
 
   async init(active) {
@@ -148,6 +148,7 @@ const BAS = {
       G.push({ t: "", items: [["plan", "plan.html", "Meeting plans"], ["ohda", "ohda.html", "Camps & 3ohda"]].concat(this.allStages() ? [] : [["attendance", "attendance.html", "Attendance"]]).concat(this.groupRole() || this.allStages() || !this.canRecords() ? [] : [["records", "records.html", "Group records"]]) });
       G.push({ t: "More", items: [["s-news", "section.html#news", "Announcements"], ["profile", "profile.html", "Profile"], ["help", "help.html", "Help"]] });
     }
+    if (this.isApproved() && (mine || this.groupRole() || this.isAdmin())) G.unshift({ t: "", items: [["home", "home.html", "Home"]] });
     return G;
   },
   _badges: {},
@@ -174,6 +175,7 @@ const BAS = {
     try { let L = JSON.parse(localStorage.getItem("basRecent") || "[]").filter(x => x.h !== h); L.unshift({ t, h }); localStorage.setItem("basRecent", JSON.stringify(L.slice(0, 6))); } catch (e) {}
   },
   ICON_MORE: {
+    home: '<path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
     plan: '<path d="M8 3h8v3H8z"/><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 11h8M8 15h5"/>',
     kada: '<circle cx="9" cy="7" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6 1.5 0 2.8.5 3.9 1.4"/><path d="m14 18 2 2 4-4"/>',
     records: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M13 13h5M13 16.5h5"/>',
