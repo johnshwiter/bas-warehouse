@@ -13,6 +13,21 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
+    // v44
+    "Ideas from the منهج": ["أفكار من المنهج", "Idées depuis le منهج"], "المنهج": ["المنهج", "Le منهج"], "Replace the paragraphs you wrote with this idea?": ["تبدل الفقرات اللي كتبتها بالفكرة دي؟", "Remplacer vos paragraphes par cette idée ?"],
+    "Filled in. Choose who is responsible for each paragraph, change anything, then send.": ["اتملت. اختار مين مسؤول عن كل فقرة، غيّر اللي إنت عايزه، وبعدين ابعت.", "Rempli. Choisissez les responsables, modifiez, puis envoyez."],
+    "Written here": ["مكتوب هنا", "Écrit ici"], "letters": ["حرف", "caractères"], "No منهج for this stage yet.": ["مفيش منهج للمرحلة دي لسه.", "Pas encore de منهج pour cette étape."],
+    "The warehouse team, القائد العام or المساعدين upload it.": ["فريق المخزن أو القائد العام أو المساعدين هم اللي بيرفعوه.", "L'équipe du dépôt, le chef général ou ses adjoints le chargent."],
+    "How the ideas use it": ["الأفكار تمشي على المنهج إزاي", "Comment les idées l'utilisent"], "In order: the next part we haven't done": ["بالترتيب: الجزء الجاي اللي لسه ما عملناهوش", "Dans l'ordre : la partie suivante"],
+    "Not in order: any part that fits": ["مش بالترتيب: أي جزء يناسب", "Pas dans l'ordre : toute partie qui convient"], "Upload the منهج (PDF, Word or text)": ["ارفع المنهج (PDF أو Word أو نص)", "Charger le منهج (PDF, Word ou texte)"],
+    "The text (you can also paste or fix it here)": ["النص (ممكن تلصقه أو تصلحه هنا)", "Le texte (vous pouvez le coller ou le corriger ici)"], "Read it": ["اقراه", "Le lire"], "Reading the file…": ["بيقرا الملف…", "Lecture du fichier…"],
+    "No text found in this file. If it's a scanned PDF, paste the text instead.": ["مفيش كلام في الملف ده. لو PDF متصور، الصق النص بدل كده.", "Aucun texte trouvé. Si c'est un PDF scanné, collez le texte."],
+    "check it, then Save": ["راجعه وبعدين احفظ", "vérifiez puis enregistrez"], "Couldn't read this file.": ["ماقدرناش نقرا الملف ده.", "Impossible de lire ce fichier."],
+    "The AI reads the stage's منهج and your past meetings (without any names) and suggests 3 meetings. You choose one, then change anything.": ["الذكاء الاصطناعي بيقرا منهج المرحلة والاجتماعات اللي فاتت (من غير أي أسامي) ويقترح ٣ اجتماعات. تختار واحد وتغير اللي إنت عايزه.", "L'IA lit le منهج et vos réunions passées (sans noms) et propose 3 réunions."],
+    "Also look on the web for games and places that are popular now": ["دوّر كمان على النت على ألعاب وأماكن منتشرة دلوقتي", "Chercher aussi sur le web des jeux et lieux à la mode"], "Suggest 3 ideas": ["اقترح ٣ أفكار", "Proposer 3 idées"],
+    "Thinking… this can take up to a minute.": ["بيفكر… ممكن ياخد لحد دقيقة.", "Réflexion… jusqu'à une minute."], "You've used today's AI questions. Try again tomorrow.": ["خلصت أسئلة الذكاء الاصطناعي بتاعة النهارده. جرب بكرة.", "Questions IA du jour épuisées. Réessayez demain."],
+    "The AI is busy. Try again in a minute.": ["الذكاء الاصطناعي مشغول. جرب كمان دقيقة.", "L'IA est occupée. Réessayez dans une minute."], "Something went wrong.": ["حصلت مشكلة.", "Un problème est survenu."],
+    "Use this idea": ["استخدم الفكرة دي", "Utiliser cette idée"], "AI questions left today": ["أسئلة الذكاء الاصطناعي الباقية النهارده", "Questions IA restantes aujourd'hui"], "with the web": ["مع النت", "avec le web"],
     // v43
     "From a photo": ["من صورة", "Depuis une photo"], "Attendance from a photo": ["الحضور من صورة", "Présences depuis une photo"],
     "Take or choose photos of the group. The faces are matched with the photos saved in BAS, here on this phone. Nothing is sent anywhere.": ["صوّر المجموعة أو اختار صور. الوشوش بتتقارن بالصور المتسجلة في BAS هنا على الموبايل ده. مفيش حاجة بتتبعت لأي مكان.", "Prenez ou choisissez des photos du groupe. Les visages sont comparés aux photos de BAS, ici sur ce téléphone. Rien n'est envoyé."],

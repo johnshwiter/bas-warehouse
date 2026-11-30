@@ -892,3 +892,6 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .fs-c img{width:96px;height:96px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 6px}
 .fs-c.ok{border-color:var(--ok)}.fs-c.ask{border-color:#E0A11B}.fs-c.unk{border-style:dashed}
 .fs-c .fs-n{font-size:13px;margin-bottom:6px}.fs-c select{width:100%;font-size:13px}.fs-c .seg{display:flex;justify-content:center}
+
+/* v44: منهج and AI ideas */
+#sheet2{z-index:60}.idea h3{margin:0 0 4px}.idea-p{margin:8px 0;padding-inline-start:20px;line-height:1.7}.mn-text{white-space:pre-wrap;max-height:50vh;overflow:auto;font-size:14px;margin-top:8px}

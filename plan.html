@@ -19,10 +19,11 @@
 <body>
 <main class="page narrow">
   <div class="head"><div><p class="eyebrow" id="eyebrow">تحضير</p><h1 id="ttl" data-ar="تحضير <em>الاجتماعات</em>">Meeting <em>plans</em></h1></div>
-    <div class="actions" style="margin:0"><button class="btn gold" id="newBtn" hidden>+ New plan</button></div></div>
+    <div class="actions" style="margin:0"><button class="btn line" id="mnBtn" hidden>📚 المنهج</button><button class="btn gold" id="newBtn" hidden>+ New plan</button></div></div>
   <div id="view"><div class="empty">Loading…</div></div>
 </main>
 <div class="overlay" id="sheet" hidden></div>
+<div class="overlay" id="sheet2" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
@@ -232,7 +233,7 @@ async function form(p) {
       FORM().map(q => '<div class="field" data-q="' + esc(q.id) + '"><label>' + esc(q.label) + (q.required ? " *" : "") + "</label>" + (q.type === "long" ? '<textarea id="q_' + esc(q.id) + '" rows="3" dir="auto">' + esc((p && p.answers && p.answers[q.id]) || "") + "</textarea>" : '<input id="q_' + esc(q.id) + '" dir="auto" value="' + esc((p && p.answers && p.answers[q.id]) || "") + '">') + "</div>").join("") +
       '<div class="field"><label>' + esc(T("Leaders and assistants coming")) + "</label>" + (head().length ? chk("kada", p ? p.kada_ids : []) : '<p class="meta">—</p>') + "</div>" +
       '<div class="field"><label>' + esc(T("Gawala coming")) + "</label>" + (gaw().length ? chk("gaw", p ? p.gawala_ids : []) : '<p class="meta">—</p>') + "</div>" +
-      '<div class="group-title">' + esc(T("Paragraphs")) + "</div>" + paras.map((x, i) => '<div class="panel para" data-i="' + i + '"><div class="para-h"><b>' + esc(T("Paragraph")) + " " + (i + 1) + "</b>" + (i >= minP ? ' <button type="button" class="linkbtn" data-rmp="' + i + '">✕ ' + esc(T("Remove")) + "</button>" : "") + "</div>" +
+      '<div class="group-title">' + esc(T("Paragraphs")) + ' <button type="button" class="btn gold sm" id="aiIdeas" style="margin-inline-start:8px">✨ ' + esc(T("Ideas from the منهج")) + "</button></div>" + paras.map((x, i) => '<div class="panel para" data-i="' + i + '"><div class="para-h"><b>' + esc(T("Paragraph")) + " " + (i + 1) + "</b>" + (i >= minP ? ' <button type="button" class="linkbtn" data-rmp="' + i + '">✕ ' + esc(T("Remove")) + "</button>" : "") + "</div>" +
         '<div class="field"><label>' + esc(T("Type (cultural, game, speaker…)")) + ' *</label><input data-pt dir="auto" value="' + esc(x.type || "") + '"></div>' +
         '<div class="field"><label>' + esc(T("Responsible")) + ' *</label><div class="pick-wrap">' + KADA.map(k => '<label class="pick' + ((x.people || []).indexOf(k.id) >= 0 ? " on" : "") + '"><input type="checkbox" data-pp="' + k.id + '"' + ((x.people || []).indexOf(k.id) >= 0 ? " checked" : "") + "> " + esc(k.name) + "</label>").join("") + "</div></div>" +
         '<div class="field"><label>' + esc(T("Preparation (text, links…)")) + '</label><textarea data-pr rows="3" dir="auto">' + esc(x.prep || "") + "</textarea></div>" +
@@ -261,6 +262,13 @@ async function form(p) {
   const redraw = () => { grab(); draw(); restore(); };
   const bind = () => {
     $("fBack").onclick = () => { o.hidden = true; };
+    $("aiIdeas").onclick = () => { grab(); ideasSheet(sec, p && p._kind || "Meeting", p && p._v ? p._v.d : "", idea => {
+      const had = paras.some(x => (x.type || "").trim() || (x.prep || "").trim());
+      if (had && !confirm(T("Replace the paragraphs you wrote with this idea?"))) return false;
+      const keep = paras.map(x => x.files || []);
+      paras.length = 0; idea.paras.forEach((x, i) => paras.push({ type: x.type, people: [], prep: x.prep, files: keep[i] || [] }));
+      while (paras.length < Math.max(minP, 1)) paras.push({ type: "", people: [], prep: "", files: [] });
+      draw(); restore(); BAS.toast(T("Filled in. Choose who is responsible for each paragraph, change anything, then send.")); }); };
     o.querySelectorAll(".pick input").forEach(c => c.onchange = () => c.closest(".pick").classList.toggle("on", c.checked));
     o.querySelectorAll("#fK .tab").forEach(b => b.onclick = () => { o.querySelectorAll("#fK .tab").forEach(x => x.classList.toggle("on", x === b)); });
     if ($("fS")) $("fS").onchange = async () => { grab(); sec = Number($("fS").value); await stageKada(sec); p._v.l = ""; p._v.st = ""; p._v.k = []; p._v.g = []; paras.forEach(x => { x.people = []; }); draw(); restore(); };
@@ -309,9 +317,79 @@ async function api(body) {
   return j;
 }
 
+// ---------- the منهج of each stage, and AI ideas built on it ----------
+const loadJs = src => new Promise((ok, bad) => { const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = () => bad(new Error("Couldn't load " + src)); document.head.appendChild(sc); });
+async function fileText(file) {
+  const n = file.name.toLowerCase();
+  if (/\.pdf$/.test(n)) {
+    if (!window.pdfjsLib) { await loadJs("https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"); pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"; }
+    const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise; let t = "";
+    for (let i = 1; i <= doc.numPages; i++) { const pg = await doc.getPage(i), c = await pg.getTextContent(); t += c.items.map(x => x.str + (x.hasEOL ? "\n" : " ")).join("") + "\n\n"; }
+    return t;
+  }
+  if (/\.docx$/.test(n)) { if (!window.mammoth) await loadJs("https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"); return (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value; }
+  return await file.text();
+}
+async function manhagSheet(secId) {
+  const o = $("sheet2"); let sec = secId || SEC || BAS.profile.section_id || (BAS.sections[0] || {}).id;
+  const draw = async () => {
+    const { data: M, error } = await supabaseClient.rpc("manhag_get", { p_section: sec });
+    if (error || !M) { BAS.toast(error ? BAS.errText(error) : T("Not allowed."), "err"); return; }
+    o.innerHTML = '<div class="sheet" style="max-width:640px"><h2>📚 ' + esc(T("المنهج")) + "</h2>" +
+      (seeAll() ? '<div class="field"><label>' + esc(T("Stage")) + '</label><select id="mnS">' + BAS.sections.map(s => '<option value="' + s.id + '"' + (s.id === sec ? " selected" : "") + ">" + esc(s.name_ar) + "</option>").join("") + "</select></div>" : '<p class="meta"><bdi>' + esc(M.stage) + "</bdi></p>") +
+      (M.body ? '<p class="meta">📄 ' + esc(M.file_name || T("Written here")) + (M.updated_by_name ? " · " + esc(M.updated_by_name) + " · " + esc(BAS.fmtDateTime(M.updated_at)) : "") + " · " + M.body.length.toLocaleString() + " " + esc(T("letters")) + "</p>"
+        : '<div class="msg warn">' + esc(T("No منهج for this stage yet.")) + (M.can_upload ? "" : " " + esc(T("The warehouse team, القائد العام or المساعدين upload it."))) + "</div>") +
+      '<div class="field"><label>' + esc(T("How the ideas use it")) + '</label><select id="mnO"' + (M.can_order ? "" : " disabled") + '><option value="1"' + (M.ordered ? " selected" : "") + ">" + esc(T("In order: the next part we haven't done")) + '</option><option value="0"' + (M.ordered ? "" : " selected") + ">" + esc(T("Not in order: any part that fits")) + "</option></select></div>" +
+      (M.can_upload ? '<label class="btn line sm">📎 ' + esc(T("Upload the منهج (PDF, Word or text)")) + '<input type="file" id="mnF" accept=".pdf,.docx,.txt,text/plain,application/pdf" hidden></label> <span class="meta" id="mnSay"></span>' +
+        '<div class="field mt"><label>' + esc(T("The text (you can also paste or fix it here)")) + '</label><textarea id="mnB" rows="10" dir="auto">' + esc(M.body) + "</textarea></div>" +
+        '<input type="hidden" id="mnN" value="' + esc(M.file_name || "") + '"><button class="btn gold" id="mnGo">' + esc(T("Save")) + "</button> "
+        : (M.body ? '<details><summary>' + esc(T("Read it")) + '</summary><div class="mn-text" dir="auto">' + esc(M.body) + "</div></details>" : "")) +
+      '<button class="btn line" id="mnBk">' + esc(T("Back")) + "</button></div>";
+    o.hidden = false;
+    $("mnBk").onclick = () => { o.hidden = true; };
+    if ($("mnS")) $("mnS").onchange = () => { sec = Number($("mnS").value); draw(); };
+    if (M.can_order) $("mnO").onchange = async () => { const { error } = await supabaseClient.rpc("manhag_order", { p_section: sec, p_ordered: $("mnO").value === "1" }); BAS.toast(error ? BAS.errText(error) : T("Saved ✓"), error ? "err" : ""); };
+    if ($("mnF")) $("mnF").onchange = async e => {
+      const f = e.target.files[0]; if (!f) return; $("mnSay").textContent = T("Reading the file…");
+      try { const t = (await fileText(f)).replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+        if (!t) { $("mnSay").textContent = T("No text found in this file. If it's a scanned PDF, paste the text instead."); return; }
+        $("mnB").value = t; $("mnN").value = f.name; $("mnSay").textContent = "✓ " + t.length.toLocaleString() + " " + T("letters") + " · " + T("check it, then Save");
+      } catch (err) { $("mnSay").textContent = T("Couldn't read this file.") + " " + (err.message || ""); }
+    };
+    if ($("mnGo")) $("mnGo").onclick = async () => { const { error } = await supabaseClient.rpc("manhag_save", { p_section: sec, p_body: $("mnB").value, p_file_name: $("mnN").value || null });
+      if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast(T("Saved ✓")); draw(); };
+  };
+  draw();
+}
+async function ideasSheet(sec, kind, date, use) {
+  const o = $("sheet2");
+  o.innerHTML = '<div class="sheet" style="max-width:640px"><h2>✨ ' + esc(T("Ideas from the منهج")) + '</h2><p class="meta">' + esc(T("The AI reads the stage's منهج and your past meetings (without any names) and suggests 3 meetings. You choose one, then change anything.")) + "</p>" +
+    '<label class="pick"><input type="checkbox" id="idW"> 🌐 ' + esc(T("Also look on the web for games and places that are popular now")) + "</label>" +
+    '<div class="actions"><button class="btn gold" id="idGo">✨ ' + esc(T("Suggest 3 ideas")) + '</button><button class="btn line" id="idBk">' + esc(T("Back")) + '</button><button class="linkbtn" id="idMn">📚 ' + esc(T("المنهج")) + '</button></div><div id="idOut"></div></div>';
+  o.hidden = false;
+  $("idBk").onclick = () => { o.hidden = true; };
+  $("idMn").onclick = () => manhagSheet(sec);
+  $("idW").onchange = () => $("idW").closest(".pick").classList.toggle("on", $("idW").checked);
+  $("idGo").onclick = async () => {
+    const out = $("idOut"); $("idGo").disabled = true; out.innerHTML = '<div class="empty">⏳ ' + esc(T("Thinking… this can take up to a minute.")) + "</div>";
+    try {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      const r = await fetch("/api/ideas", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + session.access_token }, body: JSON.stringify({ section_id: sec, kind, date, web: $("idW").checked }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { out.innerHTML = '<div class="msg ' + (d.error === "no_manhag" ? "warn" : "err") + '">' + esc(T(d.error === "no_manhag" ? "No منهج for this stage yet." : d.error === "limit" ? "You've used today's AI questions. Try again tomorrow." : d.error === "busy" ? "The AI is busy. Try again in a minute." : (d.error || "Something went wrong."))) + "</div>"; return; }
+      out.innerHTML = d.ideas.map((x, i) => '<div class="panel idea"><h3 dir="auto">' + (i + 1) + ". " + esc(x.title) + "</h3>" + (x.manhag ? '<div class="meta" dir="auto">📚 ' + esc(x.manhag) + "</div>" : "") + (x.why ? '<div class="meta" dir="auto">💡 ' + esc(x.why) + "</div>" : "") +
+        '<ol class="idea-p" dir="auto">' + x.paras.map(p => "<li><b>" + esc(p.type) + "</b>: " + esc(p.prep) + "</li>").join("") + '</ol><button class="btn gold sm" data-use="' + i + '">✓ ' + esc(T("Use this idea")) + "</button></div>").join("") +
+        '<p class="meta">' + esc(T("AI questions left today")) + ": " + d.left + (d.web ? " · 🌐 " + esc(T("with the web")) : "") + "</p>";
+      out.querySelectorAll("[data-use]").forEach(b => b.onclick = () => { if (use(d.ideas[Number(b.dataset.use)]) !== false) o.hidden = true; });
+    } catch (e) { out.innerHTML = '<div class="msg err">' + esc(T("Something went wrong.")) + "</div>"; }
+    finally { $("idGo").disabled = false; }
+  };
+}
+
 (async function () {
   await BAS.init("plan");
   if (!BAS.requireApproved()) return;
+  $("mnBtn").hidden = false; $("mnBtn").onclick = () => manhagSheet();
   if (canNew()) { $("newBtn").hidden = false; $("newBtn").onclick = () => form(null); }
   if (!seeAll()) SEC = BAS.profile.section_id;
   await loadList();
