@@ -712,8 +712,8 @@ function newsView() {
 function peopleView() {
   const pend = PEOPLE.filter(p => p.approval_status === "pending"), rest = PEOPLE.filter(p => p.approval_status !== "pending"), tr = TRANSFERS.filter(t => t.status === "Pending");
   const secOpts = sel => '<option value="">No stage</option>' + BAS.sections.map(s => '<option value="' + s.id + '"' + (s.id === sel ? " selected" : "") + ">" + esc(s.name_ar) + "</option>").join("");
-  const GR = { kada_3am: "القائد العام", mosa3ed_3am: "مساعد القائد العام" }, ACC = p => Object.keys(p.access || {}).filter(k => p.access[k]);
-  const row = p => '<div class="person" data-p="' + p.id + '"><div><h4>' + esc(p.full_name) + (p.id === BAS.user.id ? " (you)" : "") + (p.group_role ? ' <span class="pill gold">' + esc(GR[p.group_role]) + "</span>" : "") + '</h4><div class="meta">' + esc(p.email || "") + " · signed up " + esc(BAS.fmtDate(p.created_at)) + " · " +
+  const GR = { kada_3am: "القائد العام", mosa3ed_3am: "مساعد القائد العام" }, ACC = p => Object.keys(p.access || {}).filter(k => p.access[k] && k !== "view_only");
+  const row = p => '<div class="person" data-p="' + p.id + '"><div><h4>' + esc(p.full_name) + (p.id === BAS.user.id ? " (you)" : "") + (p.group_role ? ' <span class="pill gold">' + esc(GR[p.group_role]) + "</span>" : "") + (p.access && p.access.view_only ? ' <span class="pill low">👁 ' + esc(T("View only")) + "</span>" : "") + '</h4><div class="meta">' + esc(p.email || "") + " · signed up " + esc(BAS.fmtDate(p.created_at)) + " · " +
     '<span class="pill ' + (p.approval_status === "approved" ? "paid" : p.approval_status === "pending" ? "low" : "late") + '">' + esc(p.approval_status.toUpperCase()) + "</span>" +
     (p.approval_status === "pending" && PICKED[p.picked_roster_id] ? '<div class="mt">👤 ' + esc(T("Says he is")) + ' <b>' + esc(PICKED[p.picked_roster_id].name) + "</b> · " + esc(T("approving gives him that person's old details")) + ' <button class="btn line sm" data-unpick>' + esc(T("Not him")) + "</button></div>" : "") + "</div></div>" +
     '<div class="actions" style="margin:0"><select data-f="section_id" aria-label="Stage">' + secOpts(p.section_id) + '</select><select data-f="role" aria-label="Role"><option value="leader"' + (p.role === "leader" ? " selected" : "") +
@@ -796,14 +796,17 @@ function accessSheet(p) {
     '<div class="field"><label>Group role</label><select id="acR"><option value="">None</option><option value="kada_3am"' + (p.group_role === "kada_3am" ? " selected" : "") + '>القائد العام</option><option value="mosa3ed_3am"' + (p.group_role === "mosa3ed_3am" ? " selected" : "") + ">مساعد القائد العام</option></select></div>" +
     '<div class="acc-ticks">' + ACCESS.map(a => '<label class="pick' + (A[a[0]] ? " on" : "") + '"><input type="checkbox" data-ak="' + a[0] + '"' + (A[a[0]] ? " checked" : "") + "> " + esc(BAS.tr ? BAS.tr(a[1]) : a[1]) + "</label>").join("") + "</div>" +
     '<p class="meta">Choosing a group role ticks everything except Group records and Meeting plans. You can untick any of them.</p>' +
+    '<label class="pick vo' + (A.view_only ? " on" : "") + '"><input type="checkbox" id="acVO"' + (A.view_only ? " checked" : "") + "> 👁 " + esc(T("View only: can open everything and chat, can't change anything")) + "</label>" +
     '<div class="actions"><button class="btn gold" id="acGo">Save</button><button class="btn line" id="acBk">Back</button></div></div>';
   o.hidden = false;
   const sync = () => o.querySelectorAll("[data-ak]").forEach(c => c.closest(".pick").classList.toggle("on", c.checked));
   o.querySelectorAll("[data-ak]").forEach(c => c.onchange = sync);
+  $("acVO").onchange = () => $("acVO").closest(".pick").classList.toggle("on", $("acVO").checked);
   $("acR").onchange = () => { if ($("acR").value) o.querySelectorAll("[data-ak]").forEach(c => { if (["records", "records_edit", "plans_all"].indexOf(c.dataset.ak) < 0) c.checked = true; }); sync(); };
   $("acBk").onclick = () => { o.hidden = true; };
   $("acGo").onclick = async () => {
     const acc = {}; o.querySelectorAll("[data-ak]").forEach(c => { if (c.checked) acc[c.dataset.ak] = true; });
+    if ($("acVO").checked) acc.view_only = true;
     const { error } = await supabaseClient.rpc("set_access", { p_id: p.id, p_group_role: $("acR").value || null, p_access: acc });
     if (error) return BAS.toast(BAS.errText(error), "err");
     o.hidden = true; BAS.toast("Saved"); loadAll();

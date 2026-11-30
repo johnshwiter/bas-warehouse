@@ -24,7 +24,7 @@
     <input id="q" type="search" placeholder="Search a name, parent, phone, school, address…" autocomplete="off" dir="auto">
     <select id="fSec" hidden aria-label="Stage"></select>
     <select id="fWho" aria-label="Who"><option value="3ayel">Scouts</option><option value="kada">Kada</option><option value="all">Scouts and kada</option></select>
-    <select id="fState" aria-label="Show"><option value="now">Current scouts</option><option value="chk">✱ Needs checking</option><option value="noen">🔤 No English name yet</option><option value="dup" id="fDup" hidden>👥 Possible doubles</option><option value="arch">Archived</option></select>
+    <select id="fState" aria-label="Show"><option value="now">Current scouts</option><option value="chk">✱ Needs checking</option><option value="noen">🔤 No English name yet</option><option value="miss">📝 Missing info</option><option value="dup" id="fDup" hidden>👥 Possible doubles</option><option value="arch">Archived</option></select>
   </div>
   <p class="meta" id="count"></p>
   <div id="view"><div class="empty">Loading…</div></div>
@@ -44,14 +44,14 @@ let ALL = [], TAL = [], CAN_EDIT = false;
 const FIELDS = [
   ["national_id", "National ID", "nid"], ["birthday", "Birthday", "date"], ["school_year", "School year", "year"], ["school", "School"], ["address", "Address", "area"], ["confession_father", "أب الاعتراف", "father"],
   ["phone", "Scout's phone", "tel"], ["works", "Do they work?", "yn"], ["job", "Their work"], ["father_name", "Father's name"], ["father_name_en", "Father's name in English"], ["father_phone", "Father's phone", "tel"], ["father_job", "Father's job"],
-  ["father_call_ok", "OK to call the father?", "yn"], ["father_national_id", "Father's national ID", "nid"],
+  ["father_call_ok", "OK to call the father?", "yn"], ["call_first", "Who to call first?", "cf"], ["father_national_id", "Father's national ID", "nid"],
   ["mother_name", "Mother's name"], ["mother_name_en", "Mother's name in English"], ["mother_phone", "Mother's phone", "tel"], ["mother_works", "Does the mother work?", "yn"], ["mother_job", "Mother's job"], ["mother_national_id", "Mother's national ID", "nid"],
   ["joined_on", "Joined the scouts on", "date"]];
 const LABEL = { merged: "Joined with", check_note: "Needs checking", name: "Name", photo_path: "Photo", is_active: "Archived / back", section_id: "Stage", tali3a_id: "Tali3a", added: "Added" };
 FIELDS.forEach(f => LABEL[f[0]] = f[1]);
 // scout number only where the stage uses it (متقدم ورائدات, مرشح جوالة)
 const hasNo = sid => !!(BAS.allSections.find(s => s.id === sid) || {}).has_scout_no;
-const KADA_KEEP = ["phone", "birthday", "national_id", "confession_father", "school", "address"];
+const KADA_KEEP = ["phone", "birthday", "national_id", "confession_father", "school", "address", "father_job"];
 const pf = p => p.role === "kada"
   ? FIELDS.filter(f => KADA_KEEP.includes(f[0])).map(f => f[0] === "school" ? ["school", "College / School"].concat(f.slice(2)) : f)
   : FIELDS.filter(f => f[0] !== "scout_no" || hasNo(p.section_id) || p.scout_no);
@@ -60,7 +60,9 @@ const tName = id => (TAL.find(t => t.id === id) || {}).name || "";
 const secName = id => BAS.sectionName(id);
 const waNum = n => { let d = String(n).replace(/\D/g, ""); if (d.startsWith("00")) d = d.slice(2); if (d.startsWith("0")) d = "2" + d; return d; };
 const yn = v => v === true ? T("Yes") : v === false ? T("No") : "";
-const show = (p, k) => k === "birthday" || k === "joined_on" ? (p[k] ? BAS.fmtDate(p[k]) : "") : k === "mother_works" || k === "father_call_ok" ? yn(p[k]) : (p[k] || "");
+const CF = v => v === "father" ? T("The father first") : v === "mother" ? T("The mother first") : "";
+const cfSel = (id, v) => '<select id="' + id + '"><option value="">—</option><option value="father"' + (v === "father" ? " selected" : "") + ">" + esc(T("The father first")) + '</option><option value="mother"' + (v === "mother" ? " selected" : "") + ">" + esc(T("The mother first")) + "</option></select>";
+const show = (p, k) => k === "birthday" || k === "joined_on" ? (p[k] ? BAS.fmtDate(p[k]) : "") : k === "mother_works" || k === "father_call_ok" ? yn(p[k]) : k === "call_first" ? CF(p[k]) : (p[k] || "");
 const chk = p => p.check_note ? ' <span class="chk" title="' + esc(T("Needs checking") + ": " + p.check_note) + '">✱</span>' : "";
 // the same name in Arabic and English → the same consonants (مينا عادل = Mina Adel = M N · D L)
 const SK_AR = { "ب": "B", "پ": "B", "ت": "T", "ث": "T", "ط": "T", "ج": "G", "چ": "G", "ح": "H", "خ": "H", "ه": "H", "د": "D", "ض": "D", "ذ": "Z", "ر": "R", "ز": "Z", "س": "S", "ص": "S", "ش": "X", "ف": "F", "ڤ": "F", "ق": "K", "ك": "K", "ک": "K", "ل": "L", "م": "M", "ن": "N" };
@@ -122,10 +124,19 @@ async function load() {
   draw();
 }
 
+// what's still missing for a person (the basics for kada; the registration details for scouts)
+const MISS_SCOUT = [["national_id", "national ID"], ["birthday", "birthday"], ["school_year", "school year"], ["address", "address"], ["father_name", "father"], ["father_phone", "father's phone"], ["mother_name", "mother"], ["confession_father", "confession father"], ["photo_path", "photo"]];
+const MISS_KADA = [["phone", "phone"], ["birthday", "birthday"], ["national_id", "national ID"], ["confession_father", "confession father"], ["school", "college / school"], ["address", "address"]];
+function missing(p) {
+  const m = (p.role === "kada" ? MISS_KADA : MISS_SCOUT).filter(f => p[f[0]] == null || p[f[0]] === "").map(f => f[1]);
+  if (p.role !== "kada" && !p.birth_cert_path && !(p.id_front_path && p.id_back_path)) m.push("papers");
+  return m;
+}
+const recView = () => { try { return localStorage.getItem("basRecView") || (innerWidth < 900 ? "list" : "table"); } catch (e) { return "list"; } };
 function list() {
   const q = BAS.norm($("q").value.trim()), sec = Number($("fSec").value) || 0, arch = $("fState").value === "arch";
-  const onlyChk = $("fState").value === "chk", noEn = $("fState").value === "noen", who = $("fWho").value;
-  return ALL.filter(p => (who === "all" || p.role === who) && (arch ? !p.is_active : p.is_active) && (!onlyChk || p.check_note) && (!noEn || isAr(p.name)) && (!sec || p.section_id === sec) && (!q || q.split(" ").every(w => hay(p).includes(w))))
+  const onlyChk = $("fState").value === "chk", noEn = $("fState").value === "noen", miss = $("fState").value === "miss", who = $("fWho").value;
+  return ALL.filter(p => (who === "all" || p.role === who) && (arch ? !p.is_active : p.is_active) && (!onlyChk || p.check_note) && (!noEn || isAr(p.name)) && (!miss || missing(p).length) && (!sec || p.section_id === sec) && (!q || q.split(" ").every(w => hay(p).includes(w))))
     .sort((a, b) => a.section_id - b.section_id || arN(a).localeCompare(arN(b), "ar"));
 }
 
@@ -138,7 +149,24 @@ function draw() {
   if (!L.length) { $("view").innerHTML = '<div class="empty">' + esc(T(ALL.length ? "Nobody matches." : "No scouts yet. Add them from Attendance › People.")) + "</div>"; return; }
   const groups = {};
   L.forEach(p => { (groups[p.section_id] = groups[p.section_id] || []).push(p); });
-  $("view").innerHTML = Object.keys(groups).map(sid => '<div class="group-title">' + esc(secName(Number(sid))) + " (" + groups[sid].length + ")</div>" +
+  if ($("fState").value === "miss") Object.values(groups).forEach(g => g.sort((a, b) => missing(b).length - missing(a).length));
+  const tog = '<div class="tabs" style="margin:0 0 6px"><button class="tab' + (recView() === "list" ? " on" : "") + '" data-rv="list">☰ ' + esc(T("List")) + '</button><button class="tab' + (recView() === "table" ? " on" : "") + '" data-rv="table">▦ ' + esc(T("Table")) + "</button></div>";
+  if (recView() === "list") {
+    // one line per person: photo, Arabic + English name, tali3a and year, and how much is missing; tap for a quick look
+    $("view").innerHTML = tog + Object.keys(groups).map(sid => '<div class="group-title">' + esc(secName(Number(sid))) + " (" + groups[sid].length + ")</div>" +
+      '<div class="panel" style="padding:2px 12px">' + groups[sid].map(p => { const m = missing(p);
+        return '<div class="rec-row" data-p="' + p.id + '">' + BAS.avatar(p) + '<div class="rec-nm"><b dir="auto">' + esc(arN(p)) + "</b>" + (enN(p) ? '<small dir="auto">' + esc(enN(p)) + "</small>" : "") +
+          '<div class="rec-chips">' + (p.role === "kada" ? '<span class="chip">' + esc(T("Kada")) + "</span>" : '<span class="chip">' + esc(tName(p.tali3a_id) || T("No tali3a")) + "</span>") + (p.school_year ? '<span class="chip">' + esc(p.school_year) + "</span>" : "") + (p.check_note ? '<span class="chip warn">✱</span>' : "") + "</div></div>" +
+          '<span class="rec-miss ' + (!m.length ? "m0" : m.length < 4 ? "m1" : "m2") + '">' + esc(!m.length ? "✓ " + T("Complete") : m.length + " " + T("missing")) + "</span></div>" +
+          '<div class="rec-peek" hidden>' + (m.length ? "<div>📝 " + esc(T("Missing")) + ": " + esc(m.map(T).join("، ")) + "</div>" : "") +
+          (p.father_name ? "<div>👨 " + esc(p.father_name) + (p.father_job ? " · " + esc(p.father_job) : "") + "</div>" : "") + (p.mother_name ? "<div>👩 " + esc(p.mother_name) + (p.mother_job ? " · " + esc(p.mother_job) : "") + "</div>" : "") +
+          (p.address ? '<div dir="auto">🏠 ' + esc(p.address) + "</div>" : "") + (p.school ? '<div dir="auto">🏫 ' + esc(p.school) + "</div>" : "") +
+          '<button class="btn line sm mt" data-open="' + p.id + '">' + esc(T("Open the full page")) + "</button></div>"; }).join("") + "</div>").join("");
+    BAS.fillAvatars($("view"));
+    $("view").querySelectorAll(".rec-row").forEach(r => r.onclick = () => { const k = r.nextElementSibling; k.hidden = !k.hidden; r.classList.toggle("open", !k.hidden); });
+    $("view").querySelectorAll("[data-open]").forEach(b => b.onclick = () => personSheet(ALL.find(x => x.id === Number(b.dataset.open))));
+  } else
+  $("view").innerHTML = tog + Object.keys(groups).map(sid => '<div class="group-title">' + esc(secName(Number(sid))) + " (" + groups[sid].length + ")</div>" +
     '<div class="panel tscroll" style="padding:4px 10px"><table class="ltable rec-t"><tr><th>' + esc(T("Name")) + "</th><th>" + esc(T("Tali3a")) + "</th><th>" + esc(T("School year")) + "</th><th>" + esc(T("School")) + "</th><th>" + esc(T("Father")) + "</th><th>" + esc(T("Mother")) + "</th><th>" + esc(T("Address")) + "</th></tr>" +
     groups[sid].map(p => '<tr data-p="' + p.id + '"><td>' + nm2(p) + (arch && p.archived_at ? '<br><small class="mut">' + esc(T("Archived")) + " " + esc(BAS.fmtDate(p.archived_at)) + "</small>" : "") + "</td><td>" + esc(tName(p.tali3a_id)) + "</td><td>" + esc(p.school_year || "") + "</td><td dir=\"auto\">" + esc(p.school || "") +
       '</td><td dir="auto">' + esc(p.father_name || "") + (p.father_job ? ' <small class="mut">· ' + esc(p.father_job) + "</small>" : "") + '</td><td dir="auto">' + esc(p.mother_name || "") + (p.mother_job ? ' <small class="mut">· ' + esc(p.mother_job) + "</small>" : "") +
@@ -156,6 +184,7 @@ function draw() {
     BAS.toast("✅ " + data); load();
   };
   $("view").querySelectorAll("tr[data-p]").forEach(tr => tr.onclick = () => personSheet(ALL.find(x => x.id === Number(tr.dataset.p))));
+  $("view").querySelectorAll("[data-rv]").forEach(b => b.onclick = () => { try { localStorage.setItem("basRecView", b.dataset.rv); } catch (e) {} draw(); });
 }
 
 function drawDoubles() {
@@ -346,6 +375,7 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
     if (f[2] === "tel") return '<input type="tel" inputmode="numeric" maxlength="11" placeholder="01xxxxxxxxx" id="' + id + '" value="' + esc(v) + '">';
     if (f[2] === "nid") return '<input id="' + id + '" inputmode="numeric" maxlength="14" dir="ltr" placeholder="14 numbers" value="' + esc(v) + '">';
     if (f[2] === "yn") return '<select id="' + id + '"><option value="">—</option><option value="true"' + (v === "true" ? " selected" : "") + ">" + esc(T("Yes")) + '</option><option value="false"' + (v === "false" ? " selected" : "") + ">" + esc(T("No")) + "</option></select>";
+    if (f[2] === "cf") return cfSel(id, v);
     if (f[2] === "year") return '<select id="' + id + '"><option value="">—</option>' + YEARS.concat(v && YEARS.indexOf(v) < 0 ? [v] : []).map(y => "<option" + (y === v ? " selected" : "") + ">" + esc(y) + "</option>").join("") + "</select>";
     if (f[2] === "area") return '<textarea id="' + id + '" rows="2" dir="auto">' + esc(v) + "</textarea>";
     if (f[2] === "father") return BAS.fatherField(id, v);
@@ -385,6 +415,8 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
     } catch (e) { BAS.toast(T("The scanner didn't open. The photo will be saved as it is."), "warn"); }
   };
   Object.keys(PAPER_NAME).forEach(k => { $("g_" + k).onchange = () => { const f = $("g_" + k).files[0]; if (f) scanPaper(k, f); }; });
+  // tap any small picture in this sheet to check it full size
+  o.addEventListener("click", e => { const im = e.target.closest && e.target.closest("#gFace img, [id^='gSc_'] img, [id^='gPre_'] img"); if (im) BAS.viewPhoto(im.src); });
   // a photo or paper that's already saved: open it again in the face tool / scanner; Save replaces it
   o.querySelectorAll("[data-edit]").forEach(b => b.onclick = async () => {
     const k = b.dataset.edit, r = await supabaseClient.storage.from(k === "photo_path" ? "people" : "docs").download(p[k]);
@@ -407,7 +439,7 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
     return n;
   };
   BAS.workLink("g_", "works", "job", () => BAS.isGrad($("g_school_year").value), $("g_school_year"));
-  BAS.workLink("g_", "mother_works", "mother_job");
+  BAS.workLink("g_", "mother_works", "mother_job"); BAS.callLink("g_");
   $("gParse").onclick = () => {
     const n = fill(BAS.parseParents($("gPaste").value));
     $("gPm").textContent = n ? "✓ " + n + " " + T("boxes filled. Check them, add the photos, then press Save.") : T("I couldn't read anything from it. Paste the whole message as it came.");
@@ -500,6 +532,7 @@ async function personSheet(p) {
     if (f[2] === "date") inp = '<input type="date" id="' + id + '" value="' + esc(v || "") + '">';
     else if (f[2] === "year") inp = '<select id="' + id + '"><option value="">—</option>' + YEARS.concat(v && YEARS.indexOf(v) < 0 ? [v] : []).map(y => "<option" + (y === v ? " selected" : "") + ">" + esc(y) + "</option>").join("") + "</select>";
     else if (f[2] === "yn") inp = '<select id="' + id + '"><option value="">—</option><option value="true"' + (v === true ? " selected" : "") + ">" + esc(T("Yes")) + '</option><option value="false"' + (v === false ? " selected" : "") + ">" + esc(T("No")) + "</option></select>";
+    else if (f[2] === "cf") inp = cfSel(id, v || "");
     else if (f[2] === "nid") inp = '<input id="' + id + '" inputmode="numeric" maxlength="14" placeholder="14 numbers" dir="ltr" value="' + esc(v || "") + '">';
     else if (f[2] === "area") inp = '<textarea id="' + id + '" rows="2" dir="auto">' + esc(v || "") + "</textarea>";
     else if (f[2] === "father") inp = BAS.fatherField(id, v);
@@ -557,7 +590,7 @@ async function personSheet(p) {
     BAS.toast(T("Saved")); await load(); personSheet(ALL.find(x => x.id === p.id));
   };
   BAS.workLink("r_", "works", "job", () => BAS.isGrad($("r_school_year") && $("r_school_year").value), $("r_school_year"));
-  BAS.workLink("r_", "mother_works", "mother_job");
+  BAS.workLink("r_", "mother_works", "mother_job"); BAS.callLink("r_");
   if ($("rGo")) $("rGo").onclick = async () => {
     const d = { name: $("r_name").value, name_ar: $("r_name_ar").value };
     pf(p).forEach(f => { d[f[0]] = $("r_" + f[0]).value; }); BAS.workFix(d);
@@ -590,7 +623,7 @@ async function personSheet(p) {
   if (!$("rHist")) return;
   if (h.error || !h.data.length) { $("rHist").textContent = T(h.error ? "Not available." : "No changes yet."); return; }
   const val = (f, v) => v == null || v === "" ? "—" : f === "section_id" ? secName(Number(v)) : f === "tali3a_id" ? (tName(Number(v)) || "#" + v) : f === "is_active" ? T(v === "true" ? "Brought back" : "Archived") :
-    f === "mother_works" || f === "father_call_ok" ? yn(v === "true" ? true : false) : f === "birthday" || f === "joined_on" ? BAS.fmtDate(v) : f === "photo_path" ? "📷" : v;
+    f === "mother_works" || f === "father_call_ok" ? yn(v === "true" ? true : false) : f === "call_first" ? CF(v) : f === "birthday" || f === "joined_on" ? BAS.fmtDate(v) : f === "photo_path" ? "📷" : v;
   const undo = f => CAN_EDIT && p.is_active && ["added", "merged", "is_active", "section_id", "tali3a_id"].indexOf(f) < 0;
   $("rHist").innerHTML = '<ul class="rec-h">' + h.data.map(x => "<li><b>" + esc(T(LABEL[x.field] || x.field)) + "</b>: " +
     (x.field === "added" ? "" : '<span class="mut" dir="auto">' + esc(val(x.field, x.old_value)) + "</span> → ") + '<span dir="auto">' + esc(val(x.field, x.new_value)) + "</span>" +

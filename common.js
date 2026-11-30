@@ -109,6 +109,7 @@ const BAS = {
     if (this.isApproved()) {
       this.askName(); this.greet(); this.checkRecent();
       if (active !== "profile") this.detailsNudge();
+      if (this.profile.access && this.profile.access.view_only) this.viewOnlyNote();
       supabaseClient.rpc("check_alerts").then(() => this.loadBell());
       supabaseClient.rpc("mark_delivered").then(() => {}); this._bd = setInterval(() => supabaseClient.rpc("mark_delivered").then(() => {}), 120000);
       if (this.profile.lang !== this.lang) supabaseClient.rpc("set_my_lang", { p_lang: this.lang }).then(() => {});
@@ -1184,6 +1185,14 @@ BAS.detailsNudge = async function () {
   } catch (e) {}
 };
 
+// a view-only account sees one line at the top of every page
+BAS.viewOnlyNote = function () {
+  const main = document.querySelector("main"); if (!main || document.getElementById("voCard")) return;
+  const c = document.createElement("div"); c.id = "voCard"; c.className = "msg info";
+  c.textContent = "👁 " + BAS.tr("Your account is view only. You can look and chat, but not change anything.");
+  const head = main.querySelector(".head"); if (head) head.after(c); else main.prepend(c);
+};
+
 // ---------- phones: 11 numbers ----------
 // every phone box: Arabic numbers become English, anything that isn't a number goes, at most 11
 BAS.normPhone = v => { let d = String(v || "").replace(/[٠-٩]/g, c => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[۰-۹]/g, c => "۰۱۲۳۴۵۶۷۸۹".indexOf(c)).replace(/[^0-9]/g, "");
@@ -1256,7 +1265,7 @@ BAS.codeWorked = async function () {
 (function () {
 const REG = [
   ["h", "The scout"], ["name_ar", "Arabic name"], ["phone", "Scout's phone (if they have one)", "tel"], ["school", "School"], ["address", "Address", "area"], ["school_year", "School year", "year"], ["birthday", "Birthday", "date"], ["national_id", "National ID", "nid"], ["works", "Do they work?", "yn"], ["job", "Their work"],
-  ["h", "Father"], ["father_name", "Father's full name"], ["father_name_en", "Father's name in English"], ["father_job", "Father's job"], ["father_phone", "Father's phone", "tel"], ["father_call_ok", "OK to call the father? (busy most of the time → No)", "yn"], ["father_national_id", "Father's national ID", "nid"],
+  ["h", "Father"], ["father_name", "Father's full name"], ["father_name_en", "Father's name in English"], ["father_job", "Father's job"], ["father_phone", "Father's phone", "tel"], ["father_call_ok", "OK to call the father? (busy most of the time → No)", "yn"], ["call_first", "Who to call first?", "cf"], ["father_national_id", "Father's national ID", "nid"],
   ["h", "Mother"], ["mother_name", "Mother's full name"], ["mother_name_en", "Mother's name in English"], ["mother_works", "Does the mother work?", "yn"], ["mother_job", "Mother's job"], ["mother_phone", "Mother's phone", "tel"], ["mother_national_id", "Mother's national ID", "nid"],
   ["h", "Other"], ["joined_on", "Joined the scouts on (if known)", "date"], ["notes", "Notes on dealing with the scout", "area"], ["confession_father", "Confession father", "father"],
   ["h", "Papers"], ["photo_path", "A recent face photo (4×6, white background is fine)", "file"], ["birth_cert_path", "Birth certificate", "file"], ["id_front_path", "ID card: front", "file"], ["id_back_path", "ID card: back", "file"]];
@@ -1385,8 +1394,16 @@ BAS.workFix = function (d) {
     if (d[j] != null && String(d[j]).trim()) d[w] = "true";
     else if (d[w] === "false" && j in d) d[j] = "";
   });
+  if ("father_call_ok" in d && d.father_call_ok !== "true") d.call_first = "";
   return d;
 };
+// "who to call first" only shows after "OK to call the father? Yes"
+BAS.callLink = function (pfx) {
+  const w = document.getElementById(pfx + "father_call_ok"), c = document.getElementById(pfx + "call_first"); if (!w || !c) return;
+  const fc = c.closest(".field") || c, upd = () => { fc.hidden = w.value !== "true"; if (w.value !== "true") c.value = ""; };
+  w.addEventListener("change", upd); upd();
+};
+BAS.callNote = p => p.father_call_ok === true ? "✅ " + BAS.tr("OK to call the father") + (p.call_first ? " · 📞 " + BAS.tr(p.call_first === "mother" ? "Call the mother first" : "Call the father first") : "") : "";
 BAS.isGrad = y => /خريج|بيشتغل/.test(String(y || ""));
 
 // round face photos in lists: BAS.avatar(p) where the photo goes, then BAS.fillAvatars(box) once the list is on screen

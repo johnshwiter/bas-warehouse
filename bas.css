@@ -854,3 +854,18 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .pav { width: 46px; height: 46px; border-radius: 50%; overflow: hidden; flex: none; display: inline-grid; place-items: center; background: var(--tint); color: var(--hd); font-weight: 800; font-size: 18px; border: 2px solid var(--gold); margin-inline-end: 10px; }
 .pav img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 26%; }
 .pwho { display: flex; align-items: center; min-width: 0; }
+
+/* Group records: one line per person */
+.rec-row { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.rec-row.open { border-bottom-color: transparent; }
+.rec-nm { min-width: 0; flex: 1; }
+.rec-nm b { display: block; font-size: 16px; text-align: match-parent; }
+.rec-nm b, .rec-nm small { unicode-bidi: plaintext; text-align: start; }
+[dir="ltr"] .rec-nm b, [dir="ltr"] .rec-nm small, html:not([dir="rtl"]) .rec-nm b, html:not([dir="rtl"]) .rec-nm small { text-align: left; }
+.rec-nm small { display: block; color: var(--muted); font-size: 13px; }
+.rec-chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.rec-chips .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--tint); color: var(--hd); white-space: nowrap; }
+.rec-chips .chip.warn { background: #fff1d6; color: #8a5a00; }
+.rec-miss { flex: none; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+.rec-miss.m0 { background: #e6f4ea; color: #1f6b35; } .rec-miss.m1 { background: #fff1d6; color: #8a5a00; } .rec-miss.m2 { background: #fde8e8; color: #9b1c1c; }
+.rec-peek { padding: 0 2px 12px 56px; font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--line); line-height: 1.7; }

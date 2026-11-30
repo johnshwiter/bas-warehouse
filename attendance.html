@@ -599,6 +599,7 @@ async function personSheet(p) {
     (kada ? ph("dPhone", "Phone", p.phone)
       : (p.school ? '<p class="meta">🏫 ' + esc(p.school) + "</p>" : "") + (p.phone ? ph("dPhone", esc(T("Scout's phone")), p.phone) : "") +
         '<div class="grid2"><div class="field"><label>Father\'s name</label><input id="dFn" value="' + esc(p.father_name || "") + '"></div>' + (p.father_call_ok === false ? '<div class="field"><label>Father\'s phone</label><p class="meta">📵 ' + esc(T("The parents asked not to call the father.")) + "</p></div>" : ph("dFp", "Father\'s phone", p.father_phone)) + "</div>" +
+        (BAS.callNote(p) ? '<p class="meta">' + esc(BAS.callNote(p)) + "</p>" : "") +
         '<div class="grid2"><div class="field"><label>Mother\'s name</label><input id="dMn" value="' + esc(p.mother_name || "") + '"></div>' + ph("dMp", "Mother\'s phone", p.mother_phone) + "</div>" +
         '<p class="meta">' + esc(T("All optional. Only the stage's leaders and the warehouse team see these.")) + "</p>") +
     (p.profile_id ? "" : '<div class="field"><label>' + esc(T("Notes")) + '</label><textarea id="dNo" rows="3">' + esc(p.notes || "") + "</textarea></div>") +

@@ -13,6 +13,17 @@
 
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
+    // v38
+    "Who to call first?": ["نتصل بمين الأول؟", "Qui appeler en premier ?"], "The father first": ["الأب الأول", "Le père d'abord"], "The mother first": ["الأم الأول", "La mère d'abord"],
+    "OK to call the father": ["ينفع نكلم الأب", "On peut appeler le père"], "Call the mother first": ["كلموا الأم الأول", "Appeler la mère d'abord"], "Call the father first": ["كلموا الأب الأول", "Appeler le père d'abord"],
+    "View only": ["مشاهدة بس", "Lecture seule"],
+    "View only: can open everything and chat, can't change anything": ["مشاهدة بس: يفتح كل حاجة ويكلم في الشات، بس مايغيرش حاجة", "Lecture seule : peut tout voir et discuter, sans rien modifier"],
+    "Your account is view only. You can look and chat, but not change anything.": ["حسابك مشاهدة بس. تقدر تتفرج وتكلم في الشات، بس ماتقدرش تغير حاجة.", "Votre compte est en lecture seule. Vous pouvez regarder et discuter, sans rien modifier."],
+    // v37
+    "List": ["قائمة", "Liste"], "Table": ["جدول", "Tableau"], "Complete": ["كاملة", "Complet"], "Missing": ["ناقص", "Manque"], "Open the full page": ["افتح الصفحة كلها", "Ouvrir la fiche"],
+    "No tali3a": ["من غير طليعة", "Sans patrouille"], "📝 Missing info": ["📝 بيانات ناقصة", "📝 Infos manquantes"],
+    "national ID": ["الرقم القومي", "n° d'identité"], "birthday": ["تاريخ الميلاد", "anniversaire"], "school year": ["السنة الدراسية", "année scolaire"], "address": ["العنوان", "adresse"],
+    "father": ["الأب", "père"], "father's phone": ["رقم الأب", "tél. du père"], "mother": ["الأم", "mère"], "confession father": ["أب الاعتراف", "père de confession"], "photo": ["الصورة", "photo"], "papers": ["الأوراق", "papiers"], "phone": ["التليفون", "téléphone"], "college / school": ["الكلية / المدرسة", "faculté / école"],
     // v36
     "Use it": ["استخدمها", "Utiliser"], "Adjust": ["عدّل", "Ajuster"], "Scanned and flattened. Use it, or adjust if something's cut off.": ["اتعملها سكان واتفردت. استخدمها، أو عدّل لو حاجة مقصوصة.", "Scanné et aplati. Utilisez-le, ou ajustez si quelque chose est coupé."],
     "Found it, with its bends. Press Done (or fix a dot first).": ["لقاها بالتعويجة بتاعتها. دوس تمام (أو صلّح نقطة الأول).", "Trouvé, avec ses courbes. Appuyez sur Terminé."],

@@ -159,7 +159,8 @@ async function personCard(p, want) {
   for (const f of FIELDS) {
     if (W.indexOf(f[0]) < 0 || (f[0] === "notes" && p.profile_id) || (f[0] === "father_phone" && p.father_call_ok === false)) continue;
     let v;
-    if (/phone/.test(f[0])) v = phone(p[f[0]]);
+    if (f[0] === "father_phone" && BAS.callNote(p)) v = phone(p.father_phone) + "<br><small>" + esc(BAS.callNote(p)) + "</small>";
+    else if (/phone/.test(f[0])) v = phone(p[f[0]]);
     else if (f[0] === "birthday") v = p.birthday ? esc(BAS.fmtDate(p.birthday)) : "—";
     else if (f[0] === "tali3a") v = esc(talName(p.tali3a_id) || T("No tali3a"));
     else if (f[0] === "joined") v = p.joined_on ? esc(BAS.fmtDate(p.joined_on)) : "—";
