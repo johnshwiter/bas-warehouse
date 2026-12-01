@@ -17,6 +17,12 @@
     "Welcome": ["أهلاً", "Bienvenue"], "days": ["أيام", "jours"], "Attendance": ["الحضور", "Présences"], "Book": ["احجز", "Réserver"], "Messages": ["الرسايل", "Messages"], "Records": ["السجلات", "Dossiers"], "افتقاد": ["الافتقاد", "افتقاد"],
     "Your part": ["دورك", "Votre partie"], "Paragraph": ["فقرة", "Paragraphe"], "with": ["مع", "avec"], "now": ["دلوقتي", "maintenant"], "day left": ["يوم فاضل", "jour"], "days left": ["أيام فاضلة", "jours"],
     "Next camp": ["المعسكر الجاي", "Prochain camp"], "Next trip": ["الرحلة الجاية", "Prochaine sortie"], "Trip": ["رحلة", "Sortie"], "Camp": ["معسكر", "Camp"],
+    // v50
+    "Older…": ["أقدم…", "Plus ancien…"], "reached": ["اتوصلنالهم", "joints"], "was absent": ["غاب", "absent"], "were absent": ["غابوا", "absents"], "still to call": ["لسه هنكلمهم", "à appeler"],
+    "Everyone came": ["الكل جه", "Tout le monde est venu"], "Not reached yet": ["لسه", "Pas encore"], "Everyone": ["الكل", "Tous"], "Reached": ["اتوصلنا", "Joint"], "Called": ["كلمناه", "Appelé"],
+    "Everyone here is reached ✅": ["الكل هنا اتوصلناله ✅", "Tous joints ✅"], "Nobody here yet.": ["مفيش حد هنا لسه.", "Personne pour l'instant."], "Came": ["جه", "Venu"], "Late": ["متأخر", "En retard"], "Half": ["نص", "Moitié"],
+    "Excused": ["معتذر", "Excusé"], "Absent": ["غايب", "Absent"], "Call the mother": ["كلم الأم", "Appeler la mère"], "Call the father": ["كلم الأب", "Appeler le père"], "Call the scout": ["كلم الكشاف", "Appeler le scout"],
+    "Mother": ["الأم", "Mère"], "Father": ["الأب", "Père"], "More": ["أكتر", "Plus"],
     // v49
     "Only the warehouse team, القائد العام and المساعدين can see the monthly report.": ["فريق المخزن والقائد العام والمساعدين بس اللي يشوفوا التقرير الشهري.", "Seuls l'équipe du dépôt, le chef général et ses adjoints voient le rapport mensuel."],
     "Monthly report": ["التقرير الشهري", "Rapport mensuel"], "Meetings": ["الاجتماعات", "Réunions"], "Scouts": ["الكشافة", "Scouts"], "Subscription collected": ["الاشتراك اللي اتجمع", "Cotisations collectées"],
