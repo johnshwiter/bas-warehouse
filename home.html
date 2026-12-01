@@ -48,7 +48,7 @@ function render(D, X) {
   let h = '<section class="hm-hero"><div class="hm-hi"><div><small>' + esc(today) + "</small><h2>" + esc(T("Welcome")) + "، " + esc(first) + " 👋</h2></div>" + (D.stage ? '<span class="hm-stage">' + esc(D.stage) + "</span>" : "") + "</div>";
   if (D.section_id) {
     if (nd) {
-      const k = days(nd), big = k === 0 ? T("Today") : k === 1 ? T("Tomorrow") : (BAS.lang === "ar" ? "بعد " + k + " أيام" : k + " " + T("days"));
+      const k = days(nd), big = k === 0 ? T("Today") : k === 1 ? T("Tomorrow") : (BAS.lang === "ar" ? "بعد " + BAS.plural(k, "day", "days") : BAS.plural(k, "day", "days"));
       const st = n ? (n.sent ? ["ok", "✅ " + T("تحضير sent")] : n.written ? ["mid", "📝 " + T("تحضير written, not sent")] : ["no", "✍️ " + T("تحضير not written yet")]) : ["no", "✍️ " + T("No تحضير yet")];
       h += '<div class="hm-next"><div class="hm-when"><small>' + esc(T("My next meeting")) + "</small><b>" + esc(big) + "</b><span>" + esc(BAS.fmtDate(nd, true)) + ((n && n.time) || (m && m.time) ? " · " + esc(fmtT((n && n.time) || m.time)) : "") + "</span></div>" +
         '<div class="hm-det">' + (n && n.place ? "<div>📍 " + esc(n.place) + "</div>" : "") + (n && n.leader ? "<div>🎤 " + esc(n.leader) + "</div>" : "") + '<span class="hm-chip ' + st[0] + '">' + esc(st[1]) + "</span></div>" +
@@ -70,18 +70,18 @@ function render(D, X) {
       const t = X.trip, k = days(t.date), lbl = t.kind === "Camp" ? "Camp" : "Trip";
       h += '<a class="hm-card hm-trip" href="camp.html?id=' + t.id + '"><div class="hm-tc"><b>' + (k <= 0 ? "🏕️" : k) + "</b><small>" + esc(k <= 0 ? T("now") : k === 1 ? T("day left") : T("days left")) + "</small></div>" +
         "<div><small>" + esc(T(t.kind === "Camp" ? "Next camp" : "Next trip")) + '</small><b dir="auto">' + esc(t.place || T(lbl)) + "</b><span>" + esc(BAS.fmtDate(t.date, true)) + (t.end && t.end !== t.date ? " → " + esc(BAS.fmtDate(t.end, true)) : "") + (t.time ? " · " + esc(fmtT(t.time)) : "") + "</span>" +
-        '<span class="hm-tp">👦 ' + t.scouts + " " + esc(T("scouts")) + " · 🧭 " + t.kada + " " + esc(T("Kada")) + "</span></div></a>";
+        '<span class="hm-tp">👦 ' + esc(BAS.plural(t.scouts, "scout", "scouts")) + " · 🧭 " + t.kada + " " + esc(T("Kada")) + "</span></div></a>";
     }
     // numbers
     const L = D.last, S = D.subs, W = D.warehouse || {}, rings = (L ? 2 : 0) + (S ? 1 : 0);
     h += '<div class="hm-tiles">' +
       (L ? ring(L.scouts ? Math.round(100 * L.came / L.scouts) : 0, T("Scouts last meeting"), L.came + " / " + L.scouts + " · " + BAS.fmtDate(L.date, true), "a") + ring(L.kada ? Math.round(100 * L.kada_came / L.kada) : 0, T("Kada"), L.kada_came + " / " + L.kada, "b") : "") +
       (S ? ring(S.people ? Math.round(100 * S.paid / S.people) : 0, T("Subscription paid"), S.paid + " / " + S.people, "c") : "") +
-      '<a class="hm-tile' + (rings % 2 ? "" : " w") + '" href="' + (D.is_admin ? "team.html" : "section.html") + '"><span class="hm-big">📦</span><div><b>' + esc(T("Warehouse")) + "</b><small>" + esc(W.open + " " + T("requests waiting") + " · " + W.out + " " + T("out now (to return)")) + (W.owed > 0 ? " · " + esc(T("owed")) + " " + esc(BAS.money(W.owed)) : "") + "</small></div></a></div>";
+      '<a class="hm-tile' + (rings % 2 ? "" : " w") + '" href="' + (D.is_admin ? "team.html" : "section.html") + '"><span class="hm-big">📦</span><div><b>' + esc(T("Warehouse")) + "</b><small>" + esc(BAS.plural(W.open, "request waiting", "requests waiting") + " · " + BAS.plural(W.out, "booking out now (to return)", "bookings out now (to return)")) + (W.owed > 0 ? " · " + esc(T("owed")) + " " + esc(BAS.money(W.owed)) : "") + "</small></div></a></div>";
     // my tali3a
     (D.tali3as || []).forEach(t => {
       const done = t.count - t.eft_left.length, pc = t.count ? Math.round(100 * done / t.count) : 100;
-      h += '<section class="hm-card"><a class="hm-ch hm-open" href="attendance.html?t=' + t.id + '"><h3>⭐ ' + esc(t.name) + '</h3><small>' + t.count + " " + esc(T("scouts")) + " ›</small></a>" +
+      h += '<section class="hm-card"><a class="hm-ch hm-open" href="attendance.html?t=' + t.id + '"><h3>⭐ ' + esc(t.name) + '</h3><small>' + esc(BAS.plural(t.count, "scout", "scouts")) + " ›</small></a>" +
         (D.last ? '<div class="hm-row"><span>' + esc(T("Absent last meeting")) + '</span><div class="hm-ppl">' + (t.absent.length ? t.absent.map(x => '<span class="hm-av" title="' + esc(x) + '">' + esc(x.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("")) + "</span>").join("") + ' <small>' + t.absent.map(esc).join("، ") + "</small>" : '<small class="ok">✓ ' + esc(T("Everyone came last meeting")) + "</small>") + "</div></div>" +
           '<div class="hm-row"><span>' + esc(T("افتقاد")) + " · " + done + "/" + t.count + '</span><div class="hm-bar"><i style="width:' + pc + '%"></i></div></div>' +
           (t.eft_left.length ? '<a class="btn navy sm" href="attendance.html#eft">📞 ' + esc(T("Do the افتقاد")) + " (" + t.eft_left.length + ")</a>" : '<small class="ok">✅ ' + esc(T("افتقاد done")) + "</small>") : '<p class="meta">' + esc(T("No finished meeting yet this year.")) + "</p>") + "</section>";
@@ -92,7 +92,7 @@ function render(D, X) {
   } else if (!D.group_lead) h += '<div class="empty">' + esc(T("You're not in a stage yet. Ask the warehouse team.")) + "</div>";
   // all stages
   if ((D.stages || []).length) {
-    h += '<section class="hm-card"><div class="hm-ch"><h3>🧭 ' + esc(T("All stages")) + "</h3></div>" + D.stages.map(s => {
+    h += '<section class="hm-card"><div class="hm-ch"><h3>🧭 ' + esc(T("All stages")) + '</h3><a class="lnk" href="report.html">📊 ' + esc(T("Monthly report")) + "</a></div>" + D.stages.map(s => {
       const pc = s.pct == null ? 0 : s.pct, col = s.pct == null ? "" : s.pct >= 75 ? "g" : s.pct >= 50 ? "y" : "r";
       return '<a class="hm-st" href="attendance.html?s=' + s.id + '#sum"><div class="hm-st1"><b>' + esc(s.name) + "</b><small>" + (s.last ? esc(T("Last meeting")) + " " + esc(BAS.fmtDate(s.last, true)) : "—") + "</small></div>" +
         '<div class="hm-bar ' + col + '"><i style="width:' + pc + '%"></i></div><span class="hm-pc">' + (s.pct == null ? "—" : s.pct + "%") + "</span>" +

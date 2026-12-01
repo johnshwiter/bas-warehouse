@@ -37,7 +37,7 @@ let BY = {}, RES = [], PEOPLE = [], CUST = [], F = "all", CAMPS = [], CP = [], C
   $("fQ").value = new URLSearchParams(location.search).get("q") || "";
   if (BAS.isAdmin()) {
     $("fSec").hidden = false;
-    $("fSec").innerHTML = '<option value="all">All stages and services</option>' + BAS.sections.map(s => '<option value="s' + s.id + '">' + esc(s.name_ar) + " · " + esc(s.name_en) + "</option>").join("") +
+    $("fSec").innerHTML = '<option value="all">All stages and services</option>' + BAS.sections.map(s => '<option value="s' + s.id + '">' + esc(s.name_ar) + (BAS.lang === "ar" ? "" : " · " + esc(s.name_en)) + "</option>").join("") +
       BAS.services.map(v => '<option value="v' + v.id + '">' + esc(v.name_ar) + "</option>").join("");
     $("fSec").onchange = () => { F = $("fSec").value; draw(); };
   }
@@ -78,7 +78,7 @@ function draw() {
       const itemsTxt = out.map(i => BAS.lineName(i) + " ×" + i.out).join(" ");
       if (q && !BAS.norm(holder + " " + itemsTxt + " " + people.map(p => p.name).join(" ") + " #" + r.id).includes(q)) return;
       shown++;
-      body += '<div class="req ' + BAS.statusSlug(r.status) + '"><div class="req-top"><h3>#' + r.id + " · " + esc(BAS.fmtDate(r.meeting_date, true)) + "<small>" + esc(r.place || "") + (r.return_by ? " · return by " + esc(BAS.fmtDate(r.return_by)) : "") + "</small></h3>" +
+      body += '<div class="req ' + BAS.statusSlug(r.status) + '"><div class="req-top"><h3>#' + r.id + " · " + esc(BAS.fmtDate(r.meeting_date, true)) + "<small>" + esc(r.place || "") + (r.return_by ? " · " + esc(BAS.tr("return by")) + " " + esc(BAS.fmtDate(r.return_by)) : "") + "</small></h3>" +
         "<div>" + (BAS.isOverdue(r) ? '<span class="pill late">OVERDUE</span> ' : "") + BAS.statusBadge(r.status) + "</div></div>" + BAS.tripLine(r);
       if (cust.length) {
         const byP = {};

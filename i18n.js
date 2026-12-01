@@ -14,9 +14,28 @@
   // ---------- exact texts: "English": ["العربي", "Français"] ----------
   const D = {
     // v47
-    "Welcome": ["أهلاً", "Bienvenue"], "days": ["أيام", "jours"], "Attendance": ["الحضور", "Présences"], "Meeting plans": ["التحضيرات", "Plans"], "Book": ["احجز", "Réserver"], "Messages": ["الرسايل", "Messages"], "Records": ["السجلات", "Dossiers"], "افتقاد": ["الافتقاد", "افتقاد"],
+    "Welcome": ["أهلاً", "Bienvenue"], "days": ["أيام", "jours"], "Attendance": ["الحضور", "Présences"], "Book": ["احجز", "Réserver"], "Messages": ["الرسايل", "Messages"], "Records": ["السجلات", "Dossiers"], "افتقاد": ["الافتقاد", "افتقاد"],
     "Your part": ["دورك", "Votre partie"], "Paragraph": ["فقرة", "Paragraphe"], "with": ["مع", "avec"], "now": ["دلوقتي", "maintenant"], "day left": ["يوم فاضل", "jour"], "days left": ["أيام فاضلة", "jours"],
     "Next camp": ["المعسكر الجاي", "Prochain camp"], "Next trip": ["الرحلة الجاية", "Prochaine sortie"], "Trip": ["رحلة", "Sortie"], "Camp": ["معسكر", "Camp"],
+    // v49
+    "Only the warehouse team, القائد العام and المساعدين can see the monthly report.": ["فريق المخزن والقائد العام والمساعدين بس اللي يشوفوا التقرير الشهري.", "Seuls l'équipe du dépôt, le chef général et ses adjoints voient le rapport mensuel."],
+    "Monthly report": ["التقرير الشهري", "Rapport mensuel"], "Meetings": ["الاجتماعات", "Réunions"], "Scouts": ["الكشافة", "Scouts"], "Subscription collected": ["الاشتراك اللي اتجمع", "Cotisations collectées"],
+    "Trips and camps": ["رحلات ومعسكرات", "Sorties et camps"], "Scouts' attendance": ["حضور الكشافة", "Présence des scouts"], "Kada's attendance": ["حضور القادة", "Présence des chefs"],
+    "تحضيرات sent": ["التحضيرات اللي اتبعتت", "تحضيرات envoyés"], "Paid this month": ["دفعوا الشهر ده", "Payé ce mois"], "New scouts": ["كشافة جداد", "Nouveaux scouts"],
+    "Missed the last 3 meetings": ["غابوا آخر ٣ اجتماعات", "Absents aux 3 dernières réunions"], "No finished meeting this month.": ["مفيش اجتماع خلص الشهر ده.", "Aucune réunion terminée ce mois."], "Made": ["اتعمل", "Fait le"],
+    "scout": ["كشاف", "scout"], "day": ["يوم", "jour"], "meeting": ["اجتماع", "réunion"], "request waiting": ["طلب مستني", "demande en attente"],
+    "booking out now (to return)": ["حجز بره دلوقتي (يرجع)", "réservation sortie (à rendre)"], "bookings out now (to return)": ["حجوزات بره دلوقتي (ترجع)", "réservations sorties (à rendre)"],
+    "counts as taken on": ["بيتحسب إنه اتاخد يوم", "compté comme pris le"], "everyone": ["للكل", "tout le monde"], "this stage": ["المرحلة دي", "cette étape"], "this service": ["الخدمة دي", "ce service"],
+    "return by": ["يرجع قبل", "à rendre avant"], "Parents' forms": ["استمارات الأهالي", "Formulaires des parents"], "📥 Parents' forms": ["📥 استمارات الأهالي", "📥 Formulaires des parents"],
+    "📱 App icon": ["📱 أيقونة الأبلكيشن", "📱 Icône de l'app"], "3ohda": ["العهدة", "Matériel"],
+    "Pick one, then add BAS to your home screen. The name stays BAS. Already added it? Delete it from the home screen and add it again: you stay logged in.": ["اختار واحدة، وبعدين ضيف BAS على الشاشة الرئيسية. الاسم بيفضل BAS. لو ضفته قبل كده، امسحه من الشاشة وضيفه تاني: هتفضل مسجل دخول.", "Choisissez-en une, puis ajoutez BAS à l'écran d'accueil. Déjà ajouté ? Supprimez-le et ajoutez-le de nouveau : vous restez connecté."],
+    "No meetings yet. Meetings come from the dates you book items for. For a meeting without items, press + Meeting without items.": ["مفيش اجتماعات لسه. الاجتماعات بتيجي من مواعيد حجز الحاجات. لاجتماع من غير حاجات، دوس + اجتماع من غير حاجات.", "Pas encore de réunions. Elles viennent des dates de réservation. Pour une réunion sans matériel, appuyez sur + Réunion sans matériel."],
+    "No scouts yet. Add them on the left.": ["مفيش كشافة لسه. ضيفهم من على الشمال.", "Pas encore de scouts. Ajoutez-les à gauche."],
+    "Scout": ["كشاف", "Scout"],
+    "Pages": ["الصفحات", "Pages"], "Bookings": ["الحجوزات", "Réservations"], "Announcements": ["الإعلانات", "Annonces"],
+    "No internet. You're seeing what was saved on this phone. Attendance still works and sends by itself later.": ["مفيش نت. إنت شايف اللي متسجل على الموبايل ده. الحضور شغال وهيتبعت لوحده بعدين.", "Pas d'internet. Vous voyez ce qui est enregistré sur ce téléphone. Les présences marchent et s'enverront plus tard."],
+    "No internet: this is the list saved on this phone": ["مفيش نت: دي القائمة المتسجلة على الموبايل", "Pas d'internet : liste enregistrée sur ce téléphone"],
+    "Take attendance normally; it sends by itself when you're online.": ["خد الحضور عادي، وهيتبعت لوحده لما النت يرجع.", "Faites l'appel normalement, il s'enverra au retour d'internet."],
     // v46
     "✏️ Edit the questions": ["✏️ عدّل الأسئلة", "✏️ Modifier les questions"], "Short answer": ["إجابة قصيرة", "Réponse courte"], "Long answer": ["إجابة طويلة", "Réponse longue"],
     "One choice": ["اختيار واحد", "Un seul choix"], "Several choices": ["أكتر من اختيار", "Plusieurs choix"], "Question": ["السؤال", "Question"], "Type": ["النوع", "Type"], "Required": ["لازم يتجاوب", "Obligatoire"],
@@ -68,7 +87,7 @@
     "تحضير sent": ["التحضير اتبعت", "تحضير envoyé"], "تحضير written, not sent": ["التحضير مكتوب ولسه ما اتبعتش", "تحضير écrit, pas envoyé"], "تحضير not written yet": ["التحضير لسه ما اتكتبش", "تحضير pas encore écrit"],
     "Open the تحضير": ["افتح التحضير", "Ouvrir le تحضير"], "No تحضير yet": ["مافيش تحضير لسه", "Pas encore de تحضير"], "Write the تحضير": ["اكتب التحضير", "Écrire le تحضير"],
     "No meeting planned yet.": ["مافيش اجتماع متخطط لسه.", "Aucune réunion prévue."], "Plan one": ["خطط واحد", "En prévoir une"],
-    "My tali3a": ["طليعتي", "Ma patrouille"], "My tali3as": ["طلايعي", "Mes patrouilles"], "scouts": ["كشاف", "scouts"], "Absent last meeting": ["غابوا الاجتماع اللي فات", "Absents à la dernière réunion"],
+    "My tali3a": ["طليعتي", "Ma patrouille"], "My tali3as": ["طلايعي", "Mes patrouilles"], "scouts": ["كشافة", "scouts"], "Absent last meeting": ["غابوا الاجتماع اللي فات", "Absents à la dernière réunion"],
     "Everyone came last meeting": ["الكل جه الاجتماع اللي فات", "Tout le monde était là"], "افتقاد left": ["افتقاد فاضل", "افتقاد restant"], "افتقاد done": ["الافتقاد خلص", "افتقاد fait"], "Do the افتقاد": ["اعمل الافتقاد", "Faire le افتقاد"],
     "Scouts last meeting": ["الكشافة الاجتماع اللي فات", "Scouts à la dernière réunion"], "Subscription paid": ["دفعوا الاشتراك", "Cotisation payée"], "No finished meeting yet this year.": ["مافيش اجتماع خلص السنة دي لسه.", "Aucune réunion terminée cette année."],
     "Birthdays (next 2 weeks)": ["أعياد الميلاد (الأسبوعين الجايين)", "Anniversaires (2 semaines)"], "None in the next 2 weeks.": ["مافيش في الأسبوعين الجايين.", "Aucun dans les 2 semaines."],
@@ -921,12 +940,22 @@
 
   // texts renamed by the warehouse team in edit mode (all three languages)
   const OV = () => (BAS.ui && BAS.ui.text) || {};
+  // English screens: the Arabic words the team uses inside English sentences, said in English
+  const ENW = [["التحضيرات", "the meeting plans"], ["تحضيرات", "meeting plans"], ["التحضير", "the meeting plan"], ["تحضير", "meeting plan"],
+    ["الافتقاد", "the follow-up calls"], ["افتقاد", "follow-up calls"], ["المنهج", "the curriculum"], ["منهج", "curriculum"], ["رغبات الخدمة", "Service preferences"],
+    ["قائد المرحلة", "the stage leader"], ["القائد العام", "the group leader"], ["المساعدين", "the assistants"], ["المرشحين", "the Rover candidates"]];
+  function enFix(t, s) {
+    if (!/[A-Za-z]{3,}/.test(s) || !/[\u0600-\u06FF]/.test(s)) return null;
+    let x = s; for (const w of ENW) x = x.split(w[0]).join(w[1]);
+    x = x.replace(/\bthe the\b/gi, "the").replace(/^([^A-Za-z]*)([a-z])/, (m, p, c) => p + c.toUpperCase()).replace(/([.:!?]\s+)the /g, "$1The ");
+    return x === s ? null : t.replace(s, x);
+  }
   function tr(t) {
     const s = t.trim();
     if (!s || !/[A-Za-z]/.test(s)) return null;
     const o = OV()[s];
     if (o && o[L]) return t.replace(s, o[L]);
-    if (L === "en") return null;
+    if (L === "en") return enFix(t, s);
     if (Object.prototype.hasOwnProperty.call(D, s)) return t.replace(s, D[s][K]);
     for (const r of R) { if (r[0].test(s)) { const to = r[K + 1]; return t.replace(s, s.replace(r[0], to)); } }
     if (TRIG.test(s)) { let x = s; for (const f of F) x = x.replace(f[0], f[K + 1]); if (x !== s) return t.replace(s, x); }

@@ -165,7 +165,7 @@ async function personCard(p, want) {
     else if (f[0] === "tali3a") v = esc(talName(p.tali3a_id) || T("No tali3a"));
     else if (f[0] === "joined") v = p.joined_on ? esc(BAS.fmtDate(p.joined_on)) : "—";
     else if (f[0] === "foulard") v = esc(T(p.owns_foulard === false ? "No" : "Yes"));
-    else if (f[0] === "attendance") { const s = await stats(p); v = s.total ? s.apct + "% " + esc(T("attended")) + " · " + s.pct + "% " + esc(T("final")) + " · " + s.total + " " + esc(T("meetings")) : esc(T("No finished meetings yet")); }
+    else if (f[0] === "attendance") { const s = await stats(p); v = s.total ? s.apct + "% " + esc(T("attended")) + " · " + s.pct + "% " + esc(T("final")) + " · " + esc(BAS.plural(s.total, "meeting", "meetings")) : esc(T("No finished meetings yet")); }
     else if (f[0] === "subscription") { const a = subAmt(), pd = (await subs()).filter(x => x.roster_id === p.id).reduce((t, x) => t + Number(x.amount), 0); v = !a ? "—" : pd >= a ? "✅ " + BAS.money(pd) : BAS.money(pd) + " / " + BAS.money(a); }
     else v = p[f[0]] ? esc(p[f[0]]) : "—";
     rows.push("<tr><th>" + esc(T(f[1])) + "</th><td>" + v + "</td></tr>");
@@ -196,7 +196,7 @@ async function runLookup(k, box) {
       out = L0.filter(p => inP(p.birthday)).sort((a, b) => md(a.birthday).localeCompare(md(b.birthday))).map(p => "🎂 " + who(p) + ' <small class="mut">' + esc(BAS.fmtDate(p.birthday)) + "</small>");
     } else if (w === "low_attendance") {
       title = "Final % at the alert level or less (4 meetings or more)";
-      for (const p of L0.filter(x => x.role !== "kada")) { const s = await stats(p); if (s.total >= 4 && s.pct <= s.al) out.push("🔴 " + who(p) + ' <small class="mut">' + s.pct + "% · " + s.total + " " + esc(T("meetings")) + "</small>"); }
+      for (const p of L0.filter(x => x.role !== "kada")) { const s = await stats(p); if (s.total >= 4 && s.pct <= s.al) out.push("🔴 " + who(p) + ' <small class="mut">' + s.pct + "% · " + esc(BAS.plural(s.total, "meeting", "meetings")) + "</small>"); }
     } else if (w === "no_tali3a") {
       title = "No tali3a"; out = L0.filter(p => p.role !== "kada" && !p.tali3a_id).map(who);
     } else if (w === "arif") {

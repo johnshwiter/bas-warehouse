@@ -329,7 +329,7 @@ async function editAnn(a, done) {
 function news() {
   let h = "";
   if (BAS.isAdmin()) h += '<div class="panel"><h3>Post to ' + esc(SVC ? BAS.serviceName(SVC) : BAS.sectionName(SEC)) + '</h3><div class="field"><label>Title</label><input id="aT"></div><div class="field"><label>Message</label><textarea id="aB"></textarea></div><button class="btn gold" id="aGo">Post</button></div>';
-  h += ANN.length ? ANN.map(a => '<div class="ann"><small>' + esc(BAS.fmtDateTime(a.created_at)) + " · " + (a.target === "all" ? "everyone" : "this " + (SVC ? "service" : "stage")) + "</small><h4 dir=\"auto\">" + esc(a.title) + "</h4><p dir=\"auto\">" + esc(a.body) + "</p>" +
+  h += ANN.length ? ANN.map(a => '<div class="ann"><small>' + esc(BAS.fmtDateTime(a.created_at)) + " · " + esc(BAS.tr(a.target === "all" ? "everyone" : SVC ? "this service" : "this stage")) + "</small><h4 dir=\"auto\">" + esc(a.title) + "</h4><p dir=\"auto\">" + esc(a.body) + "</p>" +
     (BAS.isAdmin() ? '<div class="actions"><button class="btn line sm" data-aedit="' + a.id + '">Edit</button><button class="btn danger sm" data-adel="' + a.id + '">Delete</button></div>' : "") + "</div>").join("") : '<div class="empty">No announcements yet.</div>';
   $("view").innerHTML = h;
   if (!BAS.isAdmin()) return;

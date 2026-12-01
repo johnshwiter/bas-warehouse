@@ -50,7 +50,7 @@ function locked(p) {
   return Date.now() >= start;
 }
 const canEdit = p => BAS.isAdmin() || BAS.can("plans_all") || (p.section_id === BAS.profile.section_id && !locked(p));
-const nm = (p, id) => (p.names || {})[String(id)] || "#" + id;
+const nm = (p, id) => id == null ? "—" : (p.names || {})[String(id)] || "#" + id;
 
 async function loadList() {
   let q = supabaseClient.from("meeting_plans").select("*").order("meet_date", { ascending: SHOW === "next" }).limit(200);

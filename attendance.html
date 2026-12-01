@@ -33,7 +33,7 @@ const $ = id => document.getElementById(id);
 const esc = s => BAS.esc(s);
 const T = x => BAS.tr ? BAS.tr(x) : x;
 const QS = new URLSearchParams(location.search);
-let SUBST = {}, CANSET = false, SECID = null, SEC = null, TAB = (location.hash || "#take").slice(1), MEET = [], ROSTER = [], TAL = [], TL = [], RECS = [], PROF = [], ROLES = {}, PANEL = "";
+let OFF = false, SUBST = {}, CANSET = false, SECID = null, SEC = null, TAB = (location.hash || "#take").slice(1), MEET = [], ROSTER = [], TAL = [], TL = [], RECS = [], PROF = [], ROLES = {}, PANEL = "";
 let CUR = null, STATE = {}, DIRTY = false, Q = "", GROUP = "tali3a", SUBS = [], HIST = null;
 const YEARS = ["KG1", "KG2"].concat([1, 2, 3, 4, 5, 6].map(n => n + " ابتدائي"), [1, 2, 3].map(n => n + " إعدادي"), [1, 2, 3].map(n => n + " ثانوي"), [1, 2, 3, 4, 5].map(n => "جامعة " + n), ["خريج"]);
 
@@ -44,7 +44,7 @@ const YEARS = ["KG1", "KG2"].concat([1, 2, 3, 4, 5, 6].map(n => n + " ابتدا
   if (!SECID) { $("view").innerHTML = '<div class="msg err">Your account has no stage. Ask the warehouse team.</div>'; return; }
   if (BAS.allStages()) {
     $("fSec").hidden = false;
-    $("fSec").innerHTML = BAS.sections.map(s => '<option value="' + s.id + '"' + (s.id === SECID ? " selected" : "") + ">" + esc(s.name_ar) + " · " + esc(s.name_en) + "</option>").join("");
+    $("fSec").innerHTML = BAS.sections.map(s => '<option value="' + s.id + '"' + (s.id === SECID ? " selected" : "") + ">" + esc(s.name_ar) + (BAS.lang === "ar" ? "" : " · " + esc(s.name_en)) + "</option>").join("");
     $("fSec").onchange = () => { if (DIRTY && !confirm("You have attendance that isn't saved. Leave it?")) { $("fSec").value = SECID; return; } location.href = "attendance.html?s=" + $("fSec").value + "#" + TAB; };
   }
   window.addEventListener("hashchange", () => { const t = location.hash.slice(1); if (t && t !== TAB && ["take", "sum", "eft", "kada", "people", "subs", "set"].indexOf(t) >= 0) { TAB = t; render(); } });
@@ -78,6 +78,7 @@ async function load(meetId) {
   try {
     SEC = BAS.allSections.find(s => s.id === SECID) || {};
     $("ttl").innerHTML = "<bdi>" + esc(SEC.name_ar || "") + "</bdi> · <em>" + esc(T("Attendance")) + "</em>";
+    if (navigator.onLine === false || BAS.offline) throw new Error("network offline");
     MEET = await BAS.q(supabaseClient.from("att_meetings").select("*").eq("section_id", SECID).gte("meet_date", yearStart()).order("meet_date", { ascending: false }));
     ROSTER = await BAS.q(supabaseClient.from("roster").select("*").eq("section_id", SECID).eq("is_active", true).order("name"));
     TAL = await BAS.q(supabaseClient.from("tali3as").select("*").eq("section_id", SECID).eq("is_active", true).order("name"));
@@ -90,9 +91,19 @@ async function load(meetId) {
     SUBS = ROSTER.length && ys ? (await supabaseClient.from("sub_payments").select("*").eq("year_start", ys).in("roster_id", ROSTER.map(p => p.id))).data || [] : [];
     const ss = await supabaseClient.rpc("sub_state", { p_section: SECID }); SUBST = ss.error || !ss.data ? {} : ss.data; CANSET = !!SUBST.can_settings || BAS.isAdmin();
     if (BAS.allStages()) PROF = await BAS.q(supabaseClient.from("profiles").select("id, full_name, stage_role").eq("section_id", SECID).eq("approval_status", "approved"));
+    try { localStorage.setItem("bas-att-" + SECID, JSON.stringify({ at: Date.now(), MEET, ROSTER, TAL, TL, RECS, ROLES, HIST, SUBS, SUBST, PROF })); } catch (e) {}
+    OFF = false;
     pickMeeting(meetId || (CUR && CUR.id));
     render();
-  } catch (e) { $("view").innerHTML = '<div class="msg err">' + esc(BAS.errText(e)) + "</div>"; }
+  } catch (e) {
+    let S = null; try { S = JSON.parse(localStorage.getItem("bas-att-" + SECID) || "null"); } catch (x) {}
+    if (S && BAS.isNetErr(e)) {
+      ({ MEET, ROSTER, TAL, TL, RECS, ROLES, HIST, SUBS, SUBST, PROF } = S); ROLES = ROLES || {}; SUBST = SUBST || {}; PROF = PROF || []; CANSET = !!SUBST.can_settings || BAS.isAdmin();
+      OFF = S.at; pickMeeting(meetId || (CUR && CUR.id)); render();
+      return;
+    }
+    $("view").innerHTML = '<div class="msg err">' + esc(BAS.errText(e)) + "</div>";
+  }
 }
 function pickMeeting(id) {
   const today = BAS.todayISO();
@@ -120,6 +131,7 @@ function render() {
   $("tabs").innerHTML = tabs.map(t => '<button class="tab' + (TAB === t[0] ? " on" : "") + '" data-t="' + t[0] + '">' + t[1] + "</button>").join("");
   $("tabs").querySelectorAll("[data-t]").forEach(b => b.onclick = () => { TAB = b.dataset.t; history.replaceState(null, "", location.search + "#" + TAB); render(); });
   ({ take: takeView, sum: sumView, eft: eftView, kada: kadaView, people: peopleView, subs: subsView, set: setView }[TAB] || takeView)();
+  if (OFF) $("view").insertAdjacentHTML("afterbegin", '<div class="msg warn">📴 ' + esc(T("No internet: this is the list saved on this phone")) + " (" + esc(BAS.fmtDateTime(new Date(OFF).toISOString())) + "). " + esc(T("Take attendance normally; it sends by itself when you're online.")) + "</div>");
 }
 
 // ---------- helpers ----------
@@ -429,7 +441,7 @@ function peopleView() {
     '<button class="btn gold" id="pAdd">Add to the list</button><p class="meta mt">Leaders with an account are added by themselves once the warehouse team approves them.</p></div>' +
     '<div class="panel"' + (PANEL === "tal" ? "" : " hidden") + '><h3>Tali3as</h3>' + (TAL.length ? talSorted().map(t => { const ls = TL.filter(x => x.tali3a_id === t.id).map(x => (K.find(k => k.profile_id === x.profile_id) || {}).name).filter(Boolean);
       const ar = ROSTER.find(p => p.id === t.arif_id);
-      return '<div class="person prow" data-tal-open="' + t.id + '"><div><b>' + esc(t.name) + '</b><div class="meta">' + A.filter(p => p.tali3a_id === t.id).length + " " + esc(T("scouts")) + " · " + (ls.length ? esc(ls.join("، ")) : esc(T("no leaders yet"))) + (ar ? " · ⭐ " + esc(ar.name) : "") + '</div></div><button class="btn line sm" data-tal-open-b="' + t.id + '">' + esc(T("Open")) + "</button></div>"; }).join("") : '<div class="empty">No tali3as yet.</div>') +
+      return '<div class="person prow" data-tal-open="' + t.id + '"><div><b>' + esc(t.name) + '</b><div class="meta">' + esc(BAS.plural(A.filter(p => p.tali3a_id === t.id).length, "scout", "scouts")) + " · " + (ls.length ? esc(ls.join("، ")) : esc(T("no leaders yet"))) + (ar ? " · ⭐ " + esc(ar.name) : "") + '</div></div><button class="btn line sm" data-tal-open-b="' + t.id + '">' + esc(T("Open")) + "</button></div>"; }).join("") : '<div class="empty">No tali3as yet.</div>') +
     (A.some(p => !p.tali3a_id) ? '<div class="person prow" id="tNone"><div><b>' + esc(T("No tali3a")) + '</b><div class="meta">' + A.filter(p => !p.tali3a_id).length + " " + esc(T("scouts without a tali3a")) + '</div></div><button class="btn line sm">' + esc(T("Open")) + "</button></div>" : "") +
     '<button class="btn line" id="tNew">+ New tali3a</button></div></div>' +
     '<div><div class="actions" style="margin:0 0 8px"><input type="search" class="psearch" id="pq" placeholder="Search a name…" autocomplete="off" style="flex:1;margin:0">' + myTalBtn() + sortSel() + "</div>" +
@@ -491,7 +503,7 @@ async function tali3aSheet(t) {
   const opt = (sel, ex) => '<option value="">—</option>' + mem.filter(p => p.id !== ex).map(p => '<option value="' + p.id + '"' + (p.id === sel ? " selected" : "") + ">" + esc(p.name) + (wasA.has(p.id) && wasM.has(p.id) ? " ✓✓" : "") + "</option>").join("");
   const every = (SEC.arif_every || 4) + " " + T(SEC.arif_unit === "meetings" ? "meetings" : SEC.arif_unit === "months" ? "months" : "weeks");
   o.innerHTML = '<div class="sheet" style="max-width:560px"><div class="req-top"><h2 style="margin:0">' + esc(t.name) + '</h2><button class="btn line sm" id="tEd">✏️ ' + esc(T("Name & leaders")) + "</button></div>" +
-    '<p class="meta">' + mem.length + " " + esc(T("scouts")) + " · " + (ls.length ? esc(ls.join("، ")) : esc(T("no leaders yet"))) + "</p>" +
+    '<p class="meta">' + esc(BAS.plural(mem.length, "scout", "scouts")) + " · " + (ls.length ? esc(ls.join("، ")) : esc(T("no leaders yet"))) + "</p>" +
     '<div class="panel"><h3>⭐ ' + esc(T("3arif & mosa3ed")) + "</h3>" +
     '<div class="arif-now"><div><small>' + esc(T("3arif")) + '</small><b>' + (ar ? esc(ar.name) : "—") + '</b></div><div><small>' + esc(T("Mosa3ed 3arif")) + '</small><b>' + (mo ? esc(mo.name) : "—") + "</b></div></div>" +
     (t.arif_since ? '<p class="meta">' + esc(T("Since")) + " " + esc(BAS.fmtDate(t.arif_since, true)) + " · " + esc(T(auto ? "changes every" : "reminder every")) + " " + esc(every) + " · " + esc(T("this round")) + ": " + wasA.size + "/" + mem.length + " " + esc(T("were 3arif")) + ", " + wasM.size + "/" + mem.length + " " + esc(T("were mosa3ed")) + "</p>" : "") +

@@ -98,7 +98,7 @@ function draw() {
   const cf = clashes(res, evs);
   const label = new Date(CM.y, CM.m, 1).toLocaleDateString(BAS.loc(), { month: "long", year: "numeric" });
   const filt = '<select id="fWho" aria-label="Show"><option value="all">All stages and services</option><optgroup label="Scout stages">' +
-    BAS.sections.map(s => '<option value="s' + s.id + '"' + (FILTER === "s" + s.id ? " selected" : "") + ">" + esc(s.name_ar) + " · " + esc(s.name_en) + "</option>").join("") + "</optgroup>" +
+    BAS.sections.map(s => '<option value="s' + s.id + '"' + (FILTER === "s" + s.id ? " selected" : "") + ">" + esc(s.name_ar) + (BAS.lang === "ar" ? "" : " · " + esc(s.name_en)) + "</option>").join("") + "</optgroup>" +
     (BAS.services.length ? '<optgroup label="Church services">' + BAS.services.map(v => '<option value="v' + v.id + '"' + (FILTER === "v" + v.id ? " selected" : "") + ">" + esc(v.name_ar) + "</option>").join("") + "</optgroup>" : "") + "</select>";
   const upcoming = res.filter(r => BAS.PRE.indexOf(r.status) >= 0 && r.meeting_date >= BAS.todayISO()).sort((a, b) => a.meeting_date > b.meeting_date ? 1 : -1).slice(0, 6);
   const dues = res.filter(r => BAS.OUT.indexOf(r.status) >= 0).sort((a, b) => (a.return_by || "") > (b.return_by || "") ? 1 : -1).slice(0, 6);

@@ -15,7 +15,7 @@
 </head>
 <body>
 <main class="page">
-  <div class="crumbs"><a href="ohda.html">‹ 3ohda</a></div>
+  <div class="crumbs"><a href="ohda.html">‹ <span>3ohda</span></a></div>
   <div id="view"><div class="loading">Loading…</div></div>
 </main>
 <div class="overlay" id="sheet" hidden></div>
@@ -69,7 +69,7 @@ const qtyOf = l => l.issued_qty != null ? l.issued_qty : (l.prepared_qty || l.qu
 
 function render() {
   document.title = "#" + R.id + " | BAS"; BAS.addRecent((R.kind === "Trip" ? "🚌 " : "⛺ ") + "#" + R.id + " · " + BAS.borrowerName(R.section_id, R.service_id, R.who_name) + (R.place ? " · " + R.place : ""), "camp.html?id=" + R.id);
-  let h = '<div class="head"><div><p class="eyebrow">' + (R.kind === "Camp" ? "⛺ Camp" : "🚌 Trip") + " · #" + R.id + "</p><h1>" + BAS.borrowerHTML(R) + "</h1>" +
+  let h = '<div class="head"><div><p class="eyebrow">' + (R.kind === "Camp" ? "⛺ " + BAS.tr("Camp") : "🚌 " + BAS.tr("Trip")) + " · #" + R.id + "</p><h1>" + BAS.borrowerHTML(R) + "</h1>" +
     '<p class="sub">' + esc(BAS.fmtDate(R.meeting_date, true)) + (R.end_date ? " → " + esc(BAS.fmtDate(R.end_date, true)) : "") + " · " + esc(R.place || "") + " · " + BAS.statusBadge(R.status) + "</p></div>" +
     '<button class="btn gold" id="pdfBtn">📄 Save as PDF</button></div>';
   const tabs = [["p1", "Phase 1: items", 0], ["p2", "Phase 2: who is going", PEOPLE.length], ["ohda", "3ohda: who carries what", CUST.length ? "✓" : 0]];

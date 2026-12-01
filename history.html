@@ -40,7 +40,7 @@ const STS = [["", "All statuses"], ["done", "Returned / completed"], ["out", "Ou
 (async function () {
   await BAS.init("history");
   if (!BAS.requireAdmin()) return;
-  $("hWho").innerHTML = '<option value="">All stages and services</option>' + BAS.sections.map(s => '<option value="s' + s.id + '">' + esc(s.name_ar) + " · " + esc(s.name_en) + "</option>").join("") +
+  $("hWho").innerHTML = '<option value="">All stages and services</option>' + BAS.sections.map(s => '<option value="s' + s.id + '">' + esc(s.name_ar) + (BAS.lang === "ar" ? "" : " · " + esc(s.name_en)) + "</option>").join("") +
     BAS.services.map(v => '<option value="v' + v.id + '">' + esc(v.name_ar) + "</option>").join("");
   $("hSt").innerHTML = STS.map(x => '<option value="' + x[0] + '">' + x[1] + "</option>").join("");
   ["hq", "hWho", "hSt", "hKind", "hMonth"].forEach(id => { $(id).oninput = () => { LIMIT = 60; draw(); }; });

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monthly report | BAS</title>
+<link rel="icon" href="logo.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#17196A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BAS">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<meta name="color-scheme" content="only light">
+<link rel="stylesheet" href="bas.css">
+<script>(function(){var t="light";try{t=localStorage.getItem("basTheme")==="dark"?"dark":"light"}catch(e){}document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content="only "+t})()</script>
+</head>
+<body>
+<main class="page">
+  <div class="head"><div><p class="eyebrow" id="rpSub">BAS</p><h1 data-ar="التقرير <em>الشهري</em>">Monthly <em>report</em></h1></div>
+    <div class="actions noprint" style="margin:0;align-items:center"><input type="month" id="rpM" dir="ltr"><button class="btn gold" id="rpPdf">📄 PDF</button><button class="btn line" id="rpCsv">⬇ Excel</button></div></div>
+  <div id="view"><div class="empty">Loading…</div></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="common.js"></script>
+<script src="i18n.js"></script>
+<script>
+"use strict";
+// The monthly report: one block per stage. القائد العام, المساعدين and the warehouse team open it when they want and save it as PDF or Excel.
+const $ = id => document.getElementById(id), esc = s => BAS.esc(s), T = x => BAS.tr ? BAS.tr(x) : x;
+let R = null;
+const pc = v => v == null ? "—" : v + "%";
+const band = v => v == null ? "" : v >= 75 ? "g" : v >= 50 ? "y" : "r";
+const monthName = d => new Date(d + "T00:00:00").toLocaleDateString(BAS.lang === "ar" ? "ar-EG" : BAS.lang === "fr" ? "fr-FR" : "en-GB", { month: "long", year: "numeric" });
+function draw() {
+  const S = R.stages || [], sum = k => S.reduce((a, s) => a + (Number(s[k]) || 0), 0);
+  $("rpSub").textContent = "BAS · " + monthName(R.month);
+  let h = '<div class="rp-title printonly"><img src="logo.png" alt=""><div><b>BI ARCHI ANGELOUS · St. Michael Church, Alexandria</b><h2>' + esc(T("Monthly report")) + " · " + esc(monthName(R.month)) + "</h2></div></div>" +
+    '<div class="kpis"><div class="kpi"><p>' + esc(T("Meetings")) + "</p><h3>" + sum("meetings") + '</h3></div><div class="kpi ok"><p>' + esc(T("Scouts")) + "</p><h3>" + sum("scouts") + '</h3></div><div class="kpi gold"><p>' + esc(T("Subscription collected")) + "</p><h3>" + BAS.money(sum("paid_sum")) + '</h3></div><div class="kpi"><p>' + esc(T("Trips and camps")) + "</p><h3>" + S.reduce((a, s) => a + s.trips.length, 0) + "</h3></div></div>" +
+    '<div class="tscroll"><table class="ltable rp-t"><tr><th>' + esc(T("Stage")) + "</th><th>" + esc(T("Meetings")) + "</th><th>" + esc(T("Scouts' attendance")) + "</th><th>" + esc(T("Kada's attendance")) + "</th><th>" + esc(T("افتقاد done")) + "</th><th>" + esc(T("تحضيرات sent")) + "</th><th>" + esc(T("Paid this month")) + "</th></tr>" +
+    S.map(s => "<tr><td><b>" + esc(s.name) + "</b><br><small class=\"mut\">" + esc(BAS.plural(s.scouts, "scout", "scouts")) + " · " + s.kada_n + " " + esc(T("Kada")) + "</small></td><td>" + s.meetings + '</td><td><span class="band ' + band(s.att) + '">' + pc(s.att) + '</span></td><td><span class="band ' + band(s.kada_att) + '">' + pc(s.kada_att) + '</span></td><td><span class="band ' + band(s.eft) + '">' + pc(s.eft) + "</span></td><td>" + s.plans_sent + " / " + s.plans + "</td><td>" + s.paid_n + " · " + esc(BAS.money(s.paid_sum)) + "</td></tr>").join("") + "</table></div>";
+  S.forEach(s => {
+    const notes = [];
+    if (s.trips.length) notes.push("🚌 " + s.trips.map(t => (t.kind === "Camp" ? T("Camp") : T("Trip")) + " · " + BAS.fmtDate(t.date, true) + (t.place ? " · " + t.place : "") + " (" + t.people + ")").join("، "));
+    if (s.new.length) notes.push("🆕 " + T("New scouts") + ": " + s.new.join("، "));
+    if (s.missing3.length) notes.push("⚠️ " + T("Missed the last 3 meetings") + ": " + s.missing3.join("، "));
+    if (!s.meetings) notes.push("ℹ️ " + T("No finished meeting this month."));
+    if (notes.length) h += '<div class="panel rp-s"><h3>' + esc(s.name) + "</h3>" + notes.map(n => '<p dir="auto">' + esc(n) + "</p>").join("") + "</div>";
+  });
+  h += '<p class="meta">' + esc(T("Made")) + " " + esc(BAS.fmtDateTime(R.made)) + "</p>";
+  $("view").innerHTML = h;
+}
+async function load() {
+  $("view").innerHTML = '<div class="empty">Loading…</div>';
+  const { data, error } = await supabaseClient.rpc("monthly_report", { p_month: $("rpM").value + "-01" });
+  if (error) { $("view").innerHTML = '<div class="msg err">' + esc(BAS.errText(error)) + "</div>"; return; }
+  R = data; draw();
+}
+(async function () {
+  await BAS.init("report");
+  if (!BAS.requireApproved()) return;
+  // last month, unless it's past the 25th
+  const d = new Date(); if (d.getDate() < 25) d.setMonth(d.getMonth() - 1);
+  $("rpM").value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+  $("rpM").onchange = load;
+  $("rpPdf").onclick = () => { document.title = T("Monthly report") + " " + $("rpM").value + " | BAS"; window.print(); };
+  $("rpCsv").onclick = () => {
+    if (!R) return;
+    const H = ["المرحلة", "الكشافة", "القادة", "الاجتماعات", "حضور الكشافة %", "حضور القادة %", "الافتقاد %", "التحضيرات اللي اتبعتت", "التحضيرات", "دفعوا الشهر ده", "المبلغ", "الرحلات والمعسكرات", "كشافة جداد", "غابوا آخر ٣ اجتماعات"];
+    const rows = R.stages.map(s => [s.name, s.scouts, s.kada_n, s.meetings, s.att == null ? "" : s.att, s.kada_att == null ? "" : s.kada_att, s.eft == null ? "" : s.eft, s.plans_sent, s.plans, s.paid_n, s.paid_sum,
+      s.trips.map(t => t.date + " " + (t.place || "")).join(" / "), s.new.join("، "), s.missing3.join("، ")]);
+    const csv = "﻿" + [H].concat(rows).map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\r\n");
+    const u = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })), l = document.createElement("a"); l.href = u; l.download = "BAS monthly report " + $("rpM").value + ".csv"; l.click(); setTimeout(() => URL.revokeObjectURL(u), 2000);
+  };
+  load();
+})();
+</script>
+</body>
+</html>

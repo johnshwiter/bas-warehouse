@@ -82,7 +82,22 @@ const BAS = {
   async init(active) {
     const { data: { session } } = await supabaseClient.auth.getSession();
     this.user = session ? session.user : null;
-    let sec = await supabaseClient.from("sections").select("*").order("id");
+    // no internet (or a signal too weak to answer within 10 seconds): don't wait for the database
+    const slow = ms => new Promise(r => setTimeout(() => r({ error: { message: "network timeout" } }), ms));
+    let sec = navigator.onLine === false ? { error: { message: "network offline" } } : await Promise.race([supabaseClient.from("sections").select("*").order("id"), slow(10000)]);
+    // no internet: start from what this phone saved last time
+    if (sec.error && this.isNetErr(sec.error)) {
+      let B = null; try { B = JSON.parse(localStorage.getItem("bas-boot") || "null"); } catch (e) {}
+      if (B && (!this.user || this.user.id === B.uid)) {
+        this.offline = true; this.user = this.user || { id: B.uid };
+        this.allSections = B.sections || []; this.sections = this.allSections.filter(x => x.is_active !== false);
+        this.profile = B.profile; this.settings = B.settings || {}; if (B.services) this.setServices(B.services);
+        if (this.applyUI) this.applyUI(); if (this.lang === "ar") document.querySelectorAll("h1[data-ar]").forEach(h => { h.innerHTML = h.dataset.ar; h.setAttribute("data-noi18n", ""); });
+        this._active = active; this.header(active);
+        const m = document.querySelector("main"); if (m) { const n = document.createElement("div"); n.className = "msg warn"; n.textContent = "📴 " + this.tr("No internet. You're seeing what was saved on this phone. Attendance still works and sends by itself later."); m.prepend(n); }
+        return;
+      }
+    }
     if (sec.error) sec = await supabaseClient.from("sections").select("id, name_en, name_ar, has_3eyal, is_active, att_late_min, att_late_absent, att_half_min, att_alert_pct, arif_every, arif_unit").order("id");
     if (sec.error) sec = await supabaseClient.from("sections").select("id, name_en, name_ar, has_3eyal, is_active, att_late_min, att_late_absent, att_half_min").order("id");
     if (sec.error) sec = await supabaseClient.from("sections").select("id, name_en, name_ar, has_3eyal, is_active, att_late_min, att_late_absent").order("id");
@@ -98,6 +113,7 @@ const BAS = {
         let sv = await supabaseClient.from("services").select("id, name_ar, name_en, is_active, trashed").order("id");
         if (sv.error) sv = await supabaseClient.from("services").select("id, name_ar, name_en, is_active").order("id");
         if (!sv.error) this.setServices(sv.data);
+        try { localStorage.setItem("bas-boot", JSON.stringify({ uid: this.user.id, sections: this.allSections, profile: this.profile, settings: this.settings, services: sv.error ? null : sv.data })); } catch (e) {}
       }
     }
     await this.loadUI();
@@ -129,13 +145,14 @@ const BAS = {
       G.push({ t: "Money", items: [["mizania", "mizania.html", "Mizania"], ["group", "mizania.html?fund=group", "Group money"], ["money", "team.html#money", "Compensation"]] });
       G.push({ t: "Warehouse", items: [["maint", "team.html#maint", "Maintenance"], ["wait", "team.html#wait", "Waitlist"]] });
       G.push({ t: "Messages", items: [["chat", "team.html#chat", "Messages"], ["news", "team.html#news", "Announcements"]] });
-      G.push({ t: "People", items: [["records", "records.html", "Group records"], ["kada", "kada.html", "Kada attendance"], ["service", "service.html", "رغبات الخدمة"]] });
+      G.push({ t: "People", items: [["records", "records.html", "Group records"], ["kada", "kada.html", "Kada attendance"], ["service", "service.html", "رغبات الخدمة"], ["report", "report.html", "Monthly report"]] });
       G.push({ t: "Team", items: [["people", "team.html#people", "Accounts"], ["trash", "team.html#trash", "Deleted"], ["log", "team.html#log", "Activity"], ["settings", "team.html#settings", "Settings"], ["help", "help.html", "Help"]] });
       if (mine) G.push({ t: "My stage", items: [["s-dash", "section.html?id=" + mine + "#dash", "My stage"], ["s-requests", "section.html?id=" + mine + "#requests", "Our requests"], ["s-chat", "section.html?id=" + mine + "#chat", "Stage chat"]] });
     } else if (this.isApproved()) {
       const grp = [];
       if (this.allStages()) grp.push(["attendance", "attendance.html", "Attendance"]);
       if (this.allStages() || this.groupRole()) grp.push(["kada", "kada.html", "Kada attendance"]);
+      if (this.groupRole()) grp.push(["report", "report.html", "Monthly report"]);
       if (this.allStages() || this.can("plans_all")) grp.push(["plan", "plan.html", "Meeting plans"]);
       if (this.canRecords()) grp.push(["records", "records.html", "Group records"]);
       if (this.can("group_money")) grp.push(["group", "mizania.html?fund=group", "Group money"]);
@@ -176,6 +193,7 @@ const BAS = {
   },
   ICON_MORE: {
     home: '<path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
+    report: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     service: '<path d="M9 3h6v3H9z"/><rect x="4" y="5" width="16" height="16" rx="2"/><path d="m8 13 2 2 5-5"/>',
     plan: '<path d="M8 3h8v3H8z"/><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 11h8M8 15h5"/>',
     kada: '<circle cx="9" cy="7" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6 1.5 0 2.8.5 3.9 1.4"/><path d="m14 18 2 2 4-4"/>',
@@ -327,7 +345,11 @@ const BAS = {
       (p.data || []).filter(x => x.approval_status !== "removed").forEach(x => idx.push({ g: "People", t: x.full_name, s: (x.role === "admin" ? "Warehouse team" : "") + (x.section_id ? " " + this.sectionName(x.section_id) : "") + (x.email ? " · " + x.email : ""), h: "team.html#people", k: this.norm(x.full_name + " " + (x.email || "")) }));
     }
     const ro = await supabaseClient.from("roster").select("id, name, name_ar, role, section_id").eq("is_active", true);
-    (ro.data || []).forEach(x => idx.push({ g: "People", t: x.name, s: (x.role === "kada" ? "Kada" : "Scout") + " · " + this.sectionName(x.section_id), h: "ohda.html?q=" + encodeURIComponent(x.name), k: this.norm(x.name + " " + (x.name_ar || "")) }));
+    (ro.data || []).forEach(x => idx.push({ g: "People", t: x.name, s: (this.tr ? this.tr(x.role === "kada" ? "Kada" : "Scout") : x.role) + " · " + this.sectionName(x.section_id),
+      h: this.canRecords && this.canRecords() ? "records.html?p=" + x.id : x.section_id === this.profile.section_id || this.allStages() ? "attendance.html?" + (x.section_id !== this.profile.section_id ? "s=" + x.section_id + "&" : "") + "p=" + x.id : "ohda.html?q=" + encodeURIComponent(x.name),
+      k: this.norm(x.name + " " + (x.name_ar || "")) }));
+    // the site's pages (whatever is in this person's menu)
+    try { this.menuGroups().forEach(g => g.items.forEach(it => { const t = this.tr ? this.tr(it[2]) : it[2]; idx.push({ g: "Pages", t: t, h: it[1], k: this.norm(t + " " + it[2]) }); })); } catch (e) {}
     this._idx = idx;
     return idx;
   },
@@ -354,6 +376,18 @@ const BAS = {
           h: (this.isAdmin() ? this.borrowerURL(x.section_id, x.service_id) + "&" : "section.html?") + "q=" + x.id + "#history" }));
       }
       res = res.concat(idx.filter(x => x.k.includes(q)).slice(0, 30));
+      // تحضيرات, bookings and announcements (each person finds only what they can already see)
+      if (q.length >= 2) {
+        const raw = inp.value.trim();
+        const [m, an] = await Promise.all([supabaseClient.rpc("search_more", { p_q: raw }),
+          supabaseClient.from("announcements").select("id, title, body, created_at").or("title.ilike.%" + raw.replace(/[,()%]/g, " ") + "%,body.ilike.%" + raw.replace(/[,()%]/g, " ") + "%").order("created_at", { ascending: false }).limit(5)]);
+        if (this.norm(inp.value) !== q) return;   // they kept typing
+        const M = (m && m.data) || {};
+        (M.plans || []).forEach(x => res.push({ g: "Meeting plans", t: this.fmtDate(x.date, true) + " · " + x.stage, s: x.hit || "", h: "plan.html?id=" + x.id }));
+        (M.bookings || []).forEach(x => res.push({ g: "Bookings", t: "#" + x.id + " · " + (x.place || "") , s: this.fmtDate(x.date) + " · " + (this.tr ? this.tr(this.STATUS_LABEL[x.status] || x.status) : x.status),
+          h: x.kind === "Trip" || x.kind === "Camp" ? "camp.html?id=" + x.id : (this.isAdmin() ? this.borrowerURL(x.section_id, x.service_id) + "&" : "section.html?") + "q=" + x.id + "#history" }));
+        ((an && an.data) || []).forEach(x => res.push({ g: "Announcements", t: x.title || "", s: String(x.body || "").slice(0, 90), h: "section.html#news" }));
+      }
       const groups = {};
       res.forEach(x => { (groups[x.g] = groups[x.g] || []).push(x); });
       box.innerHTML = res.length ? Object.keys(groups).map(g => '<div class="gres-g">' + this.esc(this.tr ? this.tr(g) : g) + "</div>" + groups[g].slice(0, 8).map(x =>
@@ -529,7 +563,7 @@ const BAS = {
       this.tripLine(r) +
       '<div class="meta">Sent ' + this.esc(this.fmtDateTime(r.created_at)) + (r.requester ? " by " + this.esc(r.requester) : "") +
       (r.issued_at ? " · taken " + this.esc(this.fmtDate(r.issued_at)) + (r.received_by_name ? " by " + this.esc(r.received_by_name) : "") : "") +
-      (r.status === "Ready" ? " · counts as taken on <b>" + this.esc(this.fmtDate(r.meeting_date, true)) + "</b>" : "") +
+      (r.status === "Ready" ? " · " + this.esc(this.tr ? this.tr("counts as taken on") : "counts as taken on") + " <b>" + this.esc(this.fmtDate(r.meeting_date, true)) + "</b>" : "") +
       (r.return_by && this.OUT.indexOf(r.status) >= 0 ? " · return by <b>" + this.esc(this.fmtDate(r.return_by)) + "</b>" : "") +
       (r.returned_at ? " · back " + this.esc(this.fmtDateTime(r.returned_at)) : "") + "</div>" +
       '<div class="tscroll"><table class="ltable"><tr><th>Item</th><th class="num">Asked</th>' + (issued ? '<th class="num">Taken</th><th class="num">Back</th>' + (anyM ? '<th class="num">Missing</th>' : "") + (anyD ? '<th class="num">Damaged</th>' : "") + '<th class="num">Still out</th>' : "") + "</tr>" +
@@ -1236,6 +1270,12 @@ BAS.siblingsBox = async function (el, id, o) {
     res.innerHTML = F.map(x => '<button type="button" class="btn line sm" data-spick="' + x.id + '">' + esc(x.name_ar || x.name) + ' <small class="mut">' + esc(x.stage) + "</small></button>").join("") || (inp.value.trim().length > 1 ? '<span class="mut">' + esc(T("No one found")) + "</span>" : "");
     res.querySelectorAll("[data-spick]").forEach(b => b.onclick = () => set(Number(b.dataset.spick), true));
   }, 300); };
+};
+
+// "1 scout" / "3 scouts" (Arabic: the singular after 1 and from 11 up, the plural from 2 to 10)
+BAS.plural = function (n, one, many) {
+  const ar = BAS.lang === "ar", useOne = ar ? (n === 1 || n === 0 || n >= 11) : n === 1;
+  return n + " " + (BAS.tr ? BAS.tr(useOne ? one : many) : useOne ? one : many);
 };
 
 // a view-only account sees one line at the top of every page

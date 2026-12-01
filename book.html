@@ -296,9 +296,9 @@ function openCheckout() {
   let who;
   if (r) who = '<div class="field"><label>For</label><div class="inline-in">' + BAS.borrowerHTML(r) + "</div></div>";
   else if (!BAS.isAdmin() && BAS.can("book_any")) who = '<div class="field"><label>For which stage?</label><select id="coWho">' +
-      BAS.sections.map(s => '<option value="s' + s.id + '"' + (s.id === BAS.profile.section_id ? " selected" : "") + ">" + esc(s.name_ar) + " · " + esc(s.name_en) + "</option>").join("") + "</select></div>";
+      BAS.sections.map(s => '<option value="s' + s.id + '"' + (s.id === BAS.profile.section_id ? " selected" : "") + ">" + esc(s.name_ar) + (BAS.lang === "ar" ? "" : " · " + esc(s.name_en)) + "</option>").join("") + "</select></div>";
   else if (BAS.isAdmin()) who = '<div class="field"><label>For which stage or church service?</label><select id="coWho">' +
-      '<optgroup label="Scout stages">' + BAS.sections.map(s => '<option value="s' + s.id + '">' + esc(s.name_ar) + " · " + esc(s.name_en) + "</option>").join("") + "</optgroup>" +
+      '<optgroup label="Scout stages">' + BAS.sections.map(s => '<option value="s' + s.id + '">' + esc(s.name_ar) + (BAS.lang === "ar" ? "" : " · " + esc(s.name_en)) + "</option>").join("") + "</optgroup>" +
       '<optgroup label="Other church services">' + BAS.services.filter(v => v.is_active).map(v => '<option value="v' + v.id + '">' + esc(v.name_ar) + (v.name_en && v.name_en !== v.name_ar ? " · " + esc(v.name_en) : "") + "</option>").join("") +
       '<option value="new">Others: type a service or church…</option></optgroup></select>' +
       '<input id="coNew" class="inline-in" placeholder="Service or church name" style="margin-top:8px" hidden></div>';
