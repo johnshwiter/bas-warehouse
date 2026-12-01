@@ -126,6 +126,7 @@ const BAS = {
       this.askName(); this.greet(); this.checkRecent();
       if (active !== "profile") this.detailsNudge();
       if (this.profile.access && this.profile.access.view_only) this.viewOnlyNote();
+      this.autoPrep();
       supabaseClient.rpc("check_alerts").then(() => this.loadBell());
       supabaseClient.rpc("mark_delivered").then(() => {}); this._bd = setInterval(() => supabaseClient.rpc("mark_delivered").then(() => {}), 120000);
       if (this.profile.lang !== this.lang) supabaseClient.rpc("set_my_lang", { p_lang: this.lang }).then(() => {});
@@ -1279,8 +1280,9 @@ BAS.plural = function (n, one, many) {
 };
 
 // 📥 save my stage for use without internet: opens Home, Attendance and the افتقاد quietly so each one saves its data on this phone
-BAS.prepOffline = async function (btn) {
-  if (navigator.onLine === false) return BAS.toast(BAS.tr("You need internet to save it."), "err");
+BAS.prepOffline = async function (btn, quiet) {
+  if (navigator.onLine === false) return quiet ? null : BAS.toast(BAS.tr("You need internet to save it."), "err");
+  if (this._prepping) return; this._prepping = true;
   const old = btn ? btn.textContent : ""; if (btn) { btn.disabled = true; btn.textContent = "⏳ " + BAS.tr("Saving…"); }
   const sec = this.profile && this.profile.section_id, t0 = Date.now();
   const open = (url, ready) => new Promise(ok => {
@@ -1292,8 +1294,22 @@ BAS.prepOffline = async function (btn) {
   const ok2 = sec ? await open("attendance.html#take", () => fresh("bas-att-" + sec)) : true;
   if (sec) await open("attendance.html#eft", () => Object.keys(localStorage).some(k => k.startsWith("bas-eft-") && fresh(k)));
   try { localStorage.setItem("bas-prep", String(Date.now())); } catch (e) {}
+  this._prepping = false;
   if (btn) { btn.disabled = false; btn.textContent = old; }
+  if (quiet) return;
   BAS.toast(ok1 && ok2 ? "📥 " + BAS.tr("Saved on this phone. BAS will work with no internet.") : BAS.tr("Saved, but part of it didn't finish. Try again."), ok1 && ok2 ? "" : "err");
+};
+
+// BAS keeps itself ready for no internet: a few seconds after it opens (with internet), it quietly saves
+// Home, the stage's list and the افتقاد on this device. At most once every 3 hours, never inside the hidden copies it opens.
+BAS.autoPrep = function () {
+  try {
+    if (window.top !== window || !this.profile || !this.profile.section_id || this.offline || navigator.onLine === false) return;
+    if (navigator.connection && navigator.connection.saveData) return;   // the phone is saving data: don't
+    if (Date.now() - Number(localStorage.getItem("bas-prep") || 0) < 3 * 3600e3) return;
+    const go = () => this.prepOffline(null, true);
+    setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 10000 }) : go()), 8000);
+  } catch (e) {}
 };
 
 // the small "📥 save for offline" line used on Home and in Attendance

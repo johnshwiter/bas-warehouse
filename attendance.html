@@ -266,7 +266,6 @@ function bindTake() {
     dropDraft(); CUR = null; DIRTY = false; BAS.toast(BAS.isAdmin() ? T("Deleted. It's in Team › Deleted if you need it back.") : "Deleted"); load();
   };
   if ($("aq")) $("aq").oninput = () => { Q = $("aq").value; filter(); };
-  if (window.top === window && !$("view").querySelector(".prep")) { $("view").insertAdjacentHTML("beforeend", BAS.prepLine()); BAS.bindPrep($("view")); }
   if ($("fsBtn")) $("fsBtn").onclick = async () => {
     if (!window.BASFace) await new Promise((ok, bad) => { const sc = document.createElement("script"); sc.src = "facescan.js"; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc); });
     BASFace.open({ roster: ROSTER, sheet: $("sheet"), onDone: ids => {
