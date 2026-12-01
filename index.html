@@ -27,8 +27,12 @@
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session) { location.replace("auth.html"); return; }
     BAS.user = session.user;
-    const p = await supabaseClient.from("profiles").select("id, role, approval_status, section_id").eq("id", session.user.id).single();
-    BAS.profile = p.error ? null : p.data;
+    // no internet (or no answer in 6 seconds): use what this device saved last time
+    const slow = new Promise(r => setTimeout(() => r({ error: { message: "network timeout" } }), 6000));
+    const p = navigator.onLine === false ? { error: { message: "network offline" } } : await Promise.race([supabaseClient.from("profiles").select("id, role, approval_status, section_id").eq("id", session.user.id).single(), slow]);
+    let B = null; try { B = JSON.parse(localStorage.getItem("bas-boot") || "null"); } catch (e) {}
+    BAS.profile = !p.error ? p.data : B && B.uid === session.user.id ? B.profile : null;
+    if (!BAS.profile && p.error && BAS.isNetErr(p.error)) { document.body.insertAdjacentHTML("beforeend", '<p style="text-align:center">📴 No internet. Open BAS once with internet first.</p>'); return; }
     location.replace(BAS.profile ? BAS.homeURL() : "auth.html");
   } catch (e) { location.replace("auth.html"); }
 })();
