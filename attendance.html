@@ -266,6 +266,7 @@ function bindTake() {
     dropDraft(); CUR = null; DIRTY = false; BAS.toast(BAS.isAdmin() ? T("Deleted. It's in Team › Deleted if you need it back.") : "Deleted"); load();
   };
   if ($("aq")) $("aq").oninput = () => { Q = $("aq").value; filter(); };
+  if (window.top === window && !$("view").querySelector(".prep")) { $("view").insertAdjacentHTML("beforeend", BAS.prepLine()); BAS.bindPrep($("view")); }
   if ($("fsBtn")) $("fsBtn").onclick = async () => {
     if (!window.BASFace) await new Promise((ok, bad) => { const sc = document.createElement("script"); sc.src = "facescan.js"; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc); });
     BASFace.open({ roster: ROSTER, sheet: $("sheet"), onDone: ids => {
@@ -811,7 +812,7 @@ async function eftView() {
       EFT = await BAS.q(supabaseClient.from("eftkad").select("*").eq("meeting_id", EFT_M));
       const ids = ROSTER.filter(p => p.role !== "kada").map(p => p.id); EFT_LAST = {};
       if (ids.length) (await BAS.q(supabaseClient.from("eftkad").select("roster_id, kind, by_name, at").in("roster_id", ids).order("at", { ascending: false }).limit(3000))).forEach(x => { if (!EFT_LAST[x.roster_id]) EFT_LAST[x.roster_id] = x; });
-      try { localStorage.setItem(EK, JSON.stringify({ EFT, EFT_LAST })); } catch (e) {}
+      try { localStorage.setItem(EK, JSON.stringify({ at: Date.now(), EFT, EFT_LAST })); } catch (e) {}
     } catch (e) { let S = null; try { S = JSON.parse(localStorage.getItem(EK) || "null"); } catch (x) {} EFT = S ? S.EFT : []; EFT_LAST = S ? S.EFT_LAST : {}; }
   }
   EFT_LOCAL = false;

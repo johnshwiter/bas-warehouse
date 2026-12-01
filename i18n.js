@@ -24,6 +24,10 @@
     "Excused": ["معتذر", "Excusé"], "Absent": ["غايب", "Absent"], "Call the mother": ["كلم الأم", "Appeler la mère"], "Call the father": ["كلم الأب", "Appeler le père"], "Call the scout": ["كلم الكشاف", "Appeler le scout"],
     "Mother": ["الأم", "Mère"], "Father": ["الأب", "Père"], "More": ["أكتر", "Plus"],
     // v51
+    "Save for use without internet": ["احفظه للاستخدام من غير نت", "Enregistrer pour sans internet"], "Last saved": ["آخر حفظ", "Dernier enregistrement"],
+    "Before a trip or anywhere with weak signal": ["قبل رحلة أو أي مكان الشبكة فيه ضعيفة", "Avant une sortie ou là où le réseau est faible"], "You need internet to save it.": ["محتاج نت عشان تحفظه.", "Il faut internet pour enregistrer."],
+    "Saving…": ["بيحفظ…", "Enregistrement…"], "Saved on this phone. BAS will work with no internet.": ["اتحفظ على الموبايل. BAS هيشتغل من غير نت.", "Enregistré. BAS marchera sans internet."],
+    "Saved, but part of it didn't finish. Try again.": ["اتحفظ، بس حتة ما خلصتش. جرب تاني.", "Enregistré en partie. Réessayez."],
     "No internet: this is what was saved on this phone": ["مفيش نت: ده اللي متسجل على الموبايل ده", "Pas d'internet : ce qui est enregistré sur ce téléphone"], "waiting for internet": ["مستني النت", "en attente d'internet"],
     "WhatsApp": ["واتساب", "WhatsApp"],
     "The افتقاد starts after the stage's first meeting.": ["الافتقاد بيبدأ بعد أول اجتماع للمرحلة.", "Le افتقاد commence après la première réunion."], "This week's افتقاد": ["افتقاد الأسبوع ده", "افتقاد de la semaine"],

@@ -1278,6 +1278,32 @@ BAS.plural = function (n, one, many) {
   return n + " " + (BAS.tr ? BAS.tr(useOne ? one : many) : useOne ? one : many);
 };
 
+// 📥 save my stage for use without internet: opens Home, Attendance and the افتقاد quietly so each one saves its data on this phone
+BAS.prepOffline = async function (btn) {
+  if (navigator.onLine === false) return BAS.toast(BAS.tr("You need internet to save it."), "err");
+  const old = btn ? btn.textContent : ""; if (btn) { btn.disabled = true; btn.textContent = "⏳ " + BAS.tr("Saving…"); }
+  const sec = this.profile && this.profile.section_id, t0 = Date.now();
+  const open = (url, ready) => new Promise(ok => {
+    const f = document.createElement("iframe"); f.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0"; f.src = url; document.body.appendChild(f);
+    let n = 0; const iv = setInterval(() => { n++; if (ready() || n > 40) { clearInterval(iv); setTimeout(() => { f.remove(); ok(ready()); }, 300); } }, 500);
+  });
+  const fresh = k => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return !!v && (v.at || 0) >= t0; } catch (e) { return false; } };
+  const ok1 = await open("home.html", () => fresh("bas-home"));
+  const ok2 = sec ? await open("attendance.html#take", () => fresh("bas-att-" + sec)) : true;
+  if (sec) await open("attendance.html#eft", () => Object.keys(localStorage).some(k => k.startsWith("bas-eft-") && fresh(k)));
+  try { localStorage.setItem("bas-prep", String(Date.now())); } catch (e) {}
+  if (btn) { btn.disabled = false; btn.textContent = old; }
+  BAS.toast(ok1 && ok2 ? "📥 " + BAS.tr("Saved on this phone. BAS will work with no internet.") : BAS.tr("Saved, but part of it didn't finish. Try again."), ok1 && ok2 ? "" : "err");
+};
+
+// the small "📥 save for offline" line used on Home and in Attendance
+BAS.prepLine = function () {
+  const at = Number(localStorage.getItem("bas-prep") || 0);
+  return '<div class="prep"><button type="button" class="btn line sm" data-prep>📥 ' + this.esc(this.tr("Save for use without internet")) + "</button><small>" +
+    this.esc(at ? this.tr("Last saved") + " " + this.fmtDateTime(new Date(at).toISOString()) : this.tr("Before a trip or anywhere with weak signal")) + "</small></div>";
+};
+BAS.bindPrep = function (root) { (root || document).querySelectorAll("[data-prep]").forEach(b => b.onclick = async () => { await BAS.prepOffline(b); const l = b.closest(".prep"); if (l) l.outerHTML = BAS.prepLine(); BAS.bindPrep(root); }); };
+
 // a view-only account sees one line at the top of every page
 BAS.viewOnlyNote = function () {
   const main = document.querySelector("main"); if (!main || document.getElementById("voCard")) return;

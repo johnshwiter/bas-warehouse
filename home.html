@@ -59,6 +59,7 @@ function render(D, X) {
   if (D.section_id) {
     // shortcuts
     h += '<nav class="hm-scs">' + SC("attendance.html#take", "✅", "Attendance") + SC("plan.html", "📝", "Meeting plans") + SC("book.html", "📦", "Book") + SC("section.html#chat", "💬", "Messages") + (BAS.canRecords && BAS.canRecords() ? SC("records.html", "🗂️", "Records") : SC("attendance.html#eft", "📞", "افتقاد")) + "</nav>";
+    if (window.top === window) h += BAS.prepLine();
     // 17) my part in the coming تحضيرات
     (X.mine || []).forEach(p => {
       const k = days(p.date);
@@ -101,6 +102,7 @@ function render(D, X) {
     }).join("") + "</section>";
   }
   $("view").innerHTML = h;
+  BAS.bindPrep($("view"));
 }
 (async function () {
   await BAS.init("home");
