@@ -18,8 +18,7 @@
 </head>
 <body>
 <main class="page narrow">
-  <div class="head"><div><p class="eyebrow" id="hi">…</p><h1 data-ar="الرئيسية">Ho<em>me</em></h1></div></div>
-  <div id="view"><div class="empty">Loading…</div></div>
+    <div id="view"><div class="empty">Loading…</div></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
@@ -34,49 +33,60 @@ const when = d => { const n = Math.round((new Date(d + "T00:00:00") - new Date(B
 const card = (icon, title, body, link) => '<div class="panel home-c"><h3>' + icon + " " + esc(T(title)) + "</h3>" + body + (link ? '<div class="actions" style="margin:10px 0 0">' + link + "</div>" : "") + "</div>";
 const btn = (href, txt, cls) => '<a class="btn ' + (cls || "line") + ' sm" href="' + href + '">' + esc(T(txt)) + "</a>";
 const names = L => L.map(n => '<bdi>' + esc(n) + "</bdi>").join("، ");
+const ring = (pct, label, sub, cls) => { const p = Math.max(0, Math.min(100, pct || 0)), r = 26, c = 2 * Math.PI * r;
+  return '<div class="hm-tile ' + (cls || "") + '"><svg viewBox="0 0 64 64" class="hm-ring"><circle cx="32" cy="32" r="' + r + '" class="bg"/><circle cx="32" cy="32" r="' + r + '" class="fg" stroke-dasharray="' + (c * p / 100).toFixed(1) + " " + c.toFixed(1) + '"/><text x="32" y="37">' + p + "%</text></svg>" +
+    '<div><b>' + esc(label) + "</b><small>" + esc(sub) + "</small></div></div>"; };
+const days = d => Math.round((new Date(d + "T00:00:00") - new Date(BAS.todayISO() + "T00:00:00")) / 864e5);
+const ARW = () => (BAS.lang === "ar" ? " ←" : " →");
+const SC = (href, icon, label) => '<a class="hm-sc" href="' + href + '"><span>' + icon + "</span>" + esc(T(label)) + "</a>";
 function render(D) {
-  $("hi").textContent = BAS.welcomeText ? BAS.welcomeText() : (T("Welcome") + ", " + (D.name || ""));
-  let h = "";
+  const first = (D.name || "").split(" ")[0];
+  const today = new Date().toLocaleDateString(BAS.lang === "ar" ? "ar-EG" : BAS.lang === "fr" ? "fr-FR" : "en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const n = D.next, m = D.next_meeting, nd = n ? n.date : m ? m.date : null;
+  // hero: greeting + the next meeting
+  let h = '<section class="hm-hero"><div class="hm-hi"><div><small>' + esc(today) + "</small><h2>" + esc(T("Welcome")) + "، " + esc(first) + " 👋</h2></div>" + (D.stage ? '<span class="hm-stage">' + esc(D.stage) + "</span>" : "") + "</div>";
   if (D.section_id) {
-    // 1) my next meeting
-    const n = D.next, m = D.next_meeting;
-    if (n) {
-      const st = n.sent ? '<span class="pill paid">✅ ' + esc(T("تحضير sent")) + "</span>" : n.written ? '<span class="pill low">📝 ' + esc(T("تحضير written, not sent")) + "</span>" : '<span class="pill late">✍️ ' + esc(T("تحضير not written yet")) + "</span>";
-      h += card("📅", "My next meeting", '<div class="home-big">' + esc(when(n.date)) + (n.time ? " · " + esc(fmtT(n.time)) : "") + "</div>" +
-        '<div class="meta">' + [n.place, n.leader ? T("Leading") + ": " + n.leader : ""].filter(Boolean).map(esc).join(" · ") + "</div><div class=\"mt\">" + st + "</div>",
-        btn("plan.html?id=" + n.plan_id, "Open the تحضير", n.sent ? "line" : "gold") + (m ? btn("attendance.html#take", "Attendance") : ""));
-    } else if (m) {
-      h += card("📅", "My next meeting", '<div class="home-big">' + esc(when(m.date)) + (m.time ? " · " + esc(fmtT(m.time)) : "") + "</div>" + (m.title ? '<div class="meta" dir="auto">' + esc(m.title) + "</div>" : "") +
-        '<div class="mt"><span class="pill late">✍️ ' + esc(T("No تحضير yet")) + "</span></div>", btn("plan.html?new=1&d=" + m.date, "Write the تحضير", "gold") + btn("attendance.html#take", "Attendance"));
-    } else h += card("📅", "My next meeting", '<p class="meta">' + esc(T("No meeting planned yet.")) + "</p>", btn("plan.html?new=1", "Plan one", "gold"));
-    // 2) my tali3a
-    if ((D.tali3as || []).length) {
-      h += card("⭐", D.tali3as.length > 1 ? "My tali3as" : "My tali3a", D.tali3as.map(t => '<div class="home-t"><b dir="auto">' + esc(t.name) + '</b> <small class="mut">' + t.count + " " + esc(T("scouts")) + "</small>" +
-        (D.last ? '<div class="meta">' + (t.absent.length ? "✗ " + esc(T("Absent last meeting")) + " (" + t.absent.length + "): " + names(t.absent) : "✓ " + esc(T("Everyone came last meeting"))) + "</div>" +
-          '<div class="meta">' + (t.eft_left.length ? "📞 " + esc(T("افتقاد left")) + " (" + t.eft_left.length + "): " + names(t.eft_left) : "✅ " + esc(T("افتقاد done"))) + "</div>" : "") + "</div>").join(""),
-        D.tali3as.some(t => t.eft_left.length) ? btn("attendance.html#eft", "Do the افتقاد", "gold") : "");
-    }
-    // 3) my stage
-    const L = D.last, S = D.subs, B = D.birthdays || [];
-    let st = "";
-    if (L) st += '<div class="kpis home-k"><div class="kpi ok"><p>' + esc(T("Scouts last meeting")) + "</p><h3>" + L.came + " / " + L.scouts + "</h3><small class=\"mut\">" + esc(BAS.fmtDate(L.date, true)) + '</small></div><div class="kpi"><p>' + esc(T("Kada")) + "</p><h3>" + L.kada_came + " / " + L.kada + "</h3></div>" +
-      (S ? '<div class="kpi gold"><p>' + esc(T("Subscription paid")) + "</p><h3>" + S.paid + " / " + S.people + "</h3></div>" : "") + "</div>";
-    else st += '<p class="meta">' + esc(T("No finished meeting yet this year.")) + "</p>";
-    st += '<div class="mt"><b>🎂 ' + esc(T("Birthdays (next 2 weeks)")) + "</b>" + (B.length ? '<ul class="home-b">' + B.map(b => "<li" + (b.in === 0 ? ' class="today"' : "") + '><bdi>' + esc(b.name) + "</bdi>" + (b.kada ? ' <small class="mut">' + esc(T("Kada")) + "</small>" : "") + " · " + esc(b.in === 0 ? "🎉 " + T("Today") : when(b.date)) + "</li>").join("") + "</ul>" : '<p class="meta">' + esc(T("None in the next 2 weeks.")) + "</p>") + "</div>";
-    h += card("👥", "My stage", st, btn("attendance.html#sum", "Summary") + btn("attendance.html#subs", "Subscription"));
-    // 4) warehouse
-    const W = D.warehouse || {};
-    h += card("📦", "Warehouse", '<div class="meta">' + [W.open + " " + T("requests waiting"), W.out + " " + T("out now (to return)"), W.owed > 0 ? T("owed") + " " + BAS.money(W.owed) : T("nothing owed")].map(esc).join(" · ") + "</div>",
-      btn(D.is_admin ? "team.html" : "section.html", "Open the warehouse") + btn("book.html", "+ New booking"));
-  } else if (!D.group_lead) h += '<div class="empty">' + esc(T("You're not in a stage yet. Ask the warehouse team.")) + "</div>";
-  // 5) all stages, one line each
-  if ((D.stages || []).length) {
-    h += '<div class="panel home-c"><h3>🧭 ' + esc(T("All stages")) + '</h3><div class="tscroll"><table class="ltable home-s"><tr><th>' + esc(T("Stage")) + "</th><th>" + esc(T("Last meeting")) + "</th><th>" + esc(T("افتقاد left")) + "</th><th>" + esc(T("Next تحضير")) + "</th>" + (D.stages.some(s => s.unpaid != null) ? "<th>" + esc(T("Not paid")) + "</th>" : "") + "</tr>" +
-      D.stages.map(s => '<tr><td><a class="lnk" href="attendance.html?s=' + s.id + '#sum">' + esc(s.name) + "</a></td><td>" + (s.last ? '<span class="band ' + (s.pct >= 75 ? "g" : s.pct >= 50 ? "y" : "r") + '">' + (s.pct == null ? "—" : s.pct + "%") + "</span> <small class=\"mut\">" + esc(BAS.fmtDate(s.last, true)) + "</small>" : "—") + "</td>" +
-        "<td>" + (s.last ? (s.eft_left ? "📞 " + s.eft_left : "✅") : "—") + "</td><td>" + (s.next ? (s.next.sent ? "✅ " : "✍️ ") + esc(BAS.fmtDate(s.next.date, true)) : '<span class="mut">' + esc(T("none")) + "</span>") + "</td>" +
-        (s.unpaid != null ? "<td>" + (s.unpaid ? s.unpaid : "✅") + "</td>" : "") + "</tr>").join("") + "</table></div></div>";
+    if (nd) {
+      const k = days(nd), big = k === 0 ? T("Today") : k === 1 ? T("Tomorrow") : (BAS.lang === "ar" ? "بعد " + k + " أيام" : k + " " + T("days"));
+      const st = n ? (n.sent ? ["ok", "✅ " + T("تحضير sent")] : n.written ? ["mid", "📝 " + T("تحضير written, not sent")] : ["no", "✍️ " + T("تحضير not written yet")]) : ["no", "✍️ " + T("No تحضير yet")];
+      h += '<div class="hm-next"><div class="hm-when"><small>' + esc(T("My next meeting")) + "</small><b>" + esc(big) + "</b><span>" + esc(BAS.fmtDate(nd, true)) + ((n && n.time) || (m && m.time) ? " · " + esc(fmtT((n && n.time) || m.time)) : "") + "</span></div>" +
+        '<div class="hm-det">' + (n && n.place ? "<div>📍 " + esc(n.place) + "</div>" : "") + (n && n.leader ? "<div>🎤 " + esc(n.leader) + "</div>" : "") + '<span class="hm-chip ' + st[0] + '">' + esc(st[1]) + "</span></div>" +
+        '<a class="btn gold" href="' + (n ? "plan.html?id=" + n.plan_id : "plan.html?new=1&d=" + nd) + '">' + esc(T(n ? "Open the تحضير" : "Write the تحضير")) + ARW() + "</a></div>";
+    } else h += '<div class="hm-next"><div class="hm-when"><small>' + esc(T("My next meeting")) + "</small><b>—</b><span>" + esc(T("No meeting planned yet.")) + '</span></div><a class="btn gold" href="plan.html?new=1">' + esc(T("Plan one")) + ARW() + "</a></div>";
   }
-  $("view").innerHTML = h || '<div class="empty">—</div>';
+  h += "</section>";
+  if (D.section_id) {
+    // shortcuts
+    h += '<nav class="hm-scs">' + SC("attendance.html#take", "✅", "Attendance") + SC("plan.html", "📝", "Meeting plans") + SC("book.html", "📦", "Book") + SC("section.html#chat", "💬", "Messages") + (BAS.canRecords && BAS.canRecords() ? SC("records.html", "🗂️", "Records") : SC("attendance.html#eft", "📞", "افتقاد")) + "</nav>";
+    // numbers
+    const L = D.last, S = D.subs, W = D.warehouse || {}, rings = (L ? 2 : 0) + (S ? 1 : 0);
+    h += '<div class="hm-tiles">' +
+      (L ? ring(L.scouts ? Math.round(100 * L.came / L.scouts) : 0, T("Scouts last meeting"), L.came + " / " + L.scouts + " · " + BAS.fmtDate(L.date, true), "a") + ring(L.kada ? Math.round(100 * L.kada_came / L.kada) : 0, T("Kada"), L.kada_came + " / " + L.kada, "b") : "") +
+      (S ? ring(S.people ? Math.round(100 * S.paid / S.people) : 0, T("Subscription paid"), S.paid + " / " + S.people, "c") : "") +
+      '<a class="hm-tile' + (rings % 2 ? "" : " w") + '" href="' + (D.is_admin ? "team.html" : "section.html") + '"><span class="hm-big">📦</span><div><b>' + esc(T("Warehouse")) + "</b><small>" + esc(W.open + " " + T("requests waiting") + " · " + W.out + " " + T("out now (to return)")) + (W.owed > 0 ? " · " + esc(T("owed")) + " " + esc(BAS.money(W.owed)) : "") + "</small></div></a></div>";
+    // my tali3a
+    (D.tali3as || []).forEach(t => {
+      const done = t.count - t.eft_left.length, pc = t.count ? Math.round(100 * done / t.count) : 100;
+      h += '<section class="hm-card"><div class="hm-ch"><h3>⭐ ' + esc(t.name) + '</h3><small>' + t.count + " " + esc(T("scouts")) + "</small></div>" +
+        (D.last ? '<div class="hm-row"><span>' + esc(T("Absent last meeting")) + '</span><div class="hm-ppl">' + (t.absent.length ? t.absent.map(x => '<span class="hm-av" title="' + esc(x) + '">' + esc(x.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("")) + "</span>").join("") + ' <small>' + t.absent.map(esc).join("، ") + "</small>" : '<small class="ok">✓ ' + esc(T("Everyone came last meeting")) + "</small>") + "</div></div>" +
+          '<div class="hm-row"><span>' + esc(T("افتقاد")) + " · " + done + "/" + t.count + '</span><div class="hm-bar"><i style="width:' + pc + '%"></i></div></div>' +
+          (t.eft_left.length ? '<a class="btn navy sm" href="attendance.html#eft">📞 ' + esc(T("Do the افتقاد")) + " (" + t.eft_left.length + ")</a>" : '<small class="ok">✅ ' + esc(T("افتقاد done")) + "</small>") : "") + "</section>";
+    });
+    // birthdays
+    const B = D.birthdays || [];
+    h += '<section class="hm-card"><div class="hm-ch"><h3>🎂 ' + esc(T("Birthdays (next 2 weeks)")) + "</h3></div>" + (B.length ? '<div class="hm-bd">' + B.map(b => '<div class="hm-b' + (b.in === 0 ? " today" : "") + '"><b>' + new Date(b.date + "T00:00:00").getDate() + "</b><small>" + esc(new Date(b.date + "T00:00:00").toLocaleDateString(BAS.lang === "ar" ? "ar-EG" : "en-GB", { month: "short" })) + '</small><span dir="auto">' + esc(b.name.split(" ").slice(0, 2).join(" ")) + "</span>" + (b.in === 0 ? "<em>🎉 " + esc(T("Today")) + "</em>" : b.kada ? "<em>" + esc(T("Kada")) + "</em>" : "") + "</div>").join("") + "</div>" : '<p class="meta">' + esc(T("None in the next 2 weeks.")) + "</p>") + "</section>";
+  } else if (!D.group_lead) h += '<div class="empty">' + esc(T("You're not in a stage yet. Ask the warehouse team.")) + "</div>";
+  // all stages
+  if ((D.stages || []).length) {
+    h += '<section class="hm-card"><div class="hm-ch"><h3>🧭 ' + esc(T("All stages")) + "</h3></div>" + D.stages.map(s => {
+      const pc = s.pct == null ? 0 : s.pct, col = s.pct == null ? "" : s.pct >= 75 ? "g" : s.pct >= 50 ? "y" : "r";
+      return '<a class="hm-st" href="attendance.html?s=' + s.id + '#sum"><div class="hm-st1"><b>' + esc(s.name) + "</b><small>" + (s.last ? esc(T("Last meeting")) + " " + esc(BAS.fmtDate(s.last, true)) : "—") + "</small></div>" +
+        '<div class="hm-bar ' + col + '"><i style="width:' + pc + '%"></i></div><span class="hm-pc">' + (s.pct == null ? "—" : s.pct + "%") + "</span>" +
+        '<div class="hm-st2">' + (s.last ? '<span title="' + esc(T("افتقاد left")) + '">' + (s.eft_left ? "📞 " + s.eft_left : "📞 ✅") + "</span>" : "") +
+        '<span title="' + esc(T("Next تحضير")) + '">' + (s.next ? (s.next.sent ? "📝 ✅ " : "📝 ✍️ ") + esc(BAS.fmtDate(s.next.date, true)) : "📝 —") + "</span>" + (s.unpaid != null ? '<span title="' + esc(T("Not paid")) + '">💰 ' + (s.unpaid || "✅") + "</span>" : "") + "</div></a>";
+    }).join("") + "</section>";
+  }
+  $("view").innerHTML = h;
 }
 (async function () {
   await BAS.init("home");
