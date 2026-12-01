@@ -973,8 +973,12 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .ef-act{display:flex;gap:6px}
 .ef-ic{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--cream);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;text-decoration:none;color:var(--ink);cursor:pointer;line-height:1}
 .ef-ic small{font-size:8px;margin-top:2px;color:var(--mut)}.ef-more{font-weight:800}
-.ef-marks{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ef-marks{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:6px;align-items:center}.ef-q{font-size:11px;color:var(--mut);font-weight:700}
 .ef-mk{border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:9px;font-weight:700;font-size:13px;cursor:pointer;color:var(--ink)}
 .ef-mk.on{background:var(--ok);border-color:var(--ok);color:#fff}.ef-mk[disabled]{opacity:.5;cursor:default}
 .ef-x{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.ef-x input{flex:1 1 100%}
 [data-theme="dark"] .ef-m,[data-theme="dark"] .ef-ic{background:var(--card)}[data-theme="dark"] .ef-num b{color:var(--gold)}
+.ef-round{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.ef-round small{display:block;color:var(--gold-d);font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.ef-round b{display:block;font-size:16px;margin:2px 0}.ef-round span{font-size:12px;color:var(--mut)}.ef-round select{max-width:150px}
+@media (max-width:420px){.ef-marks{grid-template-columns:1fr 1fr 1fr}.ef-q{grid-column:1/-1}}
+.ef-mk{white-space:nowrap;padding:9px 4px}

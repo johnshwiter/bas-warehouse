@@ -783,9 +783,8 @@ function subsView() {
 
 // ---------- settings for this stage ----------
 
-// ---------- افتقاد: after every meeting, each tali3a's leaders reach every scout (done ✓ or call 📞) ----------
-let EFT_M = null, EFT = [], EFT_F = "todo", EFT_OPEN = null;
-// who to phone: the parent the family chose, or whoever has a number
+// ---------- افتقاد: the week between two meetings. Each tali3a's leaders reach every scout (call, WhatsApp or a visit) before the next meeting ----------
+let EFT_M = null, EFT = [], EFT_F = "todo", EFT_OPEN = null, EFT_LAST = {};
 function eftPhones(p) {
   const L = [], add = (who, n) => { if (n && !L.some(x => x.n === n)) L.push({ who, n }); };
   const momFirst = p.call_first === "mother" || p.father_call_ok === false;
@@ -794,29 +793,41 @@ function eftPhones(p) {
   return L;
 }
 const wa = n => "https://wa.me/2" + String(n).replace(/\D/g, "").replace(/^2/, "");
+const KIND = { call: ["📞", "Call"], whatsapp: ["💬", "WhatsApp"], visit: ["🏠", "Visit"], done: ["✓", "Reached"] };
+const ago = iso => { const d = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5); return d <= 0 ? T("today") : d === 1 ? T("yesterday") : BAS.lang === "ar" ? "من " + BAS.plural(d, "day", "days") : BAS.plural(d, "day", "days") + " " + T("ago"); };
 async function eftView() {
-  const done = MEET.filter(m => m.status === "done").slice().sort((a, b) => b.meet_date.localeCompare(a.meet_date));
-  if (!done.length) { $("view").innerHTML = '<div class="empty">' + esc(T("The افتقاد list opens after a meeting's attendance is finished.")) + "</div>"; return; }
-  if (!EFT_M || !done.some(m => m.id === EFT_M)) EFT_M = done[0].id;
+  const today = BAS.todayISO();
+  const past = MEET.filter(m => m.meet_date <= today).slice().sort((a, b) => b.meet_date.localeCompare(a.meet_date));
+  const next = MEET.filter(m => m.meet_date > today).slice().sort((a, b) => a.meet_date.localeCompare(b.meet_date))[0];
+  if (!past.length) { $("view").innerHTML = '<div class="empty">' + esc(T("The افتقاد starts after the stage's first meeting.")) + "</div>"; return; }
+  // the round: from a meeting until the one after it (normally this week)
+  if (!EFT_M || !past.some(m => m.id === EFT_M)) EFT_M = past[0].id;
+  const cur = past.find(m => m.id === EFT_M), isNow = cur.id === past[0].id;
+  const after = MEET.filter(m => m.meet_date > cur.meet_date).sort((a, b) => a.meet_date.localeCompare(b.meet_date))[0];
   try { EFT = await BAS.q(supabaseClient.from("eftkad").select("*").eq("meeting_id", EFT_M)); } catch (e) { EFT = []; }
+  try {
+    const ids = ROSTER.filter(p => p.role !== "kada").map(p => p.id); EFT_LAST = {};
+    if (ids.length) (await BAS.q(supabaseClient.from("eftkad").select("roster_id, kind, by_name, at").in("roster_id", ids).order("at", { ascending: false }).limit(3000))).forEach(x => { if (!EFT_LAST[x.roster_id]) EFT_LAST[x.roster_id] = x; });
+  } catch (e) {}
   const me = BAS.profile.id, myRole = ROLES[me] || BAS.profile.stage_role, big = BAS.isAdmin() || !!BAS.groupRole() || ["head", "deputy", "assistant"].indexOf(myRole) >= 0;
   const mine = t => TL.some(l => l.tali3a_id === t && l.profile_id === me);
   const canMark = p => big || (p.tali3a_id && mine(p.tali3a_id));
   const A = ROSTER.filter(p => p.role !== "kada");
   const rec = p => RECS.find(x => x.meeting_id === EFT_M && x.roster_id === p.id);
-  const came = p => { const r = rec(p); return r && ["present", "late", "half"].indexOf(r.status) >= 0; };
+  const absent = p => { const r = rec(p); return cur.status === "done" && (!r || ["absent", "excused"].indexOf(r.status) >= 0); };
   const ef = p => EFT.find(x => x.roster_id === p.id);
-  // absent first: they're the ones who need the call most
-  const order = L => L.slice().sort((a, b) => (came(a) - came(b)) || a.name.localeCompare(b.name));
+  // absent at the last meeting first, then whoever hasn't been reached for the longest
+  const order = L => L.slice().sort((a, b) => (absent(b) - absent(a)) || ((EFT_LAST[a.id] ? new Date(EFT_LAST[a.id].at) : 0) - (EFT_LAST[b.id] ? new Date(EFT_LAST[b.id].at) : 0)) || a.name.localeCompare(b.name));
   const groups = talSorted().map(t => ({ t, list: A.filter(p => p.tali3a_id === t.id) })).concat([{ t: null, list: A.filter(p => !p.tali3a_id) }])
     .filter(g => g.list.length && (big || (g.t && mine(g.t.id))));
   const all = groups.flatMap(g => g.list), nDone = all.filter(ef).length, pct = all.length ? Math.round(100 * nDone / all.length) : 0;
-  const nAbs = all.filter(p => !came(p)).length, nAbsLeft = all.filter(p => !came(p) && !ef(p)).length;
-  let h = '<div class="ef-top"><div class="ef-meets">' + done.slice(0, 6).map(m => '<button type="button" class="ef-m' + (m.id === EFT_M ? " on" : "") + '" data-em="' + m.id + '"><b>' + new Date(m.meet_date + "T00:00:00").getDate() + "</b><small>" +
-      esc(new Date(m.meet_date + "T00:00:00").toLocaleDateString(BAS.lang === "ar" ? "ar-EG" : "en-GB", { month: "short" })) + "</small></button>").join("") +
-      (done.length > 6 ? '<select id="eftM"><option value="">' + esc(T("Older…")) + "</option>" + done.slice(6).map(m => '<option value="' + m.id + '"' + (m.id === EFT_M ? " selected" : "") + ">" + esc(BAS.fmtDate(m.meet_date, true)) + "</option>").join("") + "</select>" : "") + "</div>" +
+  const nAbs = all.filter(absent).length, nAbsLeft = all.filter(p => absent(p) && !ef(p)).length;
+  const dd = d => BAS.fmtDate(d, true);
+  let h = '<div class="ef-top"><div class="ef-round"><div><small>' + esc(T(isNow ? "This week's افتقاد" : "An earlier week")) + "</small><b>" + esc(T("Since the meeting of")) + " " + esc(dd(cur.meet_date)) + "</b>" +
+      "<span>" + (after ? (isNow ? "⏭ " + esc(T("Next meeting")) + ": " + esc(dd(after.meet_date)) : esc(T("until")) + " " + esc(dd(after.meet_date))) : "⏭ " + esc(T("No next meeting set yet"))) + "</span></div>" +
+      (past.length > 1 ? '<select id="eftM" title="' + esc(T("Earlier weeks")) + '">' + past.slice(0, 20).map((m, k) => '<option value="' + m.id + '"' + (m.id === EFT_M ? " selected" : "") + ">" + esc(k ? dd(m.meet_date) : T("This week")) + "</option>").join("") + "</select>" : "") + "</div>" +
     '<div class="ef-prog"><div class="ef-num"><b>' + nDone + "</b> / " + all.length + "<small>" + esc(T("reached")) + '</small></div><div class="ef-barw"><div class="hm-bar' + (pct === 100 ? " g" : "") + '"><i style="width:' + pct + '%"></i></div>' +
-      '<small>' + (nAbs ? "✗ " + esc(BAS.plural(nAbs, "was absent", "were absent")) + (nAbsLeft ? " · 📞 " + esc(BAS.plural(nAbsLeft, "still to call", "still to call")) : " · ✅") : "✓ " + esc(T("Everyone came"))) + "</small></div></div>" +
+      "<small>" + (nAbs ? "✗ " + esc(BAS.plural(nAbs, "was absent", "were absent")) + " " + esc(T("at that meeting")) + (nAbsLeft ? " · " + esc(BAS.plural(nAbsLeft, "still to reach", "still to reach")) : " · ✅") : cur.status === "done" ? "✓ " + esc(T("Everyone came")) : "") + "</small></div></div>" +
     '<div class="ef-f">' + [["todo", "Not reached yet"], ["all", "Everyone"], ["done", "Reached"]].map(f => '<button type="button" data-ff="' + f[0] + '" class="' + (EFT_F === f[0] ? "on" : "") + '">' + esc(T(f[1])) + "</button>").join("") + "</div></div>";
   if (!groups.length) h += '<div class="empty">' + esc(T("You're not a leader of a tali3a in this stage, so there's no افتقاد list for you.")) + "</div>";
   groups.forEach(g => {
@@ -824,24 +835,23 @@ async function eftView() {
     h += '<div class="ef-gt"><b>' + esc(g.t ? g.t.name : T("No tali3a")) + '</b><span class="hm-bar' + (n === g.list.length ? " g" : "") + '"><i style="width:' + Math.round(100 * n / g.list.length) + '%"></i></span><small>' + n + "/" + g.list.length + (n === g.list.length ? " ✅" : "") + "</small></div>";
     if (!show.length) { h += '<div class="ef-none">' + esc(T(EFT_F === "todo" ? "Everyone here is reached ✅" : "Nobody here yet.")) + "</div>"; return; }
     h += show.map(p => {
-      const e = ef(p) || {}, ok = canMark(p), r = rec(p), c = came(p), ph = eftPhones(p), dis = ok ? "" : " disabled";
-      const st = !r ? ["", "—"] : c ? ["in", { present: T("Came"), late: T("Late"), half: T("Half") }[r.status]] : ["out", r.status === "excused" ? T("Excused") : T("Absent")];
+      const e = ef(p) || {}, ok = canMark(p), ab = absent(p), ph = eftPhones(p), dis = ok ? "" : " disabled", L = EFT_LAST[p.id];
       const ini = p.name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("");
-      return '<div class="ef-row' + (e.kind ? " done" : "") + '" data-ef="' + p.id + '"><span class="ef-av ' + st[0] + '">' + esc(ini) + "</span>" +
-        '<div class="ef-mid"><b dir="auto">' + esc(p.name) + '</b><small class="ef-st ' + st[0] + '">' + esc(st[1]) + "</small>" +
-          (e.kind ? '<small class="ef-by">' + (e.kind === "call" ? "📞 " : "✓ ") + esc(e.by_name || "") + " · " + esc(BAS.fmtDateTime(e.at)) + "</small>" : "") +
-          (e.note ? '<small class="ef-note" dir="auto">📝 ' + esc(e.note) + "</small>" : "") + "</div>" +
+      const info = e.kind ? (KIND[e.kind] || KIND.done)[0] + " " + esc(T((KIND[e.kind] || KIND.done)[1])) + " · " + esc(e.by_name || "") + " · " + esc(ago(e.at))
+        : L ? esc(T("Last reached")) + " " + esc(ago(L.at)) + (L.by_name ? " · " + esc(L.by_name) : "") : esc(T("Never reached yet"));
+      return '<div class="ef-row' + (e.kind ? " done" : "") + '" data-ef="' + p.id + '"><span class="ef-av' + (ab ? " out" : cur.status === "done" ? " in" : "") + '">' + esc(ini) + "</span>" +
+        '<div class="ef-mid"><b dir="auto">' + esc(p.name) + "</b>" + (ab ? '<small class="ef-st out">✗ ' + esc(T("Missed the last meeting")) + "</small>" : "") +
+          '<small class="ef-by">' + info + "</small>" + (e.note ? '<small class="ef-note" dir="auto">📝 ' + esc(e.note) + "</small>" : "") + "</div>" +
         '<div class="ef-act">' + (ph[0] ? '<a class="ef-ic" href="tel:' + esc(ph[0].n) + '" title="' + esc(T(ph[0].who === "mother" ? "Call the mother" : ph[0].who === "father" ? "Call the father" : "Call the scout")) + '">📞<small>' + esc(T(ph[0].who === "mother" ? "Mother" : ph[0].who === "father" ? "Father" : "Scout")) + "</small></a>" +
           '<a class="ef-ic" href="' + wa(ph[0].n) + '" target="_blank" rel="noopener" title="WhatsApp">💬<small>WhatsApp</small></a>' : "") +
           '<button type="button" class="ef-ic ef-more" data-eo title="' + esc(T("More")) + '">⋯</button></div>' +
-        '<div class="ef-marks"><button type="button" data-ek="done" class="ef-mk' + (e.kind === "done" ? " on" : "") + '"' + dis + ">✓ " + esc(T("Reached")) + '</button><button type="button" data-ek="call" class="ef-mk' + (e.kind === "call" ? " on" : "") + '"' + dis + ">📞 " + esc(T("Called")) + "</button></div>" +
+        '<div class="ef-marks"><span class="ef-q">' + esc(T("Reached by:")) + "</span>" + ["call", "whatsapp", "visit"].map(k => '<button type="button" data-ek="' + k + '" class="ef-mk' + (e.kind === k ? " on" : "") + '"' + dis + ">" + KIND[k][0] + " " + esc(T(KIND[k][1])) + "</button>").join("") + "</div>" +
         '<div class="ef-x"' + (EFT_OPEN === p.id ? "" : " hidden") + ">" + ph.slice(1).map(x => '<a class="btn line sm" href="tel:' + esc(x.n) + '">📞 ' + esc(T(x.who === "mother" ? "Mother" : x.who === "father" ? "Father" : "Scout")) + " <bdi>" + esc(x.n) + "</bdi></a>").join("") +
-          '<input data-en dir="auto" placeholder="' + esc(T("Note (optional)")) + '" value="' + esc(e.note || "") + '"' + dis + "></div></div>";
+          '<input data-en dir="auto" placeholder="' + esc(T("Note (optional): what they said, will they come?")) + '" value="' + esc(e.note || "") + '"' + dis + "></div></div>";
     }).join("");
   });
   $("view").innerHTML = h;
-  $("view").querySelectorAll("[data-em]").forEach(b => b.onclick = () => { EFT_M = Number(b.dataset.em); EFT_OPEN = null; eftView(); });
-  if ($("eftM")) $("eftM").onchange = () => { if ($("eftM").value) { EFT_M = Number($("eftM").value); eftView(); } };
+  if ($("eftM")) $("eftM").onchange = () => { EFT_M = Number($("eftM").value); EFT_OPEN = null; eftView(); };
   $("view").querySelectorAll("[data-ff]").forEach(b => b.onclick = () => { EFT_F = b.dataset.ff; eftView(); });
   $("view").querySelectorAll("[data-ef]").forEach(row => {
     const id = Number(row.dataset.ef), inp = row.querySelector("[data-en]");
@@ -851,8 +861,8 @@ async function eftView() {
       eftView();
     };
     row.querySelector("[data-eo]").onclick = () => { EFT_OPEN = EFT_OPEN === id ? null : id; row.querySelector(".ef-x").hidden = EFT_OPEN !== id; if (EFT_OPEN === id) inp.focus(); };
-    row.querySelectorAll("[data-ek]").forEach(b => b.onclick = () => { const cur = (EFT.find(x => x.roster_id === id) || {}).kind; put(cur === b.dataset.ek ? "" : b.dataset.ek); });
-    inp.onchange = () => { const cur = (EFT.find(x => x.roster_id === id) || {}).kind; put(cur || "done"); };
+    row.querySelectorAll("[data-ek]").forEach(b => b.onclick = () => { const c = (EFT.find(x => x.roster_id === id) || {}).kind; put(c === b.dataset.ek ? "" : b.dataset.ek); });
+    inp.onchange = () => { const c = (EFT.find(x => x.roster_id === id) || {}).kind; put(c || "call"); };
   });
 }
 

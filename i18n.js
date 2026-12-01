@@ -23,6 +23,14 @@
     "Everyone here is reached ✅": ["الكل هنا اتوصلناله ✅", "Tous joints ✅"], "Nobody here yet.": ["مفيش حد هنا لسه.", "Personne pour l'instant."], "Came": ["جه", "Venu"], "Late": ["متأخر", "En retard"], "Half": ["نص", "Moitié"],
     "Excused": ["معتذر", "Excusé"], "Absent": ["غايب", "Absent"], "Call the mother": ["كلم الأم", "Appeler la mère"], "Call the father": ["كلم الأب", "Appeler le père"], "Call the scout": ["كلم الكشاف", "Appeler le scout"],
     "Mother": ["الأم", "Mère"], "Father": ["الأب", "Père"], "More": ["أكتر", "Plus"],
+    // v51
+    "WhatsApp": ["واتساب", "WhatsApp"],
+    "The افتقاد starts after the stage's first meeting.": ["الافتقاد بيبدأ بعد أول اجتماع للمرحلة.", "Le افتقاد commence après la première réunion."], "This week's افتقاد": ["افتقاد الأسبوع ده", "افتقاد de la semaine"],
+    "An earlier week": ["أسبوع فات", "Une semaine précédente"], "Since the meeting of": ["من بعد اجتماع", "Depuis la réunion du"], "Next meeting": ["الاجتماع الجاي", "Prochaine réunion"], "until": ["لحد", "jusqu'au"],
+    "No next meeting set yet": ["الاجتماع الجاي لسه ما اتحددش", "Prochaine réunion pas encore fixée"], "Earlier weeks": ["أسابيع فاتت", "Semaines précédentes"], "This week": ["الأسبوع ده", "Cette semaine"],
+    "at that meeting": ["في الاجتماع ده", "à cette réunion"], "still to reach": ["لسه ماتوصلناش ليهم", "à joindre"], "Visit": ["زيارة", "Visite"], "Call": ["مكالمة", "Appel"], "Reached by:": ["اتوصلنا بـ:", "Joint par :"],
+    "Last reached": ["آخر افتقاد", "Dernier contact"], "Never reached yet": ["لسه ما اتفقدش", "Jamais contacté"], "Missed the last meeting": ["غاب الاجتماع اللي فات", "Absent à la dernière réunion"],
+    "today": ["النهارده", "aujourd'hui"], "yesterday": ["امبارح", "hier"], "ago": ["فاتوا", "auparavant"], "Note (optional): what they said, will they come?": ["ملاحظة (اختياري): قالوا إيه، جايين؟", "Note (facultatif) : réponse, viendront-ils ?"],
     // v49
     "Only the warehouse team, القائد العام and المساعدين can see the monthly report.": ["فريق المخزن والقائد العام والمساعدين بس اللي يشوفوا التقرير الشهري.", "Seuls l'équipe du dépôt, le chef général et ses adjoints voient le rapport mensuel."],
     "Monthly report": ["التقرير الشهري", "Rapport mensuel"], "Meetings": ["الاجتماعات", "Réunions"], "Scouts": ["الكشافة", "Scouts"], "Subscription collected": ["الاشتراك اللي اتجمع", "Cotisations collectées"],
