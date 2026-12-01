@@ -784,7 +784,7 @@ function subsView() {
 // ---------- settings for this stage ----------
 
 // ---------- افتقاد: the week between two meetings. Each tali3a's leaders reach every scout (call, WhatsApp or a visit) before the next meeting ----------
-let EFT_M = null, EFT = [], EFT_F = "todo", EFT_OPEN = null, EFT_LAST = {};
+let EFT_M = null, EFT = [], EFT_F = "todo", EFT_OPEN = null, EFT_LAST = {}, EFT_LOCAL = false;
 function eftPhones(p) {
   const L = [], add = (who, n) => { if (n && !L.some(x => x.n === n)) L.push({ who, n }); };
   const momFirst = p.call_first === "mother" || p.father_call_ok === false;
@@ -804,11 +804,22 @@ async function eftView() {
   if (!EFT_M || !past.some(m => m.id === EFT_M)) EFT_M = past[0].id;
   const cur = past.find(m => m.id === EFT_M), isNow = cur.id === past[0].id;
   const after = MEET.filter(m => m.meet_date > cur.meet_date).sort((a, b) => a.meet_date.localeCompare(b.meet_date))[0];
-  try { EFT = await BAS.q(supabaseClient.from("eftkad").select("*").eq("meeting_id", EFT_M)); } catch (e) { EFT = []; }
-  try {
-    const ids = ROSTER.filter(p => p.role !== "kada").map(p => p.id); EFT_LAST = {};
-    if (ids.length) (await BAS.q(supabaseClient.from("eftkad").select("roster_id, kind, by_name, at").in("roster_id", ids).order("at", { ascending: false }).limit(3000))).forEach(x => { if (!EFT_LAST[x.roster_id]) EFT_LAST[x.roster_id] = x; });
-  } catch (e) {}
+  const EK = "bas-eft-" + EFT_M;
+  if (!EFT_LOCAL) {
+    try {
+      if (OFF || navigator.onLine === false) throw new Error("network offline");
+      EFT = await BAS.q(supabaseClient.from("eftkad").select("*").eq("meeting_id", EFT_M));
+      const ids = ROSTER.filter(p => p.role !== "kada").map(p => p.id); EFT_LAST = {};
+      if (ids.length) (await BAS.q(supabaseClient.from("eftkad").select("roster_id, kind, by_name, at").in("roster_id", ids).order("at", { ascending: false }).limit(3000))).forEach(x => { if (!EFT_LAST[x.roster_id]) EFT_LAST[x.roster_id] = x; });
+      try { localStorage.setItem(EK, JSON.stringify({ EFT, EFT_LAST })); } catch (e) {}
+    } catch (e) { let S = null; try { S = JSON.parse(localStorage.getItem(EK) || "null"); } catch (x) {} EFT = S ? S.EFT : []; EFT_LAST = S ? S.EFT_LAST : {}; }
+  }
+  EFT_LOCAL = false;
+  // marks made with no internet: show them as done, they're waiting to send
+  BAS.offq.list().filter(x => x.rpc === "save_eftkad" && x.args.p_meeting === EFT_M).forEach(x => {
+    EFT = EFT.filter(e => e.roster_id !== x.args.p_roster);
+    if (x.args.p_kind) EFT.push({ meeting_id: EFT_M, roster_id: x.args.p_roster, kind: x.args.p_kind, note: x.args.p_note, by_name: BAS.profile.full_name, at: new Date(x.at).toISOString(), waiting: true });
+  });
   const me = BAS.profile.id, myRole = ROLES[me] || BAS.profile.stage_role, big = BAS.isAdmin() || !!BAS.groupRole() || ["head", "deputy", "assistant"].indexOf(myRole) >= 0;
   const mine = t => TL.some(l => l.tali3a_id === t && l.profile_id === me);
   const canMark = p => big || (p.tali3a_id && mine(p.tali3a_id));
@@ -837,7 +848,7 @@ async function eftView() {
     h += show.map(p => {
       const e = ef(p) || {}, ok = canMark(p), ab = absent(p), ph = eftPhones(p), dis = ok ? "" : " disabled", L = EFT_LAST[p.id];
       const ini = p.name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("");
-      const info = e.kind ? (KIND[e.kind] || KIND.done)[0] + " " + esc(T((KIND[e.kind] || KIND.done)[1])) + " · " + esc(e.by_name || "") + " · " + esc(ago(e.at))
+      const info = e.kind ? (KIND[e.kind] || KIND.done)[0] + " " + esc(T((KIND[e.kind] || KIND.done)[1])) + " · " + esc(e.by_name || "") + " · " + esc(ago(e.at)) + (e.waiting ? " · ⏳ " + esc(T("waiting for internet")) : "")
         : L ? esc(T("Last reached")) + " " + esc(ago(L.at)) + (L.by_name ? " · " + esc(L.by_name) : "") : esc(T("Never reached yet"));
       return '<div class="ef-row' + (e.kind ? " done" : "") + '" data-ef="' + p.id + '"><span class="ef-av' + (ab ? " out" : cur.status === "done" ? " in" : "") + '">' + esc(ini) + "</span>" +
         '<div class="ef-mid"><b dir="auto">' + esc(p.name) + "</b>" + (ab ? '<small class="ef-st out">✗ ' + esc(T("Missed the last meeting")) + "</small>" : "") +
@@ -856,8 +867,11 @@ async function eftView() {
   $("view").querySelectorAll("[data-ef]").forEach(row => {
     const id = Number(row.dataset.ef), inp = row.querySelector("[data-en]");
     const put = async kind => {
-      const { error } = await supabaseClient.rpc("save_eftkad", { p_meeting: EFT_M, p_roster: id, p_kind: kind, p_note: inp.value });
-      if (error) return BAS.toast(BAS.errText(error), "err");
+      const args = { p_meeting: EFT_M, p_roster: id, p_kind: kind, p_note: inp.value };
+      const wait = () => { BAS.offq.push("eft-" + EFT_M + "-" + id, "save_eftkad", args, "افتقاد · " + (ROSTER.find(p => p.id === id) || {}).name); EFT_LOCAL = true; eftView(); };
+      if (OFF || navigator.onLine === false) return wait();
+      const { error } = await supabaseClient.rpc("save_eftkad", args);
+      if (error) { if (BAS.isNetErr(error)) return wait(); return BAS.toast(BAS.errText(error), "err"); }
       eftView();
     };
     row.querySelector("[data-eo]").onclick = () => { EFT_OPEN = EFT_OPEN === id ? null : id; row.querySelector(".ef-x").hidden = EFT_OPEN !== id; if (EFT_OPEN === id) inp.focus(); };

@@ -1,7 +1,10 @@
 // BAS: shows phone notifications and opens the right page when tapped
-const CACHE = "bas-v1";
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+const CACHE = "bas-v2";
+// every page and file of the site, saved the first time BAS opens, so any page opens with no internet
+// (the big face and scanner files are left out: they're saved the first time they're used)
+const ALL = ["home.html", "attendance.html", "plan.html", "records.html", "profile.html", "section.html", "book.html", "calendar.html", "camp.html", "ohda.html", "history.html", "help.html", "kada.html", "service.html", "report.html", "team.html", "mizania.html", "news.html", "reservations.html", "item.html", "index.html", "auth.html", "common.js", "i18n.js", "kada.js", "svcq.js", "facescan.js", "photo.js", "scan.js", "supabase-config.js", "bas.css", "logo.png", "badge-72.png", "icon-192.png", "manifest.json", "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"];
+self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(ALL.map(u => c.add(new Request(u, { cache: "reload" })))))); });
+self.addEventListener("activate", e => e.waitUntil(caches.keys().then(K => Promise.all(K.filter(k => k.startsWith("bas-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 // pages and files: from the internet when there is some (so updates arrive), from the saved copy when there isn't
 self.addEventListener("fetch", e => {
   const r = e.request; if (r.method !== "GET") return;

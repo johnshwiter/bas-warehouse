@@ -24,6 +24,7 @@
     "Excused": ["معتذر", "Excusé"], "Absent": ["غايب", "Absent"], "Call the mother": ["كلم الأم", "Appeler la mère"], "Call the father": ["كلم الأب", "Appeler le père"], "Call the scout": ["كلم الكشاف", "Appeler le scout"],
     "Mother": ["الأم", "Mère"], "Father": ["الأب", "Père"], "More": ["أكتر", "Plus"],
     // v51
+    "No internet: this is what was saved on this phone": ["مفيش نت: ده اللي متسجل على الموبايل ده", "Pas d'internet : ce qui est enregistré sur ce téléphone"], "waiting for internet": ["مستني النت", "en attente d'internet"],
     "WhatsApp": ["واتساب", "WhatsApp"],
     "The افتقاد starts after the stage's first meeting.": ["الافتقاد بيبدأ بعد أول اجتماع للمرحلة.", "Le افتقاد commence après la première réunion."], "This week's افتقاد": ["افتقاد الأسبوع ده", "افتقاد de la semaine"],
     "An earlier week": ["أسبوع فات", "Une semaine précédente"], "Since the meeting of": ["من بعد اجتماع", "Depuis la réunion du"], "Next meeting": ["الاجتماع الجاي", "Prochaine réunion"], "until": ["لحد", "jusqu'au"],
