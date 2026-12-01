@@ -446,6 +446,7 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
   };
   // from the parents' form: fill the boxes and bring its photos
   const PRE = {};
+  { const gn = $("g_notes"); if (gn && !$("gNL")) gn.closest(".field").insertAdjacentHTML("beforeend", '<label class="mt" style="display:block">' + esc(T("Who can see the parents' note")) + "</label>" + BAS.noteLevelSel("gNL", 3)); }
   if (sub) {
     const d = Object.assign({}, sub.data); if (d.confession_father) d.confession_father = BAS.ppFather(d.confession_father);
     if (d.name && /[A-Za-z]/.test(p.name || "") && p.name !== d.name) d.name = undefined;
@@ -510,6 +511,7 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
         if (isFace) { d.photo_path = path; if (p.photo_path) old.push(["people", p.photo_path]); } else papers[f[0]] = path;
       }
       const r = await supabaseClient.rpc("save_person", { p_id: p.id, p: d }); if (r.error) throw r.error;
+      if (d.notes && $("gNL")) { const q = await supabaseClient.rpc("parents_note_level", { p_roster: p.id, p_level: Number($("gNL").value) }); if (q.error) throw q.error; }
       if (Object.keys(papers).length) {
         const q = await supabaseClient.rpc("set_scout_papers", { p_id: p.id, p: papers }); if (q.error) throw q.error;
         (q.data || []).forEach(x => old.push(["docs", x]));
@@ -548,7 +550,7 @@ async function personSheet(p) {
     '<div class="panel">' + (ed ? '<div class="grid2"><div class="field"><label>' + esc(T("Arabic name")) + '</label><input id="r_name_ar" dir="rtl" value="' + esc(p.name_ar || "") + '"></div>' +
       '<div class="field"><label>' + esc(T("English name (shows in attendance)")) + '</label><input id="r_name" dir="auto" data-cap value="' + esc(p.name) + '"></div></div>' : "") +
     '<div class="grid2 rec-grid">' + pf(p).map(input).join("") + "</div>" +
-    (p.notes ? '<p class="meta">📝 ' + esc(p.notes) + "</p>" : "") +
+    (p.role !== "kada" ? '<div class="nbox" id="rNotes" hidden></div>' : "") +
     (CAN_EDIT ? "" : '<p class="meta">🔒 ' + esc(T("Only the people chosen by the warehouse team can change these details.")) + "</p>") + "</div>" +
     '<div id="rErr" class="msg err" hidden></div><div class="actions">' + (ed ? '<button class="btn gold" id="rGo">' + esc(T("Save")) + "</button>" : "") +
     (ed && BAS.isAdmin() && p.role !== "kada" ? '<button class="btn line" id="rReg">📝 ' + esc(T("Registration details")) + "</button>" : "") +
@@ -560,6 +562,7 @@ async function personSheet(p) {
     '<button class="btn line" id="rClose">' + esc(T("Close")) + "</button></div>" +
     '<div class="panel"><h3>🕘 ' + esc(T("Changes")) + '</h3><div id="rHist" class="meta">…</div></div></div>';
   o.hidden = false;
+  if ($("rNotes")) BAS.notesBox($("rNotes"), p.id);
   BAS.siblingsBox($("rSib"), p.id, { edit: CAN_EDIT, open: id => { const x = ALL.find(q => q.id === id); if (!x) return false; personSheet(x); } });
   $("rClose").onclick = () => { o.hidden = true; };
   if ($("rReg")) $("rReg").onclick = async () => {

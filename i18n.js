@@ -23,6 +23,13 @@
     "Everyone here is reached ✅": ["الكل هنا اتوصلناله ✅", "Tous joints ✅"], "Nobody here yet.": ["مفيش حد هنا لسه.", "Personne pour l'instant."], "Came": ["جه", "Venu"], "Late": ["متأخر", "En retard"], "Half": ["نص", "Moitié"],
     "Excused": ["معتذر", "Excusé"], "Absent": ["غايب", "Absent"], "Call the mother": ["كلم الأم", "Appeler la mère"], "Call the father": ["كلم الأب", "Appeler le père"], "Call the scout": ["كلم الكشاف", "Appeler le scout"],
     "Mother": ["الأم", "Mère"], "Father": ["الأب", "Père"], "More": ["أكتر", "Plus"],
+    // v56
+    "Everyone in the stage": ["كل قادة المرحلة", "Toute l'étape"], "Their tali3a's leaders + the stage's 4 leaders": ["قادة طليعته + قادة المرحلة الأربعة", "Chefs de sa patrouille + les 4 chefs d'étape"],
+    "The stage's 4 leaders only": ["قادة المرحلة الأربعة بس", "Les 4 chefs d'étape seulement"], "قائد المرحلة only": ["قائد المرحلة بس", "Le chef d'étape seulement"],
+    "القائد العام and المساعدين only": ["القائد العام والمساعدين بس", "Le chef général et ses adjoints seulement"], "Who can see it": ["مين يشوفها", "Qui peut la voir"],
+    "From the parents": ["من الأهل", "Des parents"], "Add a note": ["ضيف ملاحظة", "Ajouter une note"], "What should the kada know about them?": ["القادة محتاجين يعرفوا إيه عنه؟", "Que doivent savoir les chefs ?"],
+    "Delete this note?": ["تمسح الملاحظة دي؟", "Supprimer cette note ?"], "Who can see the parents' note": ["مين يشوف ملاحظة الأهل", "Qui voit la note des parents"],
+    "Only who wrote it, the warehouse team, القائد العام or المساعدين can change it.": ["اللي كتبها أو فريق المخزن أو القائد العام أو المساعدين بس اللي يقدروا يغيروها.", "Seul l'auteur, l'équipe du dépôt ou le chef général peuvent la modifier."],
     // v51
     "Save for use without internet": ["احفظه للاستخدام من غير نت", "Enregistrer pour sans internet"], "Last saved": ["آخر حفظ", "Dernier enregistrement"],
     "Before a trip or anywhere with weak signal": ["قبل رحلة أو أي مكان الشبكة فيه ضعيفة", "Avant une sortie ou là où le réseau est faible"], "You need internet to save it.": ["محتاج نت عشان تحفظه.", "Il faut internet pour enregistrer."],

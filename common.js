@@ -1320,6 +1320,45 @@ BAS.prepLine = function () {
 };
 BAS.bindPrep = function (root) { (root || document).querySelectorAll("[data-prep]").forEach(b => b.onclick = async () => { await BAS.prepOffline(b); const l = b.closest(".prep"); if (l) l.outerHTML = BAS.prepLine(); BAS.bindPrep(root); }); };
 
+// ---------- notes about a scout, each with who can see it ----------
+BAS.NOTE_LEVELS = [[1, "👥", "Everyone in the stage"], [2, "⭐", "Their tali3a's leaders + the stage's 4 leaders"], [3, "🔒", "The stage's 4 leaders only"], [4, "🔐", "قائد المرحلة only"], [5, "🧭", "القائد العام and المساعدين only"]];
+BAS.noteLevelSel = function (id, v) {
+  return '<select id="' + id + '" class="note-lv">' + this.NOTE_LEVELS.map(l => '<option value="' + l[0] + '"' + (l[0] === Number(v) ? " selected" : "") + ">" + l[1] + " " + this.esc(this.tr(l[2])) + "</option>").join("") + "</select>";
+};
+// BAS.notesBox(el, rosterId): the notes this person may see, and a box to add one
+BAS.notesBox = async function (el, id) {
+  if (!el) return; const T = x => this.tr(x), esc = this.esc;
+  const { data, error } = await supabaseClient.rpc("person_notes_get", { p_roster: id });
+  if (error) { el.hidden = true; return; }
+  const L = data || [], lv = n => this.NOTE_LEVELS.find(l => l[0] === n) || this.NOTE_LEVELS[0];
+  el.hidden = false;
+  el.innerHTML = '<div class="nb-h"><b>📝 ' + esc(T("Notes")) + "</b>" + (L.length ? " <small class=\"mut\">(" + L.length + ")</small>" : "") + "</div>" +
+    L.map(n => '<div class="nb-n" data-nid="' + n.id + '"><div class="nb-top"><span class="nb-lv" title="' + esc(T("Who can see it")) + '">' + lv(n.level)[1] + " " + esc(T(lv(n.level)[2])) + "</span>" +
+      (n.source === "parents" ? '<span class="pill low">' + esc(T("From the parents")) + "</span>" : "") + "</div>" +
+      '<div class="nb-b" dir="auto">' + esc(n.body) + '</div><small class="mut">' + esc(n.by_name || "") + " · " + esc(this.fmtDateTime(n.at)) + "</small>" +
+      (n.can_edit ? '<div class="nb-ed"><button type="button" class="linkbtn" data-ned>✏️ ' + esc(T("Edit")) + '</button><button type="button" class="linkbtn" data-ndel>🗑 ' + esc(T("Delete")) + "</button></div>" : "") + "</div>").join("") +
+    '<details class="nb-add"><summary>+ ' + esc(T("Add a note")) + '</summary><textarea id="nbT" rows="3" dir="auto" placeholder="' + esc(T("What should the kada know about them?")) + '"></textarea>' +
+      '<div class="field"><label>' + esc(T("Who can see it")) + "</label>" + this.noteLevelSel("nbL", 1) + '</div><button type="button" class="btn gold sm" id="nbGo">' + esc(T("Save")) + "</button></details>";
+  const again = () => this.notesBox(el, id);
+  el.querySelector("#nbGo").onclick = async () => {
+    const t = el.querySelector("#nbT").value.trim(); if (!t) return;
+    const r = await supabaseClient.rpc("person_note_save", { p_id: null, p_roster: id, p_body: t, p_level: Number(el.querySelector("#nbL").value) });
+    if (r.error) return this.toast(this.errText(r.error), "err"); this.toast(T("Saved ✓")); again();
+  };
+  el.querySelectorAll("[data-nid]").forEach(box => {
+    const n = L.find(x => x.id === Number(box.dataset.nid)), ed = box.querySelector("[data-ned]"), del = box.querySelector("[data-ndel]");
+    if (ed) ed.onclick = () => {
+      box.querySelector(".nb-b").outerHTML = '<textarea class="nb-et" rows="3" dir="auto">' + esc(n.body) + "</textarea>" + this.noteLevelSel("nbE" + n.id, n.level).replace("<select", '<select style="margin-top:6px"');
+      ed.outerHTML = '<button type="button" class="btn ok sm" data-nsv>' + esc(T("Save")) + "</button>";
+      box.querySelector("[data-nsv]").onclick = async () => {
+        const r = await supabaseClient.rpc("person_note_save", { p_id: n.id, p_roster: id, p_body: box.querySelector(".nb-et").value, p_level: Number(box.querySelector("#nbE" + n.id).value) });
+        if (r.error) return this.toast(this.errText(r.error), "err"); this.toast(T("Saved ✓")); again();
+      };
+    };
+    if (del) del.onclick = async () => { if (!confirm(T("Delete this note?"))) return; const r = await supabaseClient.rpc("person_note_delete", { p_id: n.id }); if (r.error) return this.toast(this.errText(r.error), "err"); again(); };
+  });
+};
+
 // a view-only account sees one line at the top of every page
 BAS.viewOnlyNote = function () {
   const main = document.querySelector("main"); if (!main || document.getElementById("voCard")) return;

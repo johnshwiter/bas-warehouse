@@ -983,3 +983,11 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 @media (max-width:420px){.ef-marks{grid-template-columns:1fr 1fr 1fr}.ef-q{grid-column:1/-1}}
 .ef-mk{white-space:nowrap;padding:9px 4px}
 .prep{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 14px}.prep small{color:var(--mut);font-size:11px}
+
+/* v56: notes with levels */
+.nbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+.nb-h{margin-bottom:6px}.nb-n{border-top:1px solid var(--line-2);padding:8px 0}.nb-n:first-of-type{border-top:0}
+.nb-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px}.nb-lv{font-size:11px;font-weight:700;color:var(--navy);background:var(--line-2);border-radius:999px;padding:2px 8px}
+.nb-b{white-space:pre-wrap;font-size:14px;margin-bottom:2px}.nb-ed{display:flex;gap:12px;margin-top:4px}.nb-et{width:100%}.nb-add summary{cursor:pointer;font-weight:700;color:var(--navy);margin-top:6px}.nb-add textarea{width:100%;margin:8px 0}
+.note-lv{width:100%}
+[data-theme="dark"] .nb-lv{color:var(--gold)}

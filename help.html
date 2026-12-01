@@ -152,7 +152,7 @@ function choose(list, then) {
 }
 
 // ---------- lookups (run here, with your own login) ----------
-const FIELDS = [["phone", "Phone"], ["father_name", "Father"], ["father_phone", "Father's phone"], ["mother_name", "Mother"], ["mother_phone", "Mother's phone"], ["birthday", "Birthday"], ["school_year", "School year"], ["tali3a", "Tali3a"], ["joined", "Joined"], ["foulard", "Owns a foulard"], ["notes", "Notes"], ["attendance", "Attendance"], ["subscription", "Subscription"]];
+const FIELDS = [["phone", "Phone"], ["father_name", "Father"], ["father_phone", "Father's phone"], ["mother_name", "Mother"], ["mother_phone", "Mother's phone"], ["birthday", "Birthday"], ["school_year", "School year"], ["tali3a", "Tali3a"], ["joined", "Joined"], ["foulard", "Owns a foulard"], ["attendance", "Attendance"], ["subscription", "Subscription"]];
 async function personCard(p, want) {
   const all = !want || !want.length || want.indexOf("all") >= 0, W = all ? FIELDS.map(f => f[0]) : want;
   const rows = [];

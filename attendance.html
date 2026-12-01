@@ -626,7 +626,7 @@ async function personSheet(p) {
         (BAS.callNote(p) ? '<p class="meta">' + esc(BAS.callNote(p)) + "</p>" : "") +
         '<div class="grid2"><div class="field"><label>Mother\'s name</label><input id="dMn" value="' + esc(p.mother_name || "") + '"></div>' + ph("dMp", "Mother\'s phone", p.mother_phone) + "</div>" +
         '<p class="meta">' + esc(T("All optional. Only the stage's leaders and the warehouse team see these.")) + "</p>") +
-    (p.profile_id ? "" : '<div class="field"><label>' + esc(T("Notes")) + '</label><textarea id="dNo" rows="3">' + esc(p.notes || "") + "</textarea></div>") +
+    (kada ? "" : '<div class="nbox" id="dNotes" hidden></div>') +
     "</div>" +
     (amt > 0 ? '<div class="panel"><b>💳 ' + esc(T("Yearly subscription")) + "</b> · " + (paid >= amt ? '<span class="pill ok">' + esc(T("PAID")) + "</span>" : paid > 0 ? BAS.money(paid) + " / " + BAS.money(amt) : '<span class="pill warn">' + esc(T("NOT PAID")) + "</span>") +
       ' <a class="lnk" href="#subs" data-gosubs>' + esc(T("Open")) + "</a></div>" : "") +
@@ -634,6 +634,7 @@ async function personSheet(p) {
     (p.role === "kada" && BAS.isAdmin() ? '<button class="btn danger" id="dKill">🗑 ' + esc(T(p.profile_id ? "Remove the account" : "Delete forever")) + "</button>" : "") +
     (p.role !== "kada" && !p.profile_id && BAS.isAdmin() ? '<button class="btn danger" id="dDelS">🗑 ' + esc(T("Delete forever")) + "</button>" : "") + '<button class="btn line" id="dBack">Back</button></div></div>';
   o.hidden = false;
+  if (!kada) BAS.notesBox($("dNotes"), p.id);
   if (!kada) BAS.siblingsBox($("dSib"), p.id, { edit: true, open: id => { const x = ROSTER.find(q => q.id === id); if (!x) return false; personSheet(x); } });
   // a scout's details are changed only by the people chosen for Group records
   if (!kada && !BAS.can("records_edit")) {
@@ -657,7 +658,7 @@ async function personSheet(p) {
   if (p.photo_path) { const u = await supabaseClient.storage.from("people").createSignedUrl(p.photo_path, 600); if (!u.error && $("dPh")) { $("dPh").innerHTML = '<img src="' + esc(u.data.signedUrl) + '" alt="">'; $("dPh").querySelector("img").onclick = () => BAS.viewPhoto(u.data.signedUrl); } }
   const save = async extra => {
     const g = id => $(id) ? $(id).value : undefined;
-    const d = { name: g("dN"), gender: g("dG"), birthday: g("dB"), school_year: g("dY"), phone: g("dPhone"), father_name: g("dFn"), father_phone: g("dFp"), mother_name: g("dMn"), mother_phone: g("dMp"), notes: g("dNo"), owns_foulard: $("dOF").checked };
+    const d = { name: g("dN"), gender: g("dG"), birthday: g("dB"), school_year: g("dY"), phone: g("dPhone"), father_name: g("dFn"), father_phone: g("dFp"), mother_name: g("dMn"), mother_phone: g("dMp"), owns_foulard: $("dOF").checked };
     if ($("dJ")) d.joined_on = g("dJ");
     if ($("dT")) d.tali3a_id = g("dT");
     Object.assign(d, extra || {});
