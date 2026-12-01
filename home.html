@@ -39,7 +39,8 @@ const ring = (pct, label, sub, cls) => { const p = Math.max(0, Math.min(100, pct
 const days = d => Math.round((new Date(d + "T00:00:00") - new Date(BAS.todayISO() + "T00:00:00")) / 864e5);
 const ARW = () => (BAS.lang === "ar" ? " ←" : " →");
 const SC = (href, icon, label) => '<a class="hm-sc" href="' + href + '"><span>' + icon + "</span>" + esc(T(label)) + "</a>";
-function render(D) {
+function render(D, X) {
+  X = X || {};
   const first = (D.name || "").split(" ")[0];
   const today = new Date().toLocaleDateString(BAS.lang === "ar" ? "ar-EG" : BAS.lang === "fr" ? "fr-FR" : "en-GB", { weekday: "long", day: "numeric", month: "long" });
   const n = D.next, m = D.next_meeting, nd = n ? n.date : m ? m.date : null;
@@ -58,6 +59,19 @@ function render(D) {
   if (D.section_id) {
     // shortcuts
     h += '<nav class="hm-scs">' + SC("attendance.html#take", "✅", "Attendance") + SC("plan.html", "📝", "Meeting plans") + SC("book.html", "📦", "Book") + SC("section.html#chat", "💬", "Messages") + (BAS.canRecords && BAS.canRecords() ? SC("records.html", "🗂️", "Records") : SC("attendance.html#eft", "📞", "افتقاد")) + "</nav>";
+    // 17) my part in the coming تحضيرات
+    (X.mine || []).forEach(p => {
+      const k = days(p.date);
+      h += '<a class="hm-card hm-mine" href="plan.html?id=' + p.plan_id + '"><div class="hm-mi">🎯</div><div><small>' + esc(T("Your part")) + " · " + esc(k === 0 ? T("Today") : k === 1 ? T("Tomorrow") : BAS.fmtDate(p.date, true)) + (p.time ? " · " + esc(fmtT(p.time)) : "") + "</small>" +
+        '<b dir="auto">' + esc(p.type || T("Paragraph")) + "</b>" + (p.prep ? '<p dir="auto">' + esc(p.prep) + "</p>" : "") + (p.with.length ? '<small>👥 ' + esc(T("with")) + " " + p.with.map(esc).join("، ") + "</small>" : "") + "</div></a>";
+    });
+    // 14) the next trip or camp
+    if (X.trip) {
+      const t = X.trip, k = days(t.date), lbl = t.kind === "Camp" ? "Camp" : "Trip";
+      h += '<a class="hm-card hm-trip" href="camp.html?id=' + t.id + '"><div class="hm-tc"><b>' + (k <= 0 ? "🏕️" : k) + "</b><small>" + esc(k <= 0 ? T("now") : k === 1 ? T("day left") : T("days left")) + "</small></div>" +
+        "<div><small>" + esc(T(t.kind === "Camp" ? "Next camp" : "Next trip")) + '</small><b dir="auto">' + esc(t.place || T(lbl)) + "</b><span>" + esc(BAS.fmtDate(t.date, true)) + (t.end && t.end !== t.date ? " → " + esc(BAS.fmtDate(t.end, true)) : "") + (t.time ? " · " + esc(fmtT(t.time)) : "") + "</span>" +
+        '<span class="hm-tp">👦 ' + t.scouts + " " + esc(T("scouts")) + " · 🧭 " + t.kada + " " + esc(T("Kada")) + "</span></div></a>";
+    }
     // numbers
     const L = D.last, S = D.subs, W = D.warehouse || {}, rings = (L ? 2 : 0) + (S ? 1 : 0);
     h += '<div class="hm-tiles">' +
@@ -91,9 +105,9 @@ function render(D) {
 (async function () {
   await BAS.init("home");
   if (!BAS.requireApproved()) return;
-  const { data, error } = await supabaseClient.rpc("home_summary");
-  if (error) { $("view").innerHTML = '<div class="msg err">' + esc(BAS.errText(error)) + "</div>"; return; }
-  render(data || {});
+  const [r1, r2] = await Promise.all([supabaseClient.rpc("home_summary"), supabaseClient.rpc("home_extra")]);
+  if (r1.error) { $("view").innerHTML = '<div class="msg err">' + esc(BAS.errText(r1.error)) + "</div>"; return; }
+  render(r1.data || {}, r2.error ? {} : r2.data);
   const sv = await supabaseClient.rpc("svc_form");
   if (!sv.error && sv.data && sv.data.open && !sv.data.mine) $("view").insertAdjacentHTML("afterbegin", '<div class="msg info">📝 <b>' + esc("رغبات الخدمة " + sv.data.year) + "</b> " + esc(T("is open")) + ' <a class="btn gold sm" href="service.html">' + esc(T("Fill it")) + "</a></div>");
 })();

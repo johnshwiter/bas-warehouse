@@ -15,6 +15,8 @@
   const D = {
     // v47
     "Welcome": ["أهلاً", "Bienvenue"], "days": ["أيام", "jours"], "Attendance": ["الحضور", "Présences"], "Meeting plans": ["التحضيرات", "Plans"], "Book": ["احجز", "Réserver"], "Messages": ["الرسايل", "Messages"], "Records": ["السجلات", "Dossiers"], "افتقاد": ["الافتقاد", "افتقاد"],
+    "Your part": ["دورك", "Votre partie"], "Paragraph": ["فقرة", "Paragraphe"], "with": ["مع", "avec"], "now": ["دلوقتي", "maintenant"], "day left": ["يوم فاضل", "jour"], "days left": ["أيام فاضلة", "jours"],
+    "Next camp": ["المعسكر الجاي", "Prochain camp"], "Next trip": ["الرحلة الجاية", "Prochaine sortie"], "Trip": ["رحلة", "Sortie"], "Camp": ["معسكر", "Camp"],
     // v46
     "✏️ Edit the questions": ["✏️ عدّل الأسئلة", "✏️ Modifier les questions"], "Short answer": ["إجابة قصيرة", "Réponse courte"], "Long answer": ["إجابة طويلة", "Réponse longue"],
     "One choice": ["اختيار واحد", "Un seul choix"], "Several choices": ["أكتر من اختيار", "Plusieurs choix"], "Question": ["السؤال", "Question"], "Type": ["النوع", "Type"], "Required": ["لازم يتجاوب", "Obligatoire"],
