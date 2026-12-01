@@ -67,10 +67,10 @@ function render(D) {
     // my tali3a
     (D.tali3as || []).forEach(t => {
       const done = t.count - t.eft_left.length, pc = t.count ? Math.round(100 * done / t.count) : 100;
-      h += '<section class="hm-card"><div class="hm-ch"><h3>⭐ ' + esc(t.name) + '</h3><small>' + t.count + " " + esc(T("scouts")) + "</small></div>" +
+      h += '<section class="hm-card"><a class="hm-ch hm-open" href="attendance.html?t=' + t.id + '"><h3>⭐ ' + esc(t.name) + '</h3><small>' + t.count + " " + esc(T("scouts")) + " ›</small></a>" +
         (D.last ? '<div class="hm-row"><span>' + esc(T("Absent last meeting")) + '</span><div class="hm-ppl">' + (t.absent.length ? t.absent.map(x => '<span class="hm-av" title="' + esc(x) + '">' + esc(x.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("")) + "</span>").join("") + ' <small>' + t.absent.map(esc).join("، ") + "</small>" : '<small class="ok">✓ ' + esc(T("Everyone came last meeting")) + "</small>") + "</div></div>" +
           '<div class="hm-row"><span>' + esc(T("افتقاد")) + " · " + done + "/" + t.count + '</span><div class="hm-bar"><i style="width:' + pc + '%"></i></div></div>' +
-          (t.eft_left.length ? '<a class="btn navy sm" href="attendance.html#eft">📞 ' + esc(T("Do the افتقاد")) + " (" + t.eft_left.length + ")</a>" : '<small class="ok">✅ ' + esc(T("افتقاد done")) + "</small>") : "") + "</section>";
+          (t.eft_left.length ? '<a class="btn navy sm" href="attendance.html#eft">📞 ' + esc(T("Do the افتقاد")) + " (" + t.eft_left.length + ")</a>" : '<small class="ok">✅ ' + esc(T("افتقاد done")) + "</small>") : '<p class="meta">' + esc(T("No finished meeting yet this year.")) + "</p>") + "</section>";
     });
     // birthdays
     const B = D.birthdays || [];
