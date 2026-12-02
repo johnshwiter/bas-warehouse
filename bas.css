@@ -871,8 +871,21 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .rec-peek { padding: 0 2px 12px 56px; font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--line); line-height: 1.7; }
 
 /* v39: siblings */
-.sib{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:8px 0 10px;font-size:14px}
-.sib-c{background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:999px;padding:3px 10px}
+.sib{margin:8px 0 12px;font-size:14px}
+.sib-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.sib-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.sib-k{display:flex;align-items:flex-start;gap:0;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:12px;padding:8px 10px;position:relative}
+.sib-k .pav{width:40px;height:40px;font-size:16px}
+.sib-k.same{border-color:#e0a800;background:color-mix(in srgb,#ffc107 10%,var(--card,#fff))}
+.sib-i{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.sib-i small{color:var(--mut,#777)}
+.sib-n{padding:0;text-align:start}.sib-m{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.sib-m .chip{font-size:11px}
+.sib-w{font-size:12px;color:#8a6100;margin-top:2px}[data-theme="dark"] .sib-w{color:#ffd666}
+.sib-x{position:absolute;top:4px;inset-inline-end:6px;opacity:.6}
+.nb-cat{font-size:11px;font-weight:700;background:color-mix(in srgb,var(--gold) 22%,transparent);border-radius:999px;padding:2px 8px}
+.nb-fl{display:inline-flex;flex-wrap:wrap;gap:4px;margin-inline-start:8px}.nb-f{border:1px solid var(--line,#ddd);background:none;border-radius:999px;padding:1px 8px;font-size:11px;cursor:pointer;color:inherit}.nb-f.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.nt-ic{font-size:13px}.chip.nt{background:none;padding:0 2px}
+.nc-row{display:flex;gap:6px;align-items:center;margin:6px 0}.nc-ic{width:52px;text-align:center}.nc-nm{flex:1}.nc-x{width:22px}
+.pill.pers{background:color-mix(in srgb,#8e44ad 18%,transparent);color:#6c3483}[data-theme="dark"] .pill.pers{color:#d7b4f0}
 .sib-find{flex-basis:100%}.sib-find input{width:100%;margin:6px 0}.sib-res{display:flex;flex-wrap:wrap;gap:6px}
 
 /* v41: home */

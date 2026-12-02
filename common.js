@@ -63,6 +63,7 @@ const BAS = {
   secHTML(id) { return '<bdi dir="auto">' + this.esc(this.sectionName(id)) + "</bdi>"; },
   borrowerName(secId, svcId, fb) { if (!secId && !svcId && fb) return fb; return svcId ? this.serviceName(svcId) : this.sectionName(secId); },
   borrowerHTML(r) {
+    if (r.personal) return '<span class="pill pers">🙋 ' + this.esc(this.tr ? this.tr("Personal reasons") : "Personal reasons") + '</span> <bdi dir="auto">' + this.esc(String(r.who_name || "").split(" · ").slice(1).join(" · ") || r.requester || "") + "</bdi>";
     if (!r.section_id && !r.service_id) return '<bdi dir="auto">' + this.esc(r.who_name || "—") + "</bdi>";
     if (r.service_id) return '<bdi dir="auto">' + this.esc(this.serviceName(r.service_id)) + '</bdi> <span class="pill svc">SERVICE</span>';
     return this.secHTML(r.section_id);
@@ -144,7 +145,7 @@ const BAS = {
       G.push({ t: "", items: [["overview", "team.html#overview", "Overview"], ["requests", "team.html#requests", "Requests"], ["book", "book.html", "Book items"], ["calendar", "calendar.html", "Calendar"], ["plan", "plan.html", "Meeting plans"],
         ["stock", "team.html#stock", "Stock"], ["ohda", "ohda.html", "Camps & 3ohda"], ["attendance", "attendance.html", "Attendance"], ["history", "history.html", "History"]] });
       G.push({ t: "Money", items: [["mizania", "mizania.html", "Mizania"], ["group", "mizania.html?fund=group", "Group money"], ["money", "team.html#money", "Compensation"]] });
-      G.push({ t: "Warehouse", items: [["maint", "team.html#maint", "Maintenance"], ["wait", "team.html#wait", "Waitlist"]] });
+      G.push({ t: "Warehouse", items: [["maint", "team.html#maint", "Maintenance"], ["wait", "team.html#wait", "Waitlist"], ["s-personal", "section.html#personal", "Personal borrowing"]] });
       G.push({ t: "Messages", items: [["chat", "team.html#chat", "Messages"], ["news", "team.html#news", "Announcements"]] });
       G.push({ t: "People", items: [["records", "records.html", "Group records"], ["kada", "kada.html", "Kada attendance"], ["service", "service.html", "رغبات الخدمة"], ["report", "report.html", "Monthly report"]] });
       G.push({ t: "Team", items: [["people", "team.html#people", "Accounts"], ["trash", "team.html#trash", "Deleted"], ["log", "team.html#log", "Activity"], ["settings", "team.html#settings", "Settings"], ["help", "help.html", "Help"]] });
@@ -160,8 +161,8 @@ const BAS = {
       if (this.can("announce")) grp.push(["news", "news.html", "Announcements"]);
       if (this.can("plans_all") && !this.groupRole() && !this.allStages()) grp.push(["plan", "plan.html", "Meeting plans"]);
       if (this.groupRole() || this.allStages() || this.can("plans_all")) G.push({ t: this.groupRole() === "kada_3am" ? "القائد العام" : this.groupRole() === "mosa3ed_3am" ? "مساعد القائد العام" : "Group", items: grp });
-      if (!mine) { G.push({ t: "More", items: [["profile", "profile.html", "Profile"], ["help", "help.html", "Help"]].concat(this.groupRole() || this.allStages() || !this.canRecords() ? [] : [["records", "records.html", "Group records"]]) }); return G; }
-      G.push({ t: "My stage", items: [["s-dash", "section.html#dash", "Dashboard"], ["s-requests", "section.html#requests", "Requests"], ["s-history", "section.html#history", "History & search"],
+      if (!mine) { G.push({ t: "More", items: [["s-personal", "section.html#personal", "Personal borrowing"], ["profile", "profile.html", "Profile"], ["help", "help.html", "Help"]].concat(this.groupRole() || this.allStages() || !this.canRecords() ? [] : [["records", "records.html", "Group records"]]) }); return G; }
+      G.push({ t: "My stage", items: [["s-dash", "section.html#dash", "Dashboard"], ["s-requests", "section.html#requests", "Requests"], ["s-personal", "section.html#personal", "Personal borrowing"], ["s-history", "section.html#history", "History & search"],
         ["s-equipment", "section.html#equipment", "Equipment out / back"], ["s-money", "section.html#money", "Missing & compensation"], ["s-chat", "section.html#chat", "Messages"], ["s-wait", "section.html#wait", "Waitlist"]] });
       G.push({ t: "", items: [["plan", "plan.html", "Meeting plans"], ["ohda", "ohda.html", "Camps & 3ohda"]].concat(this.allStages() ? [] : [["attendance", "attendance.html", "Attendance"]]).concat(this.groupRole() || this.allStages() || !this.canRecords() ? [] : [["records", "records.html", "Group records"]]) });
       G.push({ t: "More", items: [["s-news", "section.html#news", "Announcements"], ["service", "service.html", "رغبات الخدمة"], ["profile", "profile.html", "Profile"], ["help", "help.html", "Help"]] });
@@ -193,6 +194,7 @@ const BAS = {
     try { let L = JSON.parse(localStorage.getItem("basRecent") || "[]").filter(x => x.h !== h); L.unshift({ t, h }); localStorage.setItem("basRecent", JSON.stringify(L.slice(0, 6))); } catch (e) {}
   },
   ICON_MORE: {
+    personal: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
     home: '<path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
     report: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     service: '<path d="M9 3h6v3H9z"/><rect x="4" y="5" width="16" height="16" rx="2"/><path d="m8 13 2 2 5-5"/>',
@@ -452,7 +454,7 @@ const BAS = {
     "Partially Returned": "Partly returned", Returned: "Returned", Completed: "Completed", Cancelled: "Cancelled", Rejected: "Rejected"
   },
   statusSlug(s) { return String(s || "").toLowerCase().replace(/\s+/g, "-"); },
-  statusBadge(s) { return '<span class="status status-' + this.statusSlug(s) + '">' + this.esc(this.STATUS_LABEL[s] || s) + "</span>"; },
+  statusBadge(s, pers) { return '<span class="status status-' + this.statusSlug(s) + '">' + this.esc(pers && s === "Issued" ? (this.tr ? this.tr("Borrowed") : "Borrowed") : this.STATUS_LABEL[s] || s) + "</span>"; },
 
   lineName(l) { return l.name + (l.variant ? " (" + l.variant + ")" : ""); },
   linkify(t) { return this.esc(t).replace(/https?:\/\/[^\s<]+/g, u => '<a class="lnk" href="' + u + '" target="_blank" rel="noopener">' + u + "</a>"); },
@@ -480,10 +482,11 @@ const BAS = {
   // reservations the user may see (RLS decides), with their lines and any pending change
   async loadReservations(stockBy, filter) {
     let qr = supabaseClient.from("reservations")
-      .select("id, section_id, service_id, requested_by, status, notes, meeting_date, meeting_time, place, created_at, prepared_at, ready_at, issued_at, received_by_name, return_by, returned_at, completed_at, closed_reason, kind, end_date, phase2_at, kids_count")
+      .select("id, section_id, service_id, requested_by, status, notes, meeting_date, meeting_time, place, created_at, prepared_at, ready_at, issued_at, received_by_name, return_by, returned_at, completed_at, closed_reason, kind, end_date, phase2_at, kids_count, who_name, personal, personal_reason")
       .order("meeting_date", { ascending: false }).limit(1000);
     if (filter && filter.section_id) qr = qr.eq("section_id", filter.section_id);
     if (filter && filter.service_id) qr = qr.eq("service_id", filter.service_id);
+    if (filter && filter.personal) { qr = qr.eq("personal", true); if (filter.mine) qr = qr.eq("requested_by", this.user.id); }
     const res = await this.q(qr);
     const ids = res.map(x => x.id);
     let lines = [], changes = [];
@@ -559,9 +562,9 @@ const BAS = {
     const pre = this.PRE.indexOf(r.status) >= 0;
     const h = '<div class="req ' + this.statusSlug(r.status) + '" id="req' + r.id + '">' +
       '<div class="req-top"><h3>' + (opts.showBorrower ? this.borrowerHTML(r) + " · " : "") + "#" + r.id + " · " + this.esc(this.fmtDate(r.meeting_date, true)) +
-      "<small><bdi>" + this.esc(this.time(r.meeting_time)) + "</bdi> · <bdi>" + this.esc(r.place || "") + "</bdi></small></h3>" +
-      "<div>" + (this.isOverdue(r) ? '<span class="pill late">OVERDUE</span> ' : "") + (pre && this.isLate(r) ? '<span class="pill late">LATE</span> ' : "") + this.statusBadge(r.status) + "</div></div>" +
-      this.tripLine(r) +
+      "<small><bdi>" + this.esc(this.time(r.meeting_time)) + "</bdi>" + (r.personal ? (r.end_date ? " → " + this.esc(this.fmtDate(r.end_date, true)) : "") : " · <bdi>" + this.esc(r.place || "") + "</bdi>") + "</small></h3>" +
+      "<div>" + (this.isOverdue(r) ? '<span class="pill late">OVERDUE</span> ' : "") + (pre && this.isLate(r) ? '<span class="pill late">LATE</span> ' : "") + this.statusBadge(r.status, r.personal) + "</div></div>" +
+      this.tripLine(r) + (r.personal && r.personal_reason ? '<div class="meta">🙋 ' + this.esc(this.tr ? this.tr("Reason") : "Reason") + ': <span dir="auto">' + this.esc(r.personal_reason) + "</span></div>" : "") +
       '<div class="meta">Sent ' + this.esc(this.fmtDateTime(r.created_at)) + (r.requester ? " by " + this.esc(r.requester) : "") +
       (r.issued_at ? " · taken " + this.esc(this.fmtDate(r.issued_at)) + (r.received_by_name ? " by " + this.esc(r.received_by_name) : "") : "") +
       (r.status === "Ready" ? " · " + this.esc(this.tr ? this.tr("counts as taken on") : "counts as taken on") + " <b>" + this.esc(this.fmtDate(r.meeting_date, true)) + "</b>" : "") +
@@ -1255,10 +1258,25 @@ BAS.detailsNudge = async function () {
 BAS.siblingsBox = async function (el, id, o) {
   if (!el) return; o = o || {}; const T = x => BAS.tr(x), esc = BAS.esc;
   const { data, error } = await supabaseClient.rpc("siblings", { p_id: id }); if (error) { el.hidden = true; return; }
-  const L = data || [];
-  el.innerHTML = '<span class="mut">👨‍👩‍👧 ' + esc(T("Siblings")) + ":</span> " + (L.length ? L.map(s => '<span class="sib-c"><button type="button" class="linkbtn" data-sopen="' + s.id + '">' + esc(s.name_ar || s.name) + "</button> <small class=\"mut\">" + esc(s.stage) + "</small>" +
-      (o.edit ? ' <button type="button" class="linkbtn" data-sun="' + s.id + '" title="' + esc(T("Not a sibling")) + '">✕</button>' : "") + "</span>").join("") : '<span class="mut">' + esc(T("none found")) + "</span>") +
-    (o.edit ? ' <button type="button" class="btn line sm" data-sadd>+ ' + esc(T("Link a sibling")) + '</button><div class="sib-find" hidden><input type="search" placeholder="' + esc(T("Type a name…")) + '"><div class="sib-res"></div></div>' : "");
+  const L = data || [], isAr = n => /[\u0600-\u06ff]/.test(n || "");
+  const age = d => { if (!d) return ""; const b = new Date(d), n = new Date(); let y = n.getFullYear() - b.getFullYear(); if (n < new Date(n.getFullYear(), b.getMonth(), b.getDate())) y--; return y >= 0 && y < 40 ? BAS.plural(y, "year", "years") : ""; };
+  const WHY = { phone: "📞 " + T("same parent's phone"), father_id: "🪪 " + T("same father's ID"), mother_id: "🪪 " + T("same mother's ID"), hand: "🔗 " + T("linked by hand") };
+  // the same child entered twice in two stages (often once in Arabic, once in English): same birthday, different stage
+  L.forEach(s => { const t = s.birthday && L.find(x => x !== s && x.birthday === s.birthday && x.section_id !== s.section_id); if (t) s.twin = t.name_ar || t.name; });
+  const card = s => {
+    const ar = s.name_ar || (isAr(s.name) ? s.name : ""), en = s.name && !isAr(s.name) && s.name !== ar ? s.name : "";
+    return '<div class="sib-k' + (s.same || s.twin ? " same" : "") + '">' + BAS.avatar({ name: ar || en, photo_path: s.photo_path }) +
+      '<div class="sib-i"><button type="button" class="linkbtn sib-n" data-sopen="' + s.id + '"><b dir="auto">' + esc(ar || en) + "</b></button>" + (ar && en ? '<small dir="ltr">' + esc(en) + "</small>" : "") +
+      '<div class="sib-m"><span class="chip">' + esc(s.stage) + "</span>" + (age(s.birthday) ? '<span class="chip">🎂 ' + esc(age(s.birthday)) + "</span>" : "") + '<span class="mut">' + esc(WHY[s.why] || "") + "</span></div>" +
+      (s.same ? '<div class="sib-w">⚠️ ' + esc(T("Same birthday in another stage: is this the same child entered twice?")) + "</div>" :
+        s.twin ? '<div class="sib-w">⚠️ ' + esc(T("Same birthday as")) + ' <bdi dir="auto">' + esc(s.twin) + "</bdi> " + esc(T("in another stage: the same child entered twice?")) + "</div>" : "") + "</div>" +
+      (o.edit ? '<button type="button" class="linkbtn sib-x" data-sun="' + s.id + '" title="' + esc(T("Not a sibling")) + '">✕</button>' : "") + "</div>";
+  };
+  el.innerHTML = '<div class="sib-h"><b>👨‍👩‍👧 ' + esc(T("Siblings")) + "</b>" + (L.length ? ' <small class="mut">(' + L.length + ")</small>" : ' <small class="mut">' + esc(T("none found")) + "</small>") +
+      (o.edit ? ' <button type="button" class="btn line sm" data-sadd>+ ' + esc(T("Link a sibling")) + "</button>" : "") + "</div>" +
+    (L.length ? '<div class="sib-g">' + L.map(card).join("") + "</div>" : "") +
+    (o.edit ? '<div class="sib-find" hidden><input type="search" placeholder="' + esc(T("Type a name…")) + '"><div class="sib-res"></div></div>' : "");
+  BAS.fillAvatars(el);
   el.hidden = false;
   el.querySelectorAll("[data-sopen]").forEach(b => b.onclick = () => { const s = L.find(x => x.id === Number(b.dataset.sopen)); if (!(o.open && s.open && o.open(s.id) !== false)) BAS.toast(s.name + " · " + s.stage); });
   const set = async (b, link) => { const r = await supabaseClient.rpc("set_sibling", { p_a: id, p_b: b, p_link: link }); if (r.error) return BAS.toast(BAS.errText(r.error), "err"); BAS.toast(T("Saved ✓")); BAS.siblingsBox(el, id, o); };
@@ -1325,33 +1343,68 @@ BAS.NOTE_LEVELS = [[1, "👥", "Everyone in the stage"], [2, "⭐", "Their tali3
 BAS.noteLevelSel = function (id, v) {
   return '<select id="' + id + '" class="note-lv">' + this.NOTE_LEVELS.map(l => '<option value="' + l[0] + '"' + (l[0] === Number(v) ? " selected" : "") + ">" + l[1] + " " + this.esc(this.tr(l[2])) + "</option>").join("") + "</select>";
 };
+// note categories (their names are in Settings, and القائد العام / المساعدين / the warehouse team can change them)
+BAS.NOTE_CATS0 = [{ k: "med", icon: "🩺", name: "صحي" }, { k: "fam", icon: "👪", name: "ظروف عائلية / اجتماعية" }, { k: "beh", icon: "🧠", name: "سلوك وطريقة التعامل" }, { k: "sch", icon: "📚", name: "دراسة" }, { k: "oth", icon: "📝", name: "تاني" }];
+BAS.noteCats = function () { const c = this.settings && this.settings.note_cats; return Array.isArray(c) && c.length ? c : this.NOTE_CATS0; };
+BAS.noteCat = function (k) { const L = this.noteCats(); return L.find(c => c.k === k) || L.find(c => c.k === "oth") || L[L.length - 1]; };
+BAS.noteCatSel = function (id, v) {
+  return '<select id="' + id + '" class="note-cat">' + this.noteCats().map(c => '<option value="' + this.esc(c.k) + '"' + (c.k === (v || "oth") ? " selected" : "") + ">" + this.esc(c.icon + " " + c.name) + "</option>").join("") + "</select>";
+};
+BAS.canNoteCats = function () { return this.isAdmin() || !!this.groupRole(); };
+// the sheet to rename the categories, change their icons, add or remove one (📝 "other" stays)
+BAS.noteCatsEditor = function (done) {
+  const T = x => this.tr(x), esc = this.esc, o = document.createElement("div"); o.className = "overlay"; o.style.zIndex = 300;
+  let L = this.noteCats().map(c => Object.assign({}, c));
+  const row = (c, i) => '<div class="nc-row" data-i="' + i + '"><input class="nc-ic" maxlength="4" value="' + esc(c.icon) + '" aria-label="Icon"><input class="nc-nm" maxlength="60" dir="auto" value="' + esc(c.name) + '">' +
+    (c.k === "oth" ? '<span class="nc-x"></span>' : '<button type="button" class="linkbtn nc-x" data-rm="' + i + '" title="' + esc(T("Remove")) + '">✕</button>') + "</div>";
+  const paint = () => {
+    o.innerHTML = '<div class="sheet" style="max-width:460px"><h2>🏷 ' + esc(T("Note categories")) + '</h2><p class="meta">' + esc(T("Change the names and icons. Notes in a removed category go to the last one (other).")) + "</p>" +
+      L.map(row).join("") + '<button type="button" class="btn line sm" id="ncAdd">+ ' + esc(T("Add a category")) + "</button>" +
+      '<div class="actions"><button class="btn gold" id="ncOk">' + esc(T("Save")) + '</button><button class="btn line" id="ncNo">' + esc(T("Cancel")) + "</button></div></div>";
+    const read = () => o.querySelectorAll(".nc-row").forEach(r => { const c = L[Number(r.dataset.i)]; c.icon = r.querySelector(".nc-ic").value.trim(); c.name = r.querySelector(".nc-nm").value.trim(); });
+    o.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { read(); L.splice(Number(b.dataset.rm), 1); paint(); });
+    o.querySelector("#ncAdd").onclick = () => { read(); let k; do { k = "c" + Math.random().toString(36).slice(2, 7); } while (L.some(c => c.k === k)); const oth = L.findIndex(c => c.k === "oth"); L.splice(oth < 0 ? L.length : oth, 0, { k, icon: "🏷", name: "" }); paint(); const n = o.querySelectorAll(".nc-nm"); n[Math.max(0, oth)] && n[Math.max(0, oth)].focus(); };
+    o.querySelector("#ncNo").onclick = () => o.remove();
+    o.querySelector("#ncOk").onclick = async () => {
+      read(); if (L.some(c => !c.name)) return this.toast(T("Every category needs a name."), "err");
+      const { error } = await supabaseClient.rpc("set_note_cats", { p: L }); if (error) return this.toast(this.errText(error), "err");
+      if (this.settings) this.settings.note_cats = L; this.toast(T("Saved ✓")); o.remove(); if (done) done();
+    };
+  };
+  paint(); document.body.appendChild(o); o.hidden = false;
+};
 // BAS.notesBox(el, rosterId): the notes this person may see, and a box to add one
 BAS.notesBox = async function (el, id) {
   if (!el) return; const T = x => this.tr(x), esc = this.esc;
   const { data, error } = await supabaseClient.rpc("person_notes_get", { p_roster: id });
   if (error) { el.hidden = true; return; }
-  const L = data || [], lv = n => this.NOTE_LEVELS.find(l => l[0] === n) || this.NOTE_LEVELS[0];
+  const L = data || [], lv = n => this.NOTE_LEVELS.find(l => l[0] === n) || this.NOTE_LEVELS[0], ct = n => this.noteCat(n.cat);
+  const used = [...new Set(L.map(n => ct(n).k))], F = el._f && used.indexOf(el._f) >= 0 ? el._f : "";
   el.hidden = false;
-  el.innerHTML = '<div class="nb-h"><b>📝 ' + esc(T("Notes")) + "</b>" + (L.length ? " <small class=\"mut\">(" + L.length + ")</small>" : "") + "</div>" +
-    L.map(n => '<div class="nb-n" data-nid="' + n.id + '"><div class="nb-top"><span class="nb-lv" title="' + esc(T("Who can see it")) + '">' + lv(n.level)[1] + " " + esc(T(lv(n.level)[2])) + "</span>" +
+  el.innerHTML = '<div class="nb-h"><b>📝 ' + esc(T("Notes")) + "</b>" + (L.length ? " <small class=\"mut\">(" + L.length + ")</small>" : "") +
+      (used.length > 1 ? '<span class="nb-fl"><button type="button" class="nb-f' + (!F ? " on" : "") + '" data-nf="">' + esc(T("All")) + "</button>" + used.map(k => { const c = this.noteCat(k); return '<button type="button" class="nb-f' + (F === k ? " on" : "") + '" data-nf="' + esc(k) + '">' + esc(c.icon + " " + c.name) + " (" + L.filter(n => ct(n).k === k).length + ")</button>"; }).join("") + "</span>" : "") + "</div>" +
+    L.filter(n => !F || ct(n).k === F).map(n => '<div class="nb-n" data-nid="' + n.id + '"><div class="nb-top"><span class="nb-cat">' + esc(ct(n).icon + " " + ct(n).name) + '</span><span class="nb-lv" title="' + esc(T("Who can see it")) + '">' + lv(n.level)[1] + " " + esc(T(lv(n.level)[2])) + "</span>" +
       (n.source === "parents" ? '<span class="pill low">' + esc(T("From the parents")) + "</span>" : "") + "</div>" +
       '<div class="nb-b" dir="auto">' + esc(n.body) + '</div><small class="mut">' + esc(n.by_name || "") + " · " + esc(this.fmtDateTime(n.at)) + "</small>" +
       (n.can_edit ? '<div class="nb-ed"><button type="button" class="linkbtn" data-ned>✏️ ' + esc(T("Edit")) + '</button><button type="button" class="linkbtn" data-ndel>🗑 ' + esc(T("Delete")) + "</button></div>" : "") + "</div>").join("") +
     '<details class="nb-add"><summary>+ ' + esc(T("Add a note")) + '</summary><textarea id="nbT" rows="3" dir="auto" placeholder="' + esc(T("What should the kada know about them?")) + '"></textarea>' +
-      '<div class="field"><label>' + esc(T("Who can see it")) + "</label>" + this.noteLevelSel("nbL", 1) + '</div><button type="button" class="btn gold sm" id="nbGo">' + esc(T("Save")) + "</button></details>";
+      '<div class="grid2"><div class="field"><label>' + esc(T("Kind of note")) + "</label>" + this.noteCatSel("nbC", F || "oth") + '</div><div class="field"><label>' + esc(T("Who can see it")) + "</label>" + this.noteLevelSel("nbL", 1) + "</div></div>" +
+      (this.canNoteCats() ? '<button type="button" class="linkbtn" id="nbCats">🏷 ' + esc(T("Change the categories")) + "</button> " : "") + '<button type="button" class="btn gold sm" id="nbGo">' + esc(T("Save")) + "</button></details>";
   const again = () => this.notesBox(el, id);
+  el.querySelectorAll("[data-nf]").forEach(b => b.onclick = () => { el._f = b.dataset.nf; again(); });
+  if (el.querySelector("#nbCats")) el.querySelector("#nbCats").onclick = () => this.noteCatsEditor(again);
   el.querySelector("#nbGo").onclick = async () => {
     const t = el.querySelector("#nbT").value.trim(); if (!t) return;
-    const r = await supabaseClient.rpc("person_note_save", { p_id: null, p_roster: id, p_body: t, p_level: Number(el.querySelector("#nbL").value) });
+    const r = await supabaseClient.rpc("person_note_save", { p_id: null, p_roster: id, p_body: t, p_level: Number(el.querySelector("#nbL").value), p_cat: el.querySelector("#nbC").value });
     if (r.error) return this.toast(this.errText(r.error), "err"); this.toast(T("Saved ✓")); again();
   };
   el.querySelectorAll("[data-nid]").forEach(box => {
     const n = L.find(x => x.id === Number(box.dataset.nid)), ed = box.querySelector("[data-ned]"), del = box.querySelector("[data-ndel]");
     if (ed) ed.onclick = () => {
-      box.querySelector(".nb-b").outerHTML = '<textarea class="nb-et" rows="3" dir="auto">' + esc(n.body) + "</textarea>" + this.noteLevelSel("nbE" + n.id, n.level).replace("<select", '<select style="margin-top:6px"');
+      box.querySelector(".nb-b").outerHTML = '<textarea class="nb-et" rows="3" dir="auto">' + esc(n.body) + "</textarea>" + this.noteCatSel("nbK" + n.id, ct(n).k).replace("<select", '<select style="margin-top:6px"') + this.noteLevelSel("nbE" + n.id, n.level).replace("<select", '<select style="margin-top:6px"');
       ed.outerHTML = '<button type="button" class="btn ok sm" data-nsv>' + esc(T("Save")) + "</button>";
       box.querySelector("[data-nsv]").onclick = async () => {
-        const r = await supabaseClient.rpc("person_note_save", { p_id: n.id, p_roster: id, p_body: box.querySelector(".nb-et").value, p_level: Number(box.querySelector("#nbE" + n.id).value) });
+        const r = await supabaseClient.rpc("person_note_save", { p_id: n.id, p_roster: id, p_body: box.querySelector(".nb-et").value, p_level: Number(box.querySelector("#nbE" + n.id).value), p_cat: box.querySelector("#nbK" + n.id).value });
         if (r.error) return this.toast(this.errText(r.error), "err"); this.toast(T("Saved ✓")); again();
       };
     };

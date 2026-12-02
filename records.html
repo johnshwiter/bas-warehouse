@@ -25,6 +25,7 @@
     <select id="fSec" hidden aria-label="Stage"></select>
     <select id="fWho" aria-label="Who"><option value="3ayel">Scouts</option><option value="kada">Kada</option><option value="all">Scouts and kada</option></select>
     <select id="fState" aria-label="Show"><option value="now">Current scouts</option><option value="chk">✱ Needs checking</option><option value="noen">🔤 No English name yet</option><option value="miss">📝 Missing info</option><option value="dup" id="fDup" hidden>👥 Possible doubles</option><option value="arch">Archived</option></select>
+    <select id="fNote" aria-label="Notes"></select>
   </div>
   <p class="meta" id="count"></p>
   <div id="view"><div class="empty">Loading…</div></div>
@@ -40,7 +41,7 @@
 const $ = id => document.getElementById(id), esc = s => BAS.esc(s), T = x => BAS.tr ? BAS.tr(x) : x;
 const QS = new URLSearchParams(location.search);
 const YEARS = ["KG1", "KG2"].concat([1, 2, 3, 4, 5, 6].map(n => n + " ابتدائي"), [1, 2, 3].map(n => n + " إعدادي"), [1, 2, 3].map(n => n + " ثانوي"), [1, 2, 3, 4, 5].map(n => "جامعة " + n), ["خريج"]);
-let ALL = [], TAL = [], CAN_EDIT = false;
+let ALL = [], TAL = [], CAN_EDIT = false, NIDX = {};   // NIDX: person id → the categories of the notes I can see
 const FIELDS = [
   ["national_id", "National ID", "nid"], ["birthday", "Birthday", "date"], ["school_year", "School year", "year"], ["school", "School"], ["address", "Address", "area"], ["confession_father", "أب الاعتراف", "father"],
   ["phone", "Scout's phone", "tel"], ["works", "Do they work?", "yn"], ["job", "Their work"], ["father_name", "Father's name"], ["father_name_en", "Father's name in English"], ["father_phone", "Father's phone", "tel"], ["father_job", "Father's job"],
@@ -112,18 +113,28 @@ function doubles() {
 }
 const arN = p => p.name_ar || p.name;
 const enN = p => (p.name_ar && p.name !== p.name_ar && !isAr(p.name)) ? p.name : "";
-const nm2 = p => '<b dir="auto">' + esc(arN(p)) + "</b>" + chk(p) + (p.role === "kada" ? ' <span class="pill">' + esc(T("Kada")) + "</span>" : "") + (enN(p) ? '<br><small class="mut" dir="ltr">' + esc(enN(p)) + "</small>" : "");
+const nm2 = p => '<b dir="auto">' + esc(arN(p)) + "</b>" + chk(p) + (NIDX[p.id] ? " " + noteIcons(p) : "") + (p.role === "kada" ? ' <span class="pill">' + esc(T("Kada")) + "</span>" : "") + (enN(p) ? '<br><small class="mut" dir="ltr">' + esc(enN(p)) + "</small>" : "");
 const hay = p => BAS.norm([p.name, p.name_ar, p.national_id, p.scout_no, p.confession_father, p.check_note, p.father_name, p.mother_name, p.father_name_en, p.mother_name_en, p.phone, p.father_phone, p.mother_phone, p.school, p.address, p.school_year, p.father_job, p.mother_job, tName(p.tali3a_id), secName(p.section_id)].join(" "));
 
 async function load() {
   let r = await supabaseClient.from("roster").select("*").in("role", ["3ayel", "kada"]).order("name");
   if (r.error) { $("view").innerHTML = '<div class="msg err">' + esc(BAS.errText(r.error)) + "</div>"; return; }
   ALL = r.data || [];
+  const ni = await supabaseClient.rpc("notes_index"); NIDX = ni.error ? {} : ni.data || {};
+  noteFilter();
   const t = await supabaseClient.from("tali3as").select("id, name, section_id");
   TAL = t.error ? [] : t.data;
   draw();
 }
 
+// 📝 notes: the icons of the kinds of notes on a person, and the filter (any notes / one kind)
+const noteIcons = p => (NIDX[p.id] || []).map(k => BAS.noteCat(k)).filter((c, i, a) => a.indexOf(c) === i).map(c => '<span class="nt-ic" title="' + esc(c.name) + '">' + esc(c.icon) + "</span>").join("");
+function noteFilter() {
+  const v = $("fNote").value;
+  $("fNote").innerHTML = '<option value="">📝 ' + esc(T("Notes: everyone")) + '</option><option value="any">📝 ' + esc(T("Has notes")) + "</option>" +
+    BAS.noteCats().map(c => '<option value="' + esc(c.k) + '">' + esc(c.icon + " " + c.name) + "</option>").join("") + (BAS.canNoteCats() ? '<option value="@edit">🏷 ' + esc(T("Change the categories")) + "…</option>" : "");
+  $("fNote").value = v && v !== "@edit" ? v : "";
+}
 // what's still missing for a person (the basics for kada; the registration details for scouts)
 const MISS_SCOUT = [["national_id", "national ID"], ["birthday", "birthday"], ["school_year", "school year"], ["address", "address"], ["father_name", "father"], ["father_phone", "father's phone"], ["mother_name", "mother"], ["confession_father", "confession father"], ["photo_path", "photo"]];
 const MISS_KADA = [["phone", "phone"], ["birthday", "birthday"], ["national_id", "national ID"], ["confession_father", "confession father"], ["school", "college / school"], ["address", "address"]];
@@ -135,8 +146,9 @@ function missing(p) {
 const recView = () => { try { return localStorage.getItem("basRecView") || (innerWidth < 900 ? "list" : "table"); } catch (e) { return "list"; } };
 function list() {
   const q = BAS.norm($("q").value.trim()), sec = Number($("fSec").value) || 0, arch = $("fState").value === "arch";
+  const nf = $("fNote").value, hasN = p => !nf || (nf === "any" ? !!(NIDX[p.id] || []).length : (NIDX[p.id] || []).some(k => BAS.noteCat(k).k === nf));
   const onlyChk = $("fState").value === "chk", noEn = $("fState").value === "noen", miss = $("fState").value === "miss", who = $("fWho").value;
-  return ALL.filter(p => (who === "all" || p.role === who) && (arch ? !p.is_active : p.is_active) && (!onlyChk || p.check_note) && (!noEn || isAr(p.name)) && (!miss || missing(p).length) && (!sec || p.section_id === sec) && (!q || q.split(" ").every(w => hay(p).includes(w))))
+  return ALL.filter(p => hasN(p) && (who === "all" || p.role === who) && (arch ? !p.is_active : p.is_active) && (!onlyChk || p.check_note) && (!noEn || isAr(p.name)) && (!miss || missing(p).length) && (!sec || p.section_id === sec) && (!q || q.split(" ").every(w => hay(p).includes(w))))
     .sort((a, b) => a.section_id - b.section_id || arN(a).localeCompare(arN(b), "ar"));
 }
 
@@ -156,7 +168,7 @@ function draw() {
     $("view").innerHTML = tog + Object.keys(groups).map(sid => '<div class="group-title">' + esc(secName(Number(sid))) + " (" + groups[sid].length + ")</div>" +
       '<div class="panel" style="padding:2px 12px">' + groups[sid].map(p => { const m = missing(p);
         return '<div class="rec-row" data-p="' + p.id + '">' + BAS.avatar(p) + '<div class="rec-nm"><b dir="auto">' + esc(arN(p)) + "</b>" + (enN(p) ? '<small dir="auto">' + esc(enN(p)) + "</small>" : "") +
-          '<div class="rec-chips">' + (p.role === "kada" ? '<span class="chip">' + esc(T("Kada")) + "</span>" : '<span class="chip">' + esc(tName(p.tali3a_id) || T("No tali3a")) + "</span>") + (p.school_year ? '<span class="chip">' + esc(p.school_year) + "</span>" : "") + (p.check_note ? '<span class="chip warn">✱</span>' : "") + "</div></div>" +
+          '<div class="rec-chips">' + (p.role === "kada" ? '<span class="chip">' + esc(T("Kada")) + "</span>" : '<span class="chip">' + esc(tName(p.tali3a_id) || T("No tali3a")) + "</span>") + (p.school_year ? '<span class="chip">' + esc(p.school_year) + "</span>" : "") + (p.check_note ? '<span class="chip warn">✱</span>' : "") + (NIDX[p.id] ? '<span class="chip nt">' + noteIcons(p) + "</span>" : "") + "</div></div>" +
           '<span class="rec-miss ' + (!m.length ? "m0" : m.length < 4 ? "m1" : "m2") + '">' + esc(!m.length ? "✓ " + T("Complete") : m.length + " " + T("missing")) + "</span></div>" +
           '<div class="rec-peek" hidden>' + (m.length ? "<div>📝 " + esc(T("Missing")) + ": " + esc(m.map(T).join("، ")) + "</div>" : "") +
           (p.father_name ? "<div>👨 " + esc(p.father_name) + (p.father_job ? " · " + esc(p.father_job) : "") + "</div>" : "") + (p.mother_name ? "<div>👩 " + esc(p.mother_name) + (p.mother_job ? " · " + esc(p.mother_job) : "") + "</div>" : "") +
@@ -367,7 +379,7 @@ async function driveCopy(p, list) {
   }
 }
 function regSheet(p, sub) {   // sub: what a parent sent through the form (optional)
-  const o = $("sheet"), F = BAS.REG.filter(f => f[0] === "h" || f[2] !== "file");
+  const o = $("sheet"), F = BAS.REG.filter(f => (f[0] === "h" && f[1] !== "Papers") || (f[0] !== "h" && f[2] !== "file"));
   const val = k => k === "father_call_ok" ? (p[k] === true ? "true" : p[k] === false ? "false" : "") : (p[k] == null ? "" : String(p[k]));
   const inp = f => {
     const id = "g_" + f[0], v = val(f[0]);
@@ -436,6 +448,7 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
       el.value = String(got[k]); mark(el);
     }
     ["g_school_year", "g_works", "g_mother_works"].forEach(id => { const el = $(id); if (el) el.dispatchEvent(new Event("change")); });
+    ["father_call_ok", "works", "mother_works"].forEach(k => { const e = $("g_" + k); if (e) e.dispatchEvent(new Event("change")); });
     return n;
   };
   BAS.workLink("g_", "works", "job", () => BAS.isGrad($("g_school_year").value), $("g_school_year"));
@@ -665,7 +678,8 @@ function download() {
     $("fSec").innerHTML = '<option value="">' + esc(T("All stages")) + "</option>" + BAS.sections.map(s => '<option value="' + s.id + '">' + esc(s.name_ar) + "</option>").join("");
     $("dl").hidden = false;
   } else if (CAN_EDIT) $("dl").hidden = false;
-  $("q").oninput = draw; $("fSec").onchange = draw; $("fState").onchange = draw; $("fWho").onchange = draw; $("dl").onclick = download;
+  $("q").oninput = draw; $("fSec").onchange = draw; $("fState").onchange = draw; $("fWho").onchange = draw;
+  $("fNote").onchange = () => { if ($("fNote").value === "@edit") { $("fNote").value = ""; BAS.noteCatsEditor(() => { noteFilter(); draw(); }); return; } draw(); }; $("dl").onclick = download;
   await load();
   if (BAS.isAdmin()) { $("intake").hidden = false; $("intake").onclick = intakeSheet; intakeCount(); if (location.hash === "#intake") intakeSheet(); }
   const pq = Number(QS.get("p"));

@@ -86,8 +86,13 @@
     const soft = document.createElement("canvas"); soft.width = W; soft.height = H;
     const sg = soft.getContext("2d"); sg.filter = "blur(" + Math.max(1, Math.round(W / 400)) + "px)"; sg.drawImage(o, 0, 0);
     g.clearRect(0, 0, W, H); g.drawImage(soft, 0, 0);
-    id = g.getImageData(0, 0, W, H);
-    g.putImageData(id, 0, 0);
+    return o;   // the mask: opaque where the person is (the brush can change it later)
+  }
+  // the person from cv where the mask is, white everywhere else
+  function compose(cv, mask) {
+    const o = document.createElement("canvas"); o.width = cv.width; o.height = cv.height;
+    const g = o.getContext("2d");
+    g.drawImage(mask, 0, 0);
     g.globalCompositeOperation = "source-in"; g.drawImage(cv, 0, 0);
     g.globalCompositeOperation = "destination-over"; g.fillStyle = "#fff"; g.fillRect(0, 0, o.width, o.height);
     return o;
@@ -132,10 +137,16 @@
         '<div class="field" style="margin-top:8px"><label>🔍 ' + esc(T("Zoom")) + '</label><input type="range" id="phZ" min="0.25" max="3" step="0.01" value="1"></div>' +
         '<p class="meta">' + esc(T("Drag the photo to move it.")) + "</p>" +
         '<div class="actions" style="justify-content:center"><button class="btn line" id="phW">⚪ ' + esc(T("White background")) + '</button><button class="btn line" id="phO" hidden>↩ ' + esc(T("Original background")) + "</button></div>" +
+        '<div id="phB" hidden style="margin-top:4px"><div class="actions" style="justify-content:center;gap:6px;flex-wrap:wrap">' +
+          '<button class="btn line ph-t" data-m="move">✋ ' + esc(T("Move")) + '</button><button class="btn line ph-t" data-m="erase">🧽 ' + esc(T("Erase")) + '</button>' +
+          '<button class="btn line ph-t" data-m="restore">🖌️ ' + esc(T("Restore")) + '</button><button class="btn line" id="phU" disabled>↶ ' + esc(T("Undo")) + "</button></div>" +
+          '<div class="field" style="margin-top:6px"><label>⚪ ' + esc(T("Brush size")) + '</label><input type="range" id="phS" min="6" max="80" step="1" value="24"></div>' +
+          '<p class="meta" id="phBH" style="margin:0"></p></div>' +
         '<div class="actions" style="justify-content:center"><button class="btn gold" id="phOk">' + esc(T("Use this photo")) + '</button><button class="btn line" id="phNo">' + esc(T("Cancel")) + "</button></div></div>";
       document.body.appendChild(ov); ov.hidden = false;
       const $ = id => ov.querySelector("#" + id), c = $("phC"), ctx = c.getContext("2d");
       let src = base, f = frameFor(base, null), h0 = f.h, saved = null;
+      let drag = null, mode = "move", cut = null, mask = null, undo = [], stroke = null, ring = null;
       const pv = $("phP"), pctx = pv.getContext("2d");
       const paint = () => {
         draw(ctx, c.width, c.height, src, f);
@@ -143,6 +154,7 @@
         const r = c.width / 2, cy = c.height * RING_Y;
         ctx.save(); ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.beginPath(); ctx.rect(0, 0, c.width, c.height); ctx.arc(r, cy, r - 1, 0, Math.PI * 2, true); ctx.fill("evenodd");
         ctx.setLineDash([8, 6]); ctx.lineWidth = 3; ctx.strokeStyle = "#e3b31c"; ctx.beginPath(); ctx.arc(r, cy, r - 2, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+        if (ring && mode !== "move") { ctx.save(); ctx.lineWidth = 1.5; ctx.strokeStyle = mode === "erase" ? "#c0392b" : "#1e8449"; ctx.beginPath(); ctx.arc(ring.px, ring.py, Number($("phS").value), 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
         // the round preview: the same circle, from a clean copy
         const full = document.createElement("canvas"); full.width = 300; full.height = 450; draw(full.getContext("2d"), 300, 450, src, f);
         pctx.fillStyle = "#fff"; pctx.fillRect(0, 0, pv.width, pv.height);
@@ -154,20 +166,56 @@
         $("phM").textContent = box ? T("Check it, then press Use this photo.") : T("I couldn't find a face. Move and zoom it yourself.");
       }).catch(() => { $("phM").textContent = T("I couldn't find a face. Move and zoom it yourself."); });
       $("phZ").oninput = () => { f.h = h0 / Number($("phZ").value); paint(); };
-      let drag = null;
-      c.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, cx: f.cx, cy: f.cy }; c.setPointerCapture(e.pointerId); c.style.cursor = "grabbing"; };
-      c.onpointermove = e => { if (!drag) return; const k = (f.h * RATIO) / c.clientWidth; f.cx = drag.cx - (e.clientX - drag.x) * k; f.cy = drag.cy - (e.clientY - drag.y) * k; paint(); };
-      c.onpointerup = c.onpointercancel = () => { drag = null; c.style.cursor = "grab"; };
+      // brush: erase (make it white) or restore (bring the photo back) by hand, on the mask; undo keeps the last 15 strokes
+      const setMode = m => {
+        mode = m; ov.querySelectorAll(".ph-t").forEach(b => { b.classList.toggle("gold", b.dataset.m === m); b.classList.toggle("line", b.dataset.m !== m); });
+        c.style.cursor = m === "move" ? "grab" : "crosshair";
+        $("phBH").textContent = m === "erase" ? T("Paint over what should be white.") : m === "restore" ? T("Paint over what was cut by mistake (cheek, ear, hair).") : T("Drag the photo to move it.");
+        ring = null; paint();
+      };
+      ov.querySelectorAll(".ph-t").forEach(b => b.onclick = () => setMode(b.dataset.m));
+      const toSrc = e => {   // the pointer on the screen → a point on the 600×900 picture
+        const r = c.getBoundingClientRect(), px = (e.clientX - r.left) * c.width / r.width, py = (e.clientY - r.top) * c.height / r.height;
+        const k = c.width / (f.h * RATIO);
+        return { x: (px - c.width / 2) / k + f.cx, y: (py - c.height / 2) / k + f.cy, px, py, k };
+      };
+      const dab = (p, q) => {   // one soft round dab, and a line of them between two points
+        const g = mask.getContext("2d"), R = Number($("phS").value) / q.k, steps = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / (R / 3)));
+        g.save(); g.globalCompositeOperation = mode === "erase" ? "destination-out" : "source-over";
+        for (let i = 1; i <= steps; i++) {
+          const x = p.x + (q.x - p.x) * i / steps, y = p.y + (q.y - p.y) * i / steps, gr = g.createRadialGradient(x, y, R * 0.55, x, y, R);
+          gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+          g.fillStyle = gr; g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.fill();
+        }
+        g.restore(); src = compose(cut, mask);
+      };
+      c.onpointerdown = e => {
+        c.setPointerCapture(e.pointerId);
+        if (mode === "move") { drag = { x: e.clientX, y: e.clientY, cx: f.cx, cy: f.cy }; c.style.cursor = "grabbing"; return; }
+        undo.push(mask.getContext("2d").getImageData(0, 0, mask.width, mask.height)); if (undo.length > 15) undo.shift(); $("phU").disabled = false;
+        const p = toSrc(e); stroke = p; dab(p, p); ring = p; paint();
+      };
+      c.onpointermove = e => {
+        if (mode !== "move") { const q = toSrc(e); ring = q; if (stroke) { dab(stroke, q); stroke = q; } paint(); return; }
+        if (!drag) return; const k = (f.h * RATIO) / c.clientWidth; f.cx = drag.cx - (e.clientX - drag.x) * k; f.cy = drag.cy - (e.clientY - drag.y) * k; paint();
+      };
+      c.onpointerup = c.onpointercancel = () => { drag = null; stroke = null; if (mode === "move") c.style.cursor = "grab"; };
+      c.onpointerleave = () => { if (!stroke) { ring = null; paint(); } };
+      $("phU").onclick = () => { const d = undo.pop(); if (d) { mask.getContext("2d").putImageData(d, 0, 0); src = compose(cut, mask); paint(); } $("phU").disabled = !undo.length; };
+      $("phS").oninput = () => paint();
       $("phW").onclick = async () => {
         $("phW").disabled = true; $("phM").textContent = T("Making the background white…");
         try {
           // cut the current 4×6 first (the model works best when the person fills the picture), then whiten that
-          const cut = document.createElement("canvas"); cut.width = OUT_W; cut.height = OUT_H; draw(cut.getContext("2d"), OUT_W, OUT_H, base, f);
-          src = await whiteBg(cut); saved = { cx: f.cx, cy: f.cy, h: f.h }; f = { cx: OUT_W / 2, cy: OUT_H / 2, h: OUT_H }; h0 = OUT_H; $("phZ").value = 1; paint(); $("phW").hidden = true; $("phO").hidden = false; $("phM").textContent = T("Check the edges (hair, ears). If it looks bad, go back to the original."); }
+          cut = document.createElement("canvas"); cut.width = OUT_W; cut.height = OUT_H; draw(cut.getContext("2d"), OUT_W, OUT_H, base, f);
+          mask = await whiteBg(cut); undo = []; $("phU").disabled = true;
+          src = compose(cut, mask); saved = { cx: f.cx, cy: f.cy, h: f.h }; f = { cx: OUT_W / 2, cy: OUT_H / 2, h: OUT_H }; h0 = OUT_H; $("phZ").value = 1;
+          $("phW").hidden = true; $("phO").hidden = false; $("phB").hidden = false; setMode("move");
+          $("phM").textContent = T("Check the edges (cheeks, ears, hair). Fix them with Erase and Restore."); }
         catch (e) { $("phM").textContent = T("That didn't work on this photo. Keep the original."); }
         $("phW").disabled = false;
       };
-      $("phO").onclick = () => { src = base; if (saved) { f = saved; h0 = saved.h; $("phZ").value = 1; } paint(); $("phO").hidden = true; $("phW").hidden = false; };
+      $("phO").onclick = () => { src = base; $("phB").hidden = true; setMode("move"); if (saved) { f = saved; h0 = saved.h; $("phZ").value = 1; } paint(); $("phO").hidden = true; $("phW").hidden = false; };
       return new Promise(ok => {
         const done = v => { ov.remove(); ok(v); };
         $("phNo").onclick = () => done(null);

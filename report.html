@@ -49,6 +49,10 @@ function draw() {
     if (!s.meetings) notes.push("ℹ️ " + T("No finished meeting this month."));
     if (notes.length) h += '<div class="panel rp-s"><h3>' + esc(s.name) + "</h3>" + notes.map(n => '<p dir="auto">' + esc(n) + "</p>").join("") + "</div>";
   });
+  // 🙋 personal borrowing: on its own, not part of any stage
+  const PR = R.personal || [];
+  if (PR.length) h += '<div class="panel rp-s"><h3>🙋 ' + esc(T("Personal borrowing")) + " (" + PR.length + ")</h3>" +
+    PR.map(x => '<p dir="auto">#' + x.id + " · " + esc(x.who) + " · " + esc(BAS.fmtDate(x.date, true)) + " · " + esc(BAS.plural(x.pieces, "piece", "pieces")) + (x.reason ? " · " + esc(x.reason) : "") + " · " + esc(x.status === "Issued" ? T("Borrowed") : T(BAS.STATUS_LABEL && BAS.STATUS_LABEL[x.status] || x.status)) + "</p>").join("") + "</div>";
   h += '<p class="meta">' + esc(T("Made")) + " " + esc(BAS.fmtDateTime(R.made)) + "</p>";
   $("view").innerHTML = h;
 }
@@ -71,6 +75,7 @@ async function load() {
     const H = ["المرحلة", "الكشافة", "القادة", "الاجتماعات", "حضور الكشافة %", "حضور القادة %", "الافتقاد %", "التحضيرات اللي اتبعتت", "التحضيرات", "دفعوا الشهر ده", "المبلغ", "الرحلات والمعسكرات", "كشافة جداد", "غابوا آخر ٣ اجتماعات"];
     const rows = R.stages.map(s => [s.name, s.scouts, s.kada_n, s.meetings, s.att == null ? "" : s.att, s.kada_att == null ? "" : s.kada_att, s.eft == null ? "" : s.eft, s.plans_sent, s.plans, s.paid_n, s.paid_sum,
       s.trips.map(t => t.date + " " + (t.place || "")).join(" / "), s.new.join("، "), s.missing3.join("، ")]);
+    (R.personal || []).forEach((x, i) => { if (!i) rows.push([], ["🙋 أسباب شخصية"]); rows.push(["#" + x.id + " " + x.who, x.date, x.pieces + " قطعة", x.reason || "", x.status]); });
     const csv = "﻿" + [H].concat(rows).map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\r\n");
     const u = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })), l = document.createElement("a"); l.href = u; l.download = "BAS monthly report " + $("rpM").value + ".csv"; l.click(); setTimeout(() => URL.revokeObjectURL(u), 2000);
   };

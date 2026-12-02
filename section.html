@@ -42,6 +42,7 @@ const $ = id => document.getElementById(id);
 const esc = s => BAS.esc(s);
 const P = new URLSearchParams(location.search);
 let SEC = null, SVC = null;          // which stage or service this page is for
+let PONLY = false, RESP = [];        // 🙋 personal borrowing: my own requests that belong to no stage
 let STOCK = [], BY = {}, RES = [], LOSSES = [], PAYMENTS = [], ANN = [], EVENTS = [], WAIT = [], MSGS = [];
 let TAB = (location.hash || "#dash").slice(1);
 let H = { item: "", from: "", to: "", text: P.get("q") || "", status: "All" };   // history filters
@@ -53,15 +54,23 @@ let CM = null, CSEL = null;                                        // calendar m
   if (BAS.isAdmin()) {
     SEC = Number(P.get("id")) || null; SVC = Number(P.get("service")) || null;
     if (!SEC && !SVC && BAS.profile.section_id) SEC = BAS.profile.section_id;
-    if (!SEC && !SVC) { location.replace("team.html"); return; }
+    if (!SEC && !SVC && TAB === "personal") PONLY = true;
+    else if (!SEC && !SVC) { location.replace("team.html"); return; }
     $("crumbs").hidden = false;
     const own = SEC && SEC === BAS.profile.section_id;
     const nv = document.querySelector('[data-nav="' + (own ? "stage" : "overview") + '"]'); if (nv) nv.classList.add("on");
     if (own) $("crumbs").hidden = true;
   } else {
     SEC = BAS.profile.section_id;
-    if (!SEC) { $("view").innerHTML = '<div class="msg err">Your account has no stage. Ask the warehouse team.</div>'; return; }
+    if (!SEC) { PONLY = true; TAB = "personal"; }
+    if (!SEC && false) { $("view").innerHTML = '<div class="msg err">Your account has no stage. Ask the warehouse team.</div>'; return; }
     if ((P.get("id") && Number(P.get("id")) !== SEC) || P.get("service")) { location.replace("section.html"); return; }
+  }
+  if (PONLY) {
+    $("title").textContent = "🙋 " + BAS.tr("Personal borrowing"); $("eyebrow").textContent = BAS.welcomeText(); $("crumbs").hidden = true;
+    $("sub").textContent = BAS.tr("Things you borrow for yourself. They belong to no stage."); $("bookBtn").href = "book.html?personal"; $("bookBtn").textContent = "+ " + BAS.tr("Borrow for personal reasons");
+    document.title = BAS.tr("Personal borrowing") + " | BAS"; const nv = document.querySelector('[data-nav="s-personal"]'); if (nv) nv.classList.add("on");
+    await load(); return;
   }
   const name = SVC ? BAS.serviceName(SVC) : BAS.sectionName(SEC);
   const en = SVC ? (BAS.services.find(s => s.id === SVC) || {}).name_en : BAS.sectionName(SEC, "en");
@@ -77,6 +86,8 @@ let CM = null, CSEL = null;                                        // calendar m
 async function load() {
   try {
     const st = await BAS.loadStock(); STOCK = st.list; BY = st.byId;
+    if (PONLY || (!SVC && SEC === BAS.profile.section_id)) RESP = await BAS.loadReservations(BY, { personal: true, mine: true });
+    if (PONLY) { $("tabs").innerHTML = ""; personalView(); return; }
     const f = SVC ? { service_id: SVC } : { section_id: SEC };
     RES = await BAS.loadReservations(BY, f);
     const key = SVC ? "service_id" : "section_id", val = SVC || SEC;
@@ -110,6 +121,7 @@ function render() {
   if (!SVC) tabs.push(["att", "Attendance", 0]);
   if (TAB === "calendar" && !BAS.isAdmin()) TAB = "dash";
   if (TAB === "att") { location.href = "attendance.html" + (BAS.isAdmin() ? "?s=" + SEC : ""); return; }
+  if (!SVC && SEC === BAS.profile.section_id) tabs.splice(2, 0, ["personal", "🙋 " + BAS.tr("Personal"), RESP.filter(r => BAS.OPEN.indexOf(r.status) >= 0).length]);
   if (!SVC) tabs.push(["wait", "Waitlist", WAIT.filter(w => availOf(w.item_id, w.variant_id) > 0).length]);
   // your own stage: the tabs are in the side menu; another stage (warehouse team): tabs stay on the page
   const own = !SVC && SEC === BAS.profile.section_id;
@@ -117,7 +129,7 @@ function render() {
   if (own) { const bd = {}; tabs.forEach(t => { bd["s-" + t[0]] = t[2]; }); BAS.menuBadges(bd); }
   $("tabs").innerHTML = tabs.map(t => '<button class="tab' + (TAB === t[0] ? " on" : "") + '" data-t="' + t[0] + '">' + t[1] + (t[2] ? "<b>" + t[2] + "</b>" : "") + "</button>").join("");
   $("tabs").querySelectorAll(".tab").forEach(b => b.onclick = () => go(b.dataset.t));
-  ({ dash, requests, history: historyView, equipment, money, news, chat: chatView, calendar: calendarView, wait: waitView }[TAB] || dash)();
+  ({ dash, requests, history: historyView, equipment, money, news, chat: chatView, calendar: calendarView, wait: waitView, personal: personalView }[TAB] || dash)();
 }
 window.addEventListener("hashchange", () => { const t = location.hash.slice(1); if (t && t !== TAB && RES) { TAB = t; render(); } });
 function go(t) { TAB = t; history.replaceState(null, "", location.search + "#" + t); render(); window.scrollTo(0, 0); }
@@ -160,10 +172,20 @@ function reqActions(r) {
   if (BAS.PRE.indexOf(r.status) < 0) return "";
   let a = "";
   if (BAS.isAdmin()) a += '<a class="btn line sm" href="book.html?edit=' + r.id + '">✏️ Edit</a><a class="btn sm" href="team.html#requests">Prepare / issue in team portal</a>';
-  else if (!r.change) a += '<a class="btn line sm" href="book.html?edit=' + r.id + '">✏️ Ask to change</a>';
+  else if (!r.change && !r.personal) a += '<a class="btn line sm" href="book.html?edit=' + r.id + '">✏️ Ask to change</a>';
   if (!BAS.isAdmin() && r.change && r.change.requested_by === BAS.user.id) a += '<button class="btn line sm" data-wd="' + r.change.id + '">Withdraw change</button>';
   if (!BAS.isAdmin() && r.status === "Pending" && isMine(r)) a += '<button class="btn danger sm" data-cancel="' + r.id + '">Cancel request</button>';
   return a;
+}
+// 🙋 my personal borrowing: the warehouse team approves it like any request; I'm responsible for the items
+function personalView() {
+  const open = RESP.filter(r => BAS.OPEN.indexOf(r.status) >= 0).sort((a, b) => a.meeting_date > b.meeting_date ? 1 : -1);
+  const done = RESP.filter(r => BAS.OPEN.indexOf(r.status) < 0);
+  $("view").innerHTML = '<div class="panel"><p class="meta" style="margin-top:0">' + esc(BAS.tr("Borrow something for yourself (not for a stage meeting). The warehouse team approves it like any request, and you're responsible for the items until they're back.")) + '</p>' +
+    '<a class="btn gold" href="book.html?personal">+ ' + esc(BAS.tr("Borrow for personal reasons")) + "</a></div>" +
+    (open.length ? open.map(r => BAS.reqCard(r, { stockBy: BY, actions: reqActions(r) })).join("") : '<div class="empty">' + esc(BAS.tr("No personal requests open.")) + "</div>") +
+    (done.length ? '<details class="panel"><summary>' + esc(BAS.tr("Older")) + " (" + done.length + ")</summary>" + done.map(r => BAS.reqCard(r, { stockBy: BY })).join("") + "</details>" : "");
+  bindReq();
 }
 function requests() {
   const L = RES.filter(r => BAS.OPEN.indexOf(r.status) >= 0).sort((a, b) => a.meeting_date > b.meeting_date ? 1 : -1);
