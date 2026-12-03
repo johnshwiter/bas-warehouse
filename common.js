@@ -128,6 +128,7 @@ const BAS = {
       if (active !== "profile") this.detailsNudge();
       if (this.profile.access && this.profile.access.view_only) this.viewOnlyNote();
       this.autoPrep();
+      this.installBanner();
       supabaseClient.rpc("check_alerts").then(() => this.loadBell());
       supabaseClient.rpc("mark_delivered").then(() => {}); this._bd = setInterval(() => supabaseClient.rpc("mark_delivered").then(() => {}), 120000);
       if (this.profile.lang !== this.lang) supabaseClient.rpc("set_my_lang", { p_lang: this.lang }).then(() => {});
@@ -139,7 +140,11 @@ const BAS = {
 
   // ---------- top bar ----------
   // =================== top bar + side menu ===================
-  menuGroups() {
+  menuGroups() { const G0 = this.menuGroups0();
+    if (!this.isStandalone()) { const g = G0[G0.length - 1]; if (g && !g.items.some(x => x[0] === "install")) g.items.push(["install", "help.html#install", "Install the app"]); }
+    return G0;
+  },
+  menuGroups0() {
     const mine = this.profile && this.profile.section_id, G = [];
     if (this.isAdmin()) {
       G.push({ t: "", items: [["overview", "team.html#overview", "Overview"], ["requests", "team.html#requests", "Requests"], ["book", "book.html", "Book items"], ["calendar", "calendar.html", "Calendar"], ["plan", "plan.html", "Meeting plans"],
@@ -194,6 +199,7 @@ const BAS = {
     try { let L = JSON.parse(localStorage.getItem("basRecent") || "[]").filter(x => x.h !== h); L.unshift({ t, h }); localStorage.setItem("basRecent", JSON.stringify(L.slice(0, 6))); } catch (e) {}
   },
   ICON_MORE: {
+    install: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 7v7M9 11l3 3 3-3"/>',
     personal: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
     home: '<path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
     report: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
@@ -1341,6 +1347,63 @@ BAS.prepOffline = async function (btn, quiet) {
 
 // BAS keeps itself ready for no internet: a few seconds after it opens (with internet), it quietly saves
 // Home, the stage's list and the افتقاد on this device. At most once every 3 hours, never inside the hidden copies it opens.
+// ---------- 📲 put BAS on the home screen ----------
+// Android/Chrome/Edge/Samsung give us a ready "install" prompt; iPhone needs Share → Add to Home Screen by hand.
+BAS._bip = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); BAS._bip = e; });
+window.addEventListener("appinstalled", () => { BAS._bip = null; const b = document.getElementById("instBar"); if (b) b.remove(); try { localStorage.setItem("basInstalled", "1"); } catch (e) {} });
+BAS.installKind = function () {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return /CriOS|FxiOS|EdgiOS/.test(ua) ? "ios-other" : "ios";
+  if (/Android/i.test(ua)) return /SamsungBrowser/.test(ua) ? "samsung" : "android";
+  return "desktop";
+};
+BAS.installNow = async function () {
+  if (this._bip) {
+    const e = this._bip; this._bip = null; e.prompt();
+    const r = await e.userChoice.catch(() => null);
+    if (r && r.outcome === "accepted") { const b = document.getElementById("instBar"); if (b) b.remove(); }
+    return;
+  }
+  this.installSteps();
+};
+BAS.installSteps = function () {
+  const T = x => this.esc(this.tr ? this.tr(x) : x), k = this.installKind();
+  const S = {
+    ios: ["Open this page in Safari.", "Tap the Share button (the square with an arrow ⬆️) at the bottom.", "Scroll and tap “Add to Home Screen”, then “Add”.", "Open BAS from the new icon on your home screen."],
+    "ios-other": ["On iPhone this only works from Safari: copy the link and open it in Safari.", "Tap the Share button (⬆️), then “Add to Home Screen”, then “Add”."],
+    android: ["Tap the ⋮ menu at the top of Chrome.", "Tap “Install app” (or “Add to Home screen” → “Install”).", "Wait a moment: the BAS icon appears on your home screen."],
+    samsung: ["Tap the ☰ menu at the bottom.", "Tap “Add page to” → “Home screen”."],
+    desktop: ["In Chrome or Edge, click the install icon at the right of the address bar (a screen with an arrow).", "Or open the ⋮ menu → “Install BAS”."]
+  }[k];
+  const o = document.createElement("div"); o.className = "overlay bas-ask";
+  o.innerHTML = '<div class="sheet" style="max-width:440px"><h2>📲 ' + T("Put BAS on your home screen") + '</h2><p class="meta">' + T("It opens like an app, works without internet and can send notifications.") + "</p><ol class=\"inst-ol\">" +
+    S.map(x => "<li>" + T(x) + "</li>").join("") + '</ol><div class="actions"><button class="btn gold" id="instOk">' + T("OK") + "</button></div></div>";
+  document.body.appendChild(o); o.hidden = false;
+  o.onclick = e => { if (e.target === o || e.target.id === "instOk") o.remove(); };
+};
+// a small card at the bottom for people still using the link in the browser (once every 2 weeks if they say "Later")
+BAS.installBanner = function () {
+  if (this.isStandalone() || document.getElementById("instBar") || /auth|register|reset-password|svc-form/.test(location.pathname)) return;
+  let later = 0; try { later = Number(localStorage.getItem("basInstLater") || 0); } catch (e) {}
+  if (Date.now() - later < 14 * 864e5) return;
+  setTimeout(() => {
+    if (this.isStandalone() || document.getElementById("instBar")) return;
+    const k = this.installKind();
+    if (k === "desktop" && !this._bip) return;   // on a computer only when the browser can install it in one tap
+    const T = x => this.esc(this.tr ? this.tr(x) : x), b = document.createElement("div"); b.id = "instBar"; b.className = "inst-bar";
+    b.innerHTML = '<img src="logo-gold.png" alt=""><div><b>' + T("Get the BAS app") + "</b><small>" + T("Faster, works offline, with notifications.") + '</small></div><button class="btn gold sm" id="instGo">' +
+      T(this._bip ? "Install" : "How?") + '</button><button class="linkbtn" id="instLater" aria-label="Later">✕</button>';
+    document.body.appendChild(b);
+    b.querySelector("#instGo").onclick = () => this.installNow();
+    b.querySelector("#instLater").onclick = () => { try { localStorage.setItem("basInstLater", String(Date.now())); } catch (e) {} b.remove(); };
+  }, 5000);
+};
+// the "Install the app" menu entry opens the install, not the help page
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest('a[data-mk="install"]');
+  if (!a) return; e.preventDefault(); const bg = document.getElementById("drawerBg"); if (bg) bg.click(); BAS.installNow();
+}, true);
 BAS.autoPrep = function () {
   try {
     if (window.top !== window || !this.profile || !this.profile.section_id || this.offline || navigator.onLine === false) return;
