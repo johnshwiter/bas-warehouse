@@ -51,6 +51,9 @@ function readHash() {
   else { if (h === "requests" && TAB !== "requests") SUB = null; TAB = h; }
   // the yellow booking button and the team line belong on Overview and Requests only
   const hd = document.querySelector(".head"); if (hd) hd.classList.toggle("head-min", TAB !== "overview" && TAB !== "requests");
+  // the right title straight away, while the data is still loading (not "Overview" for a few seconds)
+  const tt = document.getElementById("title"); if (tt) tt.innerHTML = TITLES[TAB];
+  document.title = String(TITLES[TAB]).replace(/<[^>]+>/g, "") + " | BAS";
 }
 window.addEventListener("hashchange", () => { OPEN = null; readHash(); FORM = null; ADDING = false; render(); });
 // the open item goes in the address without reloading anything
