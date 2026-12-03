@@ -39,18 +39,22 @@ const esc = s => BAS.esc(s);
 const T = s => (BAS.tr ? BAS.tr(s) : s);
 let TRASH = [], EMPTYOK = null;
 let STOCK = [], BY = {}, RES = [], LOSSES = [], PAYMENTS = [], PEOPLE = [], PICKED = {}, REMOVED = [], KADA_ALL = [], TRANSFERS = [], MAINT = [], WAIT = [], ANN = [], CHANGES = [], MSGS = [], THREAD = null, CHAT_T = null;
-let TAB = "overview", SUB = "prepare", FORM = null, OPEN = null, ADDING = false, SQ = "", SCAT = "All", MSUB = "open";
+let SCROLL = false, TAB = "overview", SUB = "prepare", FORM = null, OPEN = null, ADDING = false, SQ = "", SCAT = "All", MSUB = "open";
 const TITLES = { trash: "Deleted", overview: "Overview of <em>all stages</em>", requests: "Requests", money: "Missing & <em>compensation</em>", stock: "Stock", maint: "Under <em>maintenance</em>",
   wait: "Waitlist", chat: "Messages", news: "Announcements", people: "Accounts", log: "Activity log", settings: "Settings" };
 
 function readHash() {
-  const h = (location.hash || "#overview").slice(1);
+  // #stock/12 keeps item 12 open, so a reload (or coming back from the camera) lands on the same item
+  const parts = (location.hash || "#overview").slice(1).split("/"), h = parts[0];
+  if (h === "stock" && /^\d+$/.test(parts[1] || "")) { OPEN = Number(parts[1]); SCAT = "All"; SQ = ""; SCROLL = true; }
   if (!TITLES[h]) { history.replaceState(null, "", location.pathname + "#overview"); TAB = "overview"; }
   else { if (h === "requests" && TAB !== "requests") SUB = null; TAB = h; }
   // the yellow booking button and the team line belong on Overview and Requests only
   const hd = document.querySelector(".head"); if (hd) hd.classList.toggle("head-min", TAB !== "overview" && TAB !== "requests");
 }
-window.addEventListener("hashchange", () => { readHash(); FORM = null; OPEN = null; ADDING = false; render(); });
+window.addEventListener("hashchange", () => { OPEN = null; readHash(); FORM = null; ADDING = false; render(); });
+// the open item goes in the address without reloading anything
+function keepOpen() { if (TAB !== "stock") return; const want = "#stock" + (OPEN ? "/" + OPEN : ""); if (location.hash !== want) history.replaceState(null, "", location.pathname + location.search + want); }
 
 (async function () {
   readHash();
@@ -470,6 +474,7 @@ function stockView() {
   drawStock();
 }
 function drawStock() {
+  keepOpen();
   const s = SQ.trim().toLowerCase();
   const L = STOCK.filter(i => {
     if (s && !(i.name_en || "").toLowerCase().includes(s) && !(i.name_ar || "").includes(s)) return false;
@@ -492,8 +497,9 @@ function drawStock() {
   $("slist").querySelectorAll("[data-stop]").forEach(a => a.onclick = e => e.stopPropagation());
   // tap the photo to see it bigger (tapping the rest of the row still opens the item)
   $("slist").querySelectorAll("[data-zoom]").forEach(t => t.onclick = e => { e.stopPropagation(); BAS.lightbox(t.dataset.zoom); });
-  $("slist").querySelectorAll("[data-open]").forEach(r => r.onclick = () => { const id = Number(r.dataset.open); OPEN = OPEN === id ? null : id; ADDING = false; drawStock(); });
+  $("slist").querySelectorAll("[data-open]").forEach(r => r.onclick = () => { const id = Number(r.dataset.open); OPEN = OPEN === id ? null : id; ADDING = false; keepOpen(); drawStock(); });
   if ($("itemForm")) bindItemForm($("itemForm"));
+  if (SCROLL && $("itemForm")) { SCROLL = false; setTimeout(() => $("itemForm").scrollIntoView({ block: "center" }), 50); }
 }
 function opt(list, sel) { return list.map(x => "<option" + (x === sel ? " selected" : "") + ">" + esc(x) + "</option>").join(""); }
 function itemForm(i) {

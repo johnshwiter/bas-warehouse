@@ -233,8 +233,10 @@ const BAS = {
     let dr = document.getElementById("drawer");
     if (dr) dr.remove(); const old = document.getElementById("drawerBg"); if (old) old.remove();
     if (this.user) {
-      const here = location.pathname.split("/").pop() || "index.html", hash = location.hash || "";
-      const isOn = href => { const [p, hs] = href.split("#"); const pp = p.split("?")[0], qs = p.split("?")[1] || ""; return pp === here && (qs === location.search.slice(1) || (!qs && !/fund=/.test(location.search))) && (!hs || ("#" + hs) === hash || (!hash && /#(overview|dash)$/.test(href))); };
+      // Cloudflare serves team.html as /team and #stock/12 is still Stock, so compare without ".html" and without "/12"
+      const bare = x => (x || "index").replace(/\.html$/, "") || "index";
+      const here = bare(location.pathname.split("/").pop()), hash = (location.hash || "").split("/")[0];
+      const isOn = href => { const [p, hs] = href.split("#"); const pp = bare(p.split("?")[0]), qs = p.split("?")[1] || ""; return pp === here && (qs === location.search.slice(1) || (!qs && !/fund=/.test(location.search))) && (!hs || ("#" + hs) === hash || (!hash && /#(overview|dash)$/.test(href))); };
       let recent = []; try { recent = JSON.parse(localStorage.getItem("basRecent") || "[]"); } catch (e) {}
       const item = x => '<a href="' + x[1] + '" data-mk="' + x[0] + '" data-k="' + this.esc(this.norm((this.tr ? this.tr(x[2]) : x[2]) + " " + x[2])) + '"' + (isOn(x[1]) ? ' class="on"' : "") + ">" + this.menuIcon(x[0]) + "<span>" + T(x[2]) + '</span><b class="mb" hidden></b></a>';
       const bg = document.createElement("div"); bg.id = "drawerBg"; bg.className = "drawer-bg"; document.body.appendChild(bg);
@@ -255,7 +257,7 @@ const BAS = {
       dr.querySelectorAll("a").forEach(a => a.addEventListener("click", () => open(false)));
       const q = document.getElementById("drQ");
       if (q) q.oninput = () => { const v = this.norm(q.value); dr.querySelectorAll(".dr-g").forEach(g => { let any = false; g.querySelectorAll("a[data-k]").forEach(a => { const hit = !v || a.dataset.k.includes(v); a.hidden = !hit; any = any || hit; }); g.hidden = !any; }); };
-      window.addEventListener("hashchange", () => { const hh = location.hash; dr.querySelectorAll("a[data-mk]").forEach(a => { const [p, hs] = a.getAttribute("href").split("#"); a.classList.toggle("on", p.split("?")[0] === here && hs && "#" + hs === hh); }); });
+      window.addEventListener("hashchange", () => { const hh = location.hash.split("/")[0]; dr.querySelectorAll("a[data-mk]").forEach(a => { const [p, hs] = a.getAttribute("href").split("#"); a.classList.toggle("on", bare(p.split("?")[0]) === here && hs && "#" + hs === hh); }); });
       this.menuBadges();
     }
     const lo = document.getElementById("logoutBtn");
