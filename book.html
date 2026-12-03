@@ -269,7 +269,7 @@ function waitSheet(id) {
   const i = STOCK.find(x => x.id === id), vars = activeVars(i).filter(v => availFor(i.id + ":" + v.id) <= 0);
   const o = $("sheet");
   o.innerHTML = '<div class="sheet"><h2>🔔 Waitlist: ' + esc(i.name_en) + '</h2><p class="sub">Joining the waitlist does not book anything. When pieces come back you\'ll get an alert, then you book it normally.</p>' +
-    '<div class="panel">' + (vars.length ? '<div class="field"><label>Colour</label><select id="wVar">' + vars.map(v => '<option value="' + v.id + '">' + esc(v.name) + "</option>").join("") + "</select></div>" : "") +
+    '<div class="panel">' + (vars.length ? '<div class="field"><label>' + esc(BAS.tr(BAS.varWord(vars))) + '</label><select id="wVar">' + vars.map(v => '<option value="' + v.id + '">' + esc(v.name) + "</option>").join("") + "</select></div>" : "") +
     '<div class="grid2"><div class="field"><label>How many do you need?</label><input id="wQty" type="number" min="1" value="1" inputmode="numeric"></div>' +
     '<div class="field"><label>Needed by (optional)</label><input id="wBy" type="date" min="' + BAS.todayISO() + '"></div></div>' +
     '<div class="field"><label>Note (optional)</label><input id="wNote" placeholder="For the camp…"></div></div>' +

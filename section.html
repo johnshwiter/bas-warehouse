@@ -249,7 +249,7 @@ function drawHistory() {
     const rows = [];
     L.forEach(r => r.items.filter(i => String(i.item_id) === H.item).forEach(i => rows.push({ r, i })));
     h += '<div class="group-title">' + esc(BY[H.item] ? BY[H.item].name_en : "") + ": every time it was booked</div>" +
-      '<div class="panel tscroll"><table class="ltable"><tr><th>Meeting</th><th>Request</th><th>Colour</th><th class="num">Asked</th><th class="num">Issued</th><th class="num">Back</th><th class="num">Missing</th><th class="num">Damaged</th><th>Status</th></tr>' +
+      '<div class="panel tscroll"><table class="ltable"><tr><th>Meeting</th><th>Request</th><th>Colour / kind</th><th class="num">Asked</th><th class="num">Issued</th><th class="num">Back</th><th class="num">Missing</th><th class="num">Damaged</th><th>Status</th></tr>' +
       (rows.length ? rows.map(x => '<tr class="click" data-jump="' + x.r.id + '"><td class="nowrap">' + esc(BAS.fmtDate(x.r.meeting_date, true)) + " " + esc(x.r.meeting_time || "") + "</td><td>#" + x.r.id + " · " + esc(x.r.place || "") + "</td><td>" + esc(x.i.variant || "—") +
         '</td><td class="num">' + x.i.quantity + '</td><td class="num">' + (x.i.issued_qty == null ? "—" : x.i.issued_qty) + '</td><td class="num">' + x.i.returned_qty + '</td><td class="num">' + x.i.missing_qty + '</td><td class="num">' + x.i.damaged_qty + "</td><td>" + BAS.statusBadge(x.r.status) + "</td></tr>").join("")
         : '<tr><td colspan="9">Never booked in these dates.</td></tr>') + "</table></div>";

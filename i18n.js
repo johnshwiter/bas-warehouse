@@ -633,7 +633,7 @@
 
     // item page
     "Full movement history": ["سجل الحركة كله", "Historique complet"], "Booked / out": ["محجوز / برّه", "Réservé / sorti"], "In maintenance": ["في الصيانة", "En réparation"],
-    "Times issued": ["مرات التسليم", "Fois remis"], "Colours": ["الألوان", "Couleurs"], "All colours": ["كل الألوان", "Toutes les couleurs"], "Maintenance": ["الصيانة", "Réparation"],
+    "Times issued": ["مرات التسليم", "Fois remis"], "Colours": ["الألوان", "Couleurs"], "All colours": ["كل الألوان", "Toutes les couleurs"], "Kinds": ["الأنواع", "Types"], "All kinds": ["كل الأنواع", "Tous les types"], "Kind": ["النوع", "Type"], "Colour": ["اللون", "Couleur"], "Colour / kind": ["اللون / النوع", "Couleur / type"], "This item has kinds, so its total is the sum of the kinds below.": ["الأداة دي ليها أنواع، فعددها الكلي هو مجموع الأنواع اللي تحت.", "Cet article a des types : son total est la somme des types ci-dessous."], "Write the name.": ["اكتب الاسم.", "Écrivez le nom."], "That one already exists.": ["ده موجود قبل كده.", "Il existe déjà."], "The name can't be empty.": ["الاسم مينفعش يبقى فاضي.", "Le nom ne peut pas être vide."], "Maintenance": ["الصيانة", "Réparation"],
     "In maintenance now": ["في الصيانة دلوقتي", "En réparation"], "No movements yet.": ["مفيش حركة لسه.", "Aucun mouvement."], "Came back": ["رجع", "Rendu"],
     "You see your own stage's movements. The warehouse team sees everyone's.": ["إنت شايف حركة مرحلتك بس. فريق المخزن شايف الكل.", "Vous voyez les mouvements de votre unité. L'équipe voit tout."],
     "🔧 Send to maintenance": ["🔧 ابعت للصيانة", "🔧 Envoyer en réparation"], "Send to maintenance": ["ابعت للصيانة", "Envoyer en réparation"], "Edit in stock": ["عدّل في المخزون", "Modifier dans le stock"],
@@ -965,7 +965,7 @@
     [/^Delete (.+)\? It moves to Deleted, where you can restore it\.$/, "تمسح $1؟ هيروح للمحذوفات وتقدر ترجّعه.", "Supprimer $1 ? Restaurable."],
     [/^Fix the numbers · #(\d+)$/, "صلّح الأرقام · #$1", "Corriger · #$1"], [/^Deleted (.+)$/, "اتمسح $1", "Supprimé $1"], [/^Request #(\d+) · (.+)$/, "طلب #$1 · $2", "Demande #$1 · $2"],
     [/^Phase 2: after sending, write who is going \(kada( and scouts)?\)\. You'll get a reminder every day until it's done\.$/, (m, a) => "المرحلة ٢: بعد ما تبعت، اكتب مين طالع (" + (a ? "القادة والعيال" : "القادة") + "). هيجيلك تذكير كل يوم لحد ما تخلص.", "Étape 2 : après l'envoi, inscrivez les participants. Rappel chaque jour."],
-    [/^(\d+) colours$/, "$1 ألوان", "$1 couleurs"], [/^\+(\d+) more$/, "+$1 كمان", "+$1 autres"],
+    [/^(\d+) colours$/, "$1 ألوان", "$1 couleurs"], [/^(\d+) kinds$/, "$1 أنواع", "$1 types"], [/^\+(\d+) more$/, "+$1 كمان", "+$1 autres"],
     [/^Delete (.+)\? Its history stays; it just disappears from stock and booking\.$/, "تمسح $1؟ السجل بتاعه هيفضل؛ هيختفي بس من المخزون والحجز.", "Supprimer $1 ? Son historique reste."]
   ];
 
@@ -974,7 +974,7 @@
     [/^Sent /, "اتبعت ", "Envoyé "], [/ · taken /g, " · اتاخد ", " · pris le "], [/ · sent /g, " · اتبعت ", " · envoyé "], [/ by (?=[^·]+($| · ))/, " من ", " par "], [/ · issued /g, " · اتسلّم ", " · remis "],
     [/ to (?=[^·]+($| · ))/g, " لـ ", " à "], [/ · return by( |$)/g, " · يرجع قبل$1", " · retour avant$1"], [/ · back /g, " · رجع ", " · rendu "], [/^back /, "رجع ", "rendu "], [/^by /, "قبل ", "avant "],
     [/^Available (\d+) of (\d+)/, "متاح $1 من $2", "Disponible $1 sur $2"], [/ · out (\d+)/g, " · برّه $1", " · sorti $1"], [/ · missing (\d+)/g, " · ناقص $1", " · manquant $1"],
-    [/ · damaged (\d+)/g, " · بايظ $1", " · abîmé $1"], [/ · (\d+) colours/g, " · $1 ألوان", " · $1 couleurs"], [/ · signed up /g, " · سجّل ", " · inscrit le "],
+    [/ · damaged (\d+)/g, " · بايظ $1", " · abîmé $1"], [/ · (\d+) colours/g, " · $1 ألوان", " · $1 couleurs"], [/ · (\d+) kinds/g, " · $1 أنواع", " · $1 types"], [/ · 1 kind/g, " · نوع واحد", " · 1 type"], [/ · 1 colour/g, " · لون واحد", " · 1 couleur"], [/ · signed up /g, " · سجّل ", " · inscrit le "],
     [/^A national ID should be 14 numbers: /, "الرقم القومي لازم يكون 14 رقم: ", "Un n° d'identité doit avoir 14 chiffres : "], [/^A phone number has to be 11 numbers: /, "رقم الموبايل لازم يكون 11 رقم: ", "Un numéro doit avoir 11 chiffres : "], [/^Since /, "من ", "Depuis "], [/ · back by /g, " · يرجع قبل ", " · retour avant "], [/ · count /g, " · العدد ", " · nombre "], [/ · repaired\/found /g, " · اتصلّح/اتلاقى ", " · réparé/retrouvé "],
     [/ · request #/g, " · طلب #", " · demande #"], [/^to /, "لـ ", "à "], [/ OK,/g, " سليم،", " OK,"], [/\(partly\)/g, "(جزء)", "(en partie)"], [/ · return by$/, " · يرجع قبل", " · retour avant"],
     [/ · cost /g, " · التكلفة ", " · coût "], [/^Was /, "كان ", "Était "], [/ was handed out/, " اتسلّم", " remis"], [/^(.*) \(warehouse\)$/, "$1 (المخزن)", "$1 (entrepôt)"]

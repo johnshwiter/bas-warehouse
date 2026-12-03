@@ -484,7 +484,7 @@ function drawStock() {
   h += L.length ? L.map(i => {
     const nv = (i.variants || []).filter(v => v.is_active).length;
     const line = !i.counted ? "Not counted yet · last year: " + esc(i.last_year || "?")
-      : "Available " + i.available + " of " + (i.quantity + i.repaired_found) + " · out " + i.out_now + (Number(i.maintenance) ? " · 🔧 " + i.maintenance : "") + (Number(i.missing) ? " · missing " + i.missing : "") + (Number(i.damaged) ? " · damaged " + i.damaged : "") + (nv ? " · " + nv + " colours" : "");
+      : "Available " + i.available + " of " + (i.quantity + i.repaired_found) + " · out " + i.out_now + (Number(i.maintenance) ? " · 🔧 " + i.maintenance : "") + (Number(i.missing) ? " · missing " + i.missing : "") + (Number(i.damaged) ? " · damaged " + i.damaged : "") + (nv ? " · " + nv + " " + (i.variants.length === 1 ? BAS.varWord(i).toLowerCase() : BAS.varWord(i, "many")) : "");
     return '<div class="srow' + (i.is_active ? "" : " off") + '" data-open="' + i.id + '"><div class="thumb"' + (i.image_url ? ' style="background-image:url(\'' + esc(i.image_url) + '\')"' : "") + ">" + (i.image_url ? "" : BAS.icon(i.category)) + "</div>" +
       '<div class="sinfo"><strong>' + esc(i.name_en) + " " + level(i) + "</strong><span>" + line + (i.location ? " · 📍 " + esc(i.location) : "") + '</span></div><a class="btn line sm" href="item.html?id=' + i.id + '" data-stop>History</a></div>' + (OPEN === i.id ? itemForm(i) : "");
   }).join("") : '<div class="empty">No items here.</div>';
@@ -508,7 +508,7 @@ function itemForm(i) {
     '<div class="field"><label>Weight (for camps)</label><select id="fW">' + [["light", "Light"], ["medium", "Medium"], ["heavy", "Heavy"]].map(w => '<option value="' + w[0] + '"' + ((i.weight || "light") === w[0] ? " selected" : "") + ">" + w[1] + "</option>").join("") + "</select></div></div>" +
     '<div class="grid2"><div class="field"><label>Pieces per person in camps</label><input id="fMax" type="number" min="1" value="' + (i.max_per_person || "") + '" placeholder="Automatic"></div>' +
     '<div class="field"><label>&nbsp;</label><label class="check"><input type="checkbox" id="fKada"' + (i.kada_only ? " checked" : "") + "> Only kada carry it (like flags)</label></div></div>" +
-    (vars.length ? '<p class="meta">This item has colours, so its total is the sum of the colours below.</p>' :
+    (vars.length ? '<p class="meta">' + (BAS.varWord(vars, "many") === "colours" ? "This item has colours, so its total is the sum of the colours below." : "This item has kinds, so its total is the sum of the kinds below.") + "</p>" :
       '<div class="grid2"><div class="field"><label>Counted total' + (n || i.counted ? "" : " (last year: " + esc(i.last_year || "?") + ")") + '</label><input id="fQty" type="number" min="0" inputmode="numeric" value="' + (i.counted ? i.quantity : "") + '" placeholder="Count it, then type it"></div>' +
       '<div class="field"><label>Repaired / found (+)</label><input id="fFound" type="number" min="0" inputmode="numeric" value="' + (i.repaired_found || 0) + '"></div></div>') +
     '<div class="grid2"><div class="field"><label>Where in the warehouse</label><input id="fLoc" value="' + esc(i.location || "") + '" placeholder="Shelf B, cupboard 1…"></div><div class="field"><label>Notes</label><input id="fNotes" value="' + esc(i.notes || "") + '"></div></div>' +
@@ -535,21 +535,21 @@ function bindItemForm(f) {
   if ($("fNoPhoto")) $("fNoPhoto").onclick = () => updateItem(id, { image_url: null }, "Photo removed");
   $("vAdd").onclick = async () => {
     const name = $("vNewName").value.trim(), qty = Number($("vNewQty").value || 0);
-    if (!name) return fail("Write the colour name.");
+    if (!name) return fail("Write the name.");
     if (!Number.isInteger(qty) || qty < 0) return fail("Count must be a whole number.");
     const { error } = await supabaseClient.from("item_variants").insert({ item_id: id, name, quantity: qty });
-    if (error) return fail(/unique|duplicate/i.test(error.message) ? "That colour already exists." : BAS.errText(error));
+    if (error) return fail(/unique|duplicate/i.test(error.message) ? "That one already exists." : BAS.errText(error));
     if (!item.counted) await supabaseClient.from("items").update({ counted: true }).eq("id", id);
-    BAS.toast("Colour added"); await loadAll();
+    BAS.toast("Added"); await loadAll();
   };
   f.querySelectorAll("[data-vsave]").forEach(b => b.onclick = async () => {
     const v = Number(b.dataset.vsave);
     const row = { name: f.querySelector('[data-vn="' + v + '"]').value.trim(), quantity: num('[data-vq="' + v + '"]'), repaired_found: num('[data-vf="' + v + '"]'), is_active: f.querySelector('[data-va="' + v + '"]').checked };
-    if (!row.name) return fail("Colour name can't be empty.");
+    if (!row.name) return fail("The name can't be empty.");
     if (![row.quantity, row.repaired_found].every(x => Number.isInteger(x) && x >= 0)) return fail("Use whole numbers, 0 or more.");
     const { error } = await supabaseClient.from("item_variants").update(row).eq("id", v);
     if (error) return fail(BAS.errText(error));
-    BAS.toast("Colour saved"); await loadAll();
+    BAS.toast("Saved ✓"); await loadAll();
   });
 }
 async function saveItem(id) {

@@ -1343,6 +1343,14 @@ BAS.NOTE_LEVELS = [[1, "👥", "Everyone in the stage"], [2, "⭐", "Their tali3
 BAS.noteLevelSel = function (id, v) {
   return '<select id="' + id + '" class="note-lv">' + this.NOTE_LEVELS.map(l => '<option value="' + l[0] + '"' + (l[0] === Number(v) ? " selected" : "") + ">" + l[1] + " " + this.esc(this.tr(l[2])) + "</option>").join("") + "</select>";
 };
+// an item's variants: colours (glitter, ribbons) or kinds (شومة: normal, burnt, small). The word follows the names.
+BAS.COLOUR_RE = /^(light |dark |فاتح |غامق )?(red|blue|green|yellow|black|white|brown|pink|purple|orange|grey|gray|gold|golden|silver|navy|beige|violet|turquoise|mixed|أحمر|احمر|حمرا|أزرق|ازرق|زرقا|أخضر|اخضر|خضرا|أصفر|اصفر|صفرا|أسود|اسود|سودا|أبيض|ابيض|بيضا|بني|بمبي|وردي|بنفسجي|موف|برتقالي|رمادي|رصاصي|دهبي|ذهبي|فضي|كحلي|بيج|ملون)( فاتح| غامق| light| dark)?$/i;
+BAS.varWord = function (x, form) {
+  const vars = Array.isArray(x) ? x : (x && x.variants) || [];
+  const col = vars.length > 0 && vars.every(v => this.COLOUR_RE.test(String(v.name || "").trim()));
+  const W = { one: ["Colour", "Kind"], many: ["colours", "kinds"], Many: ["Colours", "Kinds"], all: ["All colours", "All kinds"] }[form || "one"];
+  return W[col ? 0 : 1];
+};
 // note categories (their names are in Settings, and القائد العام / المساعدين / the warehouse team can change them)
 BAS.NOTE_CATS0 = [{ k: "med", icon: "🩺", name: "صحي" }, { k: "fam", icon: "👪", name: "ظروف عائلية / اجتماعية" }, { k: "beh", icon: "🧠", name: "سلوك وطريقة التعامل" }, { k: "sch", icon: "📚", name: "دراسة" }, { k: "oth", icon: "📝", name: "تاني" }];
 BAS.noteCats = function () { const c = this.settings && this.settings.note_cats; return Array.isArray(c) && c.length ? c : this.NOTE_CATS0; };

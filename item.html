@@ -99,12 +99,12 @@ function render() {
   h += '<div class="kpis"><div class="kpi"><p>Total</p><h3>' + (i.counted ? total : "?") + '</h3></div><div class="kpi ok"><p>Available</p><h3>' + (i.counted ? i.available : "?") + '</h3></div><div class="kpi"><p>Booked / out</p><h3>' + i.out_now +
     '</h3></div><div class="kpi fix"><p>In maintenance</p><h3>' + (i.maintenance || 0) + '</h3></div><div class="kpi bad"><p>Missing</p><h3>' + i.missing + '</h3></div><div class="kpi warn"><p>Damaged</p><h3>' + i.damaged + '</h3></div><div class="kpi gold"><p>Times issued</p><h3>' + times + "</h3></div></div>";
   if (i.location || i.notes || i.description) h += '<div class="panel">' + (i.description ? esc(i.description) + "<br>" : "") + (i.location ? "📍 " + esc(i.location) + " " : "") + (i.notes ? '<span class="mut">· ' + esc(i.notes) + "</span>" : "") + "</div>";
-  if (vars.length) h += '<div class="group-title">Colours</div><div class="panel tscroll"><table class="ltable"><tr><th>Colour</th><th class="num">Total</th><th class="num">Available</th><th class="num">Out</th><th class="num">Maintenance</th></tr>' +
+  if (vars.length) h += '<div class="group-title">' + esc(BAS.tr(BAS.varWord(vars, "Many"))) + '</div><div class="panel tscroll"><table class="ltable"><tr><th>' + esc(BAS.tr(BAS.varWord(vars))) + "</th>" + '<th class="num">Total</th><th class="num">Available</th><th class="num">Out</th><th class="num">Maintenance</th></tr>' +
     vars.map(v => "<tr><td>" + esc(v.name) + (v.is_active ? "" : ' <span class="pill mut">HIDDEN</span>') + '</td><td class="num">' + (v.quantity + v.repaired_found) + '</td><td class="num"><b>' + v.available + '</b></td><td class="num">' + v.out_now + '</td><td class="num">' + (v.maintenance || 0) + "</td></tr>").join("") + "</table></div>";
   const openM = MAINT.filter(m => m.status === "Open");
   if (openM.length) h += '<div class="group-title">In maintenance now</div>' + openM.map(mRow).join("");
   h += '<div class="group-title">Full movement history</div>' +
-    (vars.length ? '<div class="chips"><button class="tab' + (VAR === "" ? " on" : "") + '" data-v="">All colours</button>' + vars.map(v => '<button class="tab' + (VAR === String(v.id) ? " on" : "") + '" data-v="' + v.id + '">' + esc(v.name) + "</button>").join("") + "</div>" : "") +
+    (vars.length ? '<div class="chips"><button class="tab' + (VAR === "" ? " on" : "") + '" data-v="">' + esc(BAS.tr(BAS.varWord(vars, "all"))) + "</button>" + vars.map(v => '<button class="tab' + (VAR === String(v.id) ? " on" : "") + '" data-v="' + v.id + '">' + esc(v.name) + "</button>").join("") + "</div>" : "") +
     (ev.length ? '<div class="panel"><div class="tl">' + ev.map(e => '<div class="tl-row ' + e.cls + '"><small>' + esc(BAS.fmtDateTime(e.at)) + "</small><div>" + e.html + "</div></div>").join("") + "</div></div>" : '<div class="empty">No movements yet.</div>');
   if (LOSSES.length) h += '<div class="group-title">Missing and damaged</div>' + BAS.lossTable(LOSSES, BY, { who: true });
   if (!BAS.isAdmin()) h += '<p class="meta mt">You see your own stage\'s movements. The warehouse team sees everyone\'s.</p>';
@@ -137,7 +137,7 @@ function bindM() {
 function maintSheet() {
   const o = $("sheet"), vars = (IT.variants || []).filter(v => v.is_active);
   o.innerHTML = '<div class="sheet"><h2>🔧 Send to maintenance</h2><p class="sub">' + esc(IT.name_en) + ". These pieces can't be booked until they're marked fixed.</p><div class=\"panel\">" +
-    '<div class="grid2">' + (vars.length ? '<div class="field"><label>Colour</label><select id="mV">' + vars.map(v => '<option value="' + v.id + '">' + esc(v.name) + " (" + v.available + " available)</option>").join("") + "</select></div>" : "") +
+    '<div class="grid2">' + (vars.length ? '<div class="field"><label>' + esc(BAS.tr(BAS.varWord(vars))) + '</label><select id="mV">' + vars.map(v => '<option value="' + v.id + '">' + esc(v.name) + " (" + v.available + " available)</option>").join("") + "</select></div>" : "") +
     '<div class="field"><label>How many pieces?</label><input id="mQ" type="number" min="1" value="1"><div class="hint">Available now: ' + (IT.available == null ? "not counted" : IT.available) + "</div></div></div>" +
     '<div class="grid2"><div class="field"><label>Reason</label><input id="mR" placeholder="Broken, torn, needs cleaning…"></div><div class="field"><label>Problem details</label><input id="mP"></div></div>' +
     '<div class="grid3"><div class="field"><label>Expected back</label><input id="mB" type="date" min="' + BAS.todayISO() + '"></div><div class="field"><label>Repair cost (EGP)</label><input id="mC" type="number" min="0"></div><div class="field"><label>Who is responsible</label><input id="mW"></div></div></div>' +
