@@ -466,6 +466,89 @@ function level(i) {
   if (i.min_stock != null ? i.available < i.min_stock : (total && i.available <= total * (BAS.settings.low_pct || 20) / 100)) return '<span class="pill low">LOW</span>';
   return "";
 }
+// ⚡ many photos and many counts in one go
+function shrink(file) {   // a photo → a ~1000px jpeg
+  return new Promise((ok, no) => {
+    const rd = new FileReader(), img = new Image();
+    rd.onload = () => { img.onload = () => { const k = Math.min(1, 1000 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? ok(b) : no(new Error("photo")), "image/jpeg", 0.82); }; img.onerror = () => no(new Error("That file is not a photo.")); img.src = rd.result; };
+    rd.readAsDataURL(file);
+  });
+}
+let QP = [], QDONE = 0, QBUSY = 0;
+function quickSheet(mode) {
+  const o = $("sheet"), T = x => BAS.tr(x);
+  const tabs = '<div class="tabs sub" style="margin:0 0 10px"><button class="tab' + (mode === "photos" ? " on" : "") + '" data-qm="photos">📷 ' + esc(T("Photos")) + '</button><button class="tab' + (mode === "counts" ? " on" : "") + '" data-qm="counts">🔢 ' + esc(T("Counts")) + "</button></div>";
+  if (mode === "photos") {
+    const cur = QP[0], left = STOCK.filter(i => i.is_active && !i.image_url);
+    o.innerHTML = '<div class="sheet" style="max-width:560px">' + tabs +
+      '<p class="meta">' + esc(T("Choose all the photos at once, then tap the item each photo shows. It saves by itself and moves to the next photo.")) + "</p>" +
+      '<label class="btn gold" style="margin:0 0 10px">🖼️ ' + esc(T("Choose photos")) + '<input type="file" accept="image/*" multiple id="qpFiles" hidden></label>' +
+      (QDONE || QBUSY ? '<span class="meta" style="margin-inline-start:8px">✓ ' + QDONE + (QBUSY ? " · ⏳ " + QBUSY : "") + "</span>" : "") +
+      (cur ? '<div class="qp-cur"><img src="' + cur.url + '" alt=""><div class="meta">' + esc(T("Photo")) + " 1 / " + QP.length + '</div><button class="linkbtn" id="qpSkip">' + esc(T("Skip this photo")) + "</button></div>" +
+        '<input id="qpQ" placeholder="' + esc(T("Search the item…")) + '" style="width:100%;margin:8px 0">' +
+        '<div id="qpList" class="qp-list"></div>' : (QP.length === 0 && QDONE ? '<div class="msg ok">' + esc(T("All photos saved ✓")) + "</div>" : "")) +
+      '<div class="actions"><button class="btn line" id="qClose">' + esc(T("Close")) + "</button></div></div>";
+    o.hidden = false;
+    const list = q => {
+      const n = BAS.norm(q || ""), L = (q ? STOCK.filter(i => i.is_active && BAS.norm((i.name_ar || "") + " " + i.name_en).indexOf(n) >= 0) : left).slice(0, 60);
+      $("qpList").innerHTML = L.map(i => '<button type="button" class="qp-it" data-qi="' + i.id + '"><span>' + BAS.icon(i.category) + '</span><b dir="auto">' + esc(i.name_ar || i.name_en) + "</b><small>" + esc(i.name_en) + (i.image_url ? " · 🖼️" : "") + "</small></button>").join("") ||
+        '<div class="empty">' + esc(T(q ? "Nothing found." : "Every item has a photo 👌")) + "</div>";
+      $("qpList").querySelectorAll("[data-qi]").forEach(b => b.onclick = () => assign(Number(b.dataset.qi)));
+    };
+    const assign = id => {
+      const p = QP.shift(); QBUSY++;
+      const it = STOCK.find(i => i.id === id); if (it) it.image_url = p.url;   // shows at once; the real address comes when it's uploaded
+      (async () => {
+        try {
+          const blob = await shrink(p.file), path = id + "-" + Date.now() + ".jpg";
+          const up = await supabaseClient.storage.from("item-photos").upload(path, blob, { contentType: "image/jpeg" }); if (up.error) throw up.error;
+          const url = supabaseClient.storage.from("item-photos").getPublicUrl(path).data.publicUrl;
+          const { error } = await supabaseClient.from("items").update({ image_url: url }).eq("id", id); if (error) throw error;
+          if (it) it.image_url = url; QDONE++;
+        } catch (e) { if (it) it.image_url = null; BAS.toast((it ? (it.name_ar || it.name_en) + ": " : "") + BAS.errText(e), "err"); QP.push(p); }
+        QBUSY--; if (!$("sheet").hidden && $("qpFiles")) quickSheet("photos");
+      })();
+      quickSheet("photos");
+    };
+    $("qpFiles").onchange = e => { [...e.target.files].forEach(f => QP.push({ file: f, url: URL.createObjectURL(f) })); quickSheet("photos"); };
+    if (cur) { list(""); $("qpQ").oninput = e => list(e.target.value); $("qpSkip").onclick = () => { QP.push(QP.shift()); quickSheet("photos"); }; }
+  } else {
+    // counts: the ones that need a recount first; type the numbers, then save them all together
+    const L = STOCK.filter(i => i.is_active).sort((a, b) => (a.counted ? 1 : 0) - (b.counted ? 1 : 0) || String(a.category).localeCompare(String(b.category)) || String(a.name_ar || a.name_en).localeCompare(String(b.name_ar || b.name_en), "ar"));
+    const row = i => {
+      const vs = (i.variants || []).filter(v => v.is_active !== false);
+      return '<div class="qc-row' + (i.counted ? "" : " need") + '" data-qk="' + esc(BAS.norm((i.name_ar || "") + " " + i.name_en + " " + (i.category || ""))) + '"><div class="qc-n"><b dir="auto">' + esc(i.name_ar || i.name_en) + "</b><small>" + esc(i.category || "") + (i.counted ? "" : " · " + esc(T("Needs recount"))) + "</small></div>" +
+        (vs.length ? '<div class="qc-vs">' + vs.map(v => '<label>' + esc(v.name) + '<input type="number" min="0" inputmode="numeric" data-qv="' + v.id + '" data-was="' + v.quantity + '" placeholder="' + v.quantity + '"></label>').join("") + "</div>"
+          : '<input type="number" min="0" inputmode="numeric" data-qq="' + i.id + '" data-was="' + i.quantity + '" placeholder="' + i.quantity + '">') + "</div>";
+    };
+    o.innerHTML = '<div class="sheet" style="max-width:620px">' + tabs +
+      '<p class="meta">' + esc(T("Type the number you counted. Leave a box empty if it didn't change. The grey number is what the site has now.")) + "</p>" +
+      '<input id="qcQ" placeholder="' + esc(T("Search the item…")) + '" style="width:100%;margin-bottom:8px"><div class="qc-list">' + L.map(row).join("") + "</div>" +
+      '<div class="actions qc-act"><button class="btn gold" id="qcSave">' + esc(T("Save all")) + '</button><button class="btn line" id="qClose">' + esc(T("Close")) + "</button><span class=\"meta\" id=\"qcN\"></span></div></div>";
+    o.hidden = false;
+    const changed = () => [...o.querySelectorAll("[data-qq],[data-qv]")].filter(x => x.value !== "" && Number(x.value) >= 0);
+    o.querySelector(".qc-list").oninput = () => { const n = changed().length; $("qcN").textContent = n ? n + " " + T("to save") : ""; };
+    $("qcQ").oninput = e => { const q = BAS.norm(e.target.value); o.querySelectorAll(".qc-row").forEach(r => { r.hidden = !!q && r.dataset.qk.indexOf(q) < 0; }); };
+    $("qcSave").onclick = async () => {
+      const C = changed(); if (!C.length) return BAS.toast(T("Type at least one number."), "err");
+      $("qcSave").disabled = true; let bad = 0; const items = new Set();
+      for (const x of C) {
+        const n = Math.floor(Number(x.value));
+        if (x.dataset.qq) { const id = Number(x.dataset.qq); const { error } = await supabaseClient.from("items").update({ quantity: n, repaired_found: 0, counted: true }).eq("id", id); if (error) bad++; }
+        else { const vid = Number(x.dataset.qv); const { error } = await supabaseClient.from("item_variants").update({ quantity: n, repaired_found: 0 }).eq("id", vid); if (error) bad++;
+          const it = STOCK.find(i => (i.variants || []).some(v => v.id === vid)); if (it) items.add(it.id); }
+      }
+      for (const id of items) { const it = STOCK.find(i => i.id === id), sum = (it.variants || []).filter(v => v.is_active !== false).reduce((a, v) => { const inp = o.querySelector('[data-qv="' + v.id + '"]'); return a + (inp && inp.value !== "" ? Math.floor(Number(inp.value)) : Number(v.quantity) || 0); }, 0);
+        await supabaseClient.from("items").update({ quantity: sum, repaired_found: 0, counted: true }).eq("id", id); }
+      BAS.toast(bad ? bad + " " + T("could not be saved") : T("Saved ✓"), bad ? "err" : "ok");
+      await loadAll(); quickSheet("counts");
+    };
+  }
+  o.querySelectorAll("[data-qm]").forEach(b => b.onclick = () => quickSheet(b.dataset.qm));
+  $("qClose").onclick = () => { o.hidden = true; if (QDONE) loadAll(); };
+}
 // the order of the category chips (Stock and the booking page)
 function catOrderSheet() {
   let L = cats().filter(k => STOCK.some(i => (i.category || "Other") === k));
@@ -495,10 +578,11 @@ function stockView() {
   $("view").innerHTML = (() => { const kp = (l, v, c) => v ? '<div class="kpi ' + c + '"><p>' + l + "</p><h3>" + v + "</h3></div>" : "";
     return '<div class="kpis"><div class="kpi"><p>Items</p><h3>' + active.length + "</h3></div>" + kp("Need recount", active.filter(i => !i.counted).length, "warn") + kp("Low or out", active.filter(i => i.counted && level(i)).length, "bad") +
       kp("Pieces in maintenance", active.reduce((t, i) => t + Number(i.maintenance || 0), 0), "fix") + kp("Missing + damaged", active.reduce((t, i) => t + Number(i.missing) + Number(i.damaged), 0), "") + "</div>"; })() +
-    '<div class="toolbar"><input id="sq" placeholder="Search stock" value="' + esc(SQ) + '"><button class="btn line" id="catOrd">↕ ' + esc(BAS.tr("Order of the categories")) + '</button><button class="btn gold" id="addBtn">+ Add item</button></div>' +
+    '<div class="toolbar"><input id="sq" placeholder="Search stock" value="' + esc(SQ) + '"><button class="btn line" id="quickBtn">⚡ ' + esc(BAS.tr("Quick photos & counts")) + '</button><button class="btn line" id="catOrd">↕ ' + esc(BAS.tr("Order of the categories")) + '</button><button class="btn gold" id="addBtn">+ Add item</button></div>' +
     '<div class="chips">' + chips.map(c => '<button class="tab' + (c === SCAT ? " on" : "") + '" data-c="' + esc(c) + '">' + esc(c === "No photo" ? "📷 " + BAS.tr("No photo") + " (" + noPic + ")" : c) + "</button>").join("") + "</div><div id=\"slist\"></div>";
   $("sq").oninput = e => { SQ = e.target.value; drawStock(); };
   $("catOrd").onclick = catOrderSheet;
+  $("quickBtn").onclick = () => quickSheet("photos");
   $("addBtn").onclick = () => { ADDING = true; OPEN = null; drawStock(); };
   $("view").querySelectorAll("[data-c]").forEach(b => b.onclick = () => { SCAT = b.dataset.c; OPEN = null; stockView(); });
   drawStock();
