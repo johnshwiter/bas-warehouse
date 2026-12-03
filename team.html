@@ -450,7 +450,7 @@ function bindLossEdits() {
 function cats() {
   const c = []; STOCK.forEach(i => { const k = i.category || "Other"; if (c.indexOf(k) < 0) c.push(k); });
   ["Kashfy", "Crafts", "Games", "Kitchen", "Flags", "Camping", "Uniform", "Tools"].forEach(k => { if (c.indexOf(k) < 0) c.push(k); });
-  return c;
+  return BAS.catSort(c);
 }
 function level(i) {
   if (!i.counted) return '<span class="pill rc">RECOUNT</span>';
@@ -458,6 +458,27 @@ function level(i) {
   if (i.available <= 0) return '<span class="pill out">OUT</span>';
   if (i.min_stock != null ? i.available < i.min_stock : (total && i.available <= total * (BAS.settings.low_pct || 20) / 100)) return '<span class="pill low">LOW</span>';
   return "";
+}
+// the order of the category chips (Stock and the booking page)
+function catOrderSheet() {
+  let L = cats().filter(k => STOCK.some(i => (i.category || "Other") === k));
+  const o = $("sheet"), T = x => BAS.tr(x);
+  const paint = () => {
+    o.innerHTML = '<div class="sheet" style="max-width:440px"><h2>↕ ' + esc(T("Order of the categories")) + '</h2><p class="meta">' + esc(T("This is the order everyone sees, here and when booking.")) + "</p>" +
+      L.map((k, i) => '<div class="co-row"><span>' + BAS.icon(k) + " " + esc(k) + '</span><button type="button" class="btn line sm" data-cu="' + i + '"' + (i ? "" : " disabled") + '>▲</button><button type="button" class="btn line sm" data-cd="' + i + '"' + (i < L.length - 1 ? "" : " disabled") + ">▼</button></div>").join("") +
+      '<div class="actions"><button class="btn gold" id="coOkC">' + esc(T("Save")) + '</button><button class="btn line" id="coNoC">' + esc(T("Cancel")) + "</button></div></div>";
+    o.hidden = false;
+    const sw = (a, b) => { [L[a], L[b]] = [L[b], L[a]]; paint(); };
+    o.querySelectorAll("[data-cu]").forEach(b => b.onclick = () => sw(Number(b.dataset.cu), Number(b.dataset.cu) - 1));
+    o.querySelectorAll("[data-cd]").forEach(b => b.onclick = () => sw(Number(b.dataset.cd), Number(b.dataset.cd) + 1));
+    $("coNoC").onclick = () => { o.hidden = true; };
+    $("coOkC").onclick = async () => {
+      const { error } = await supabaseClient.rpc("set_cat_order", { p: L });
+      if (error) return BAS.toast(BAS.errText(error), "err");
+      BAS.settings.cat_order = L; o.hidden = true; BAS.toast(T("Saved ✓")); stockView();
+    };
+  };
+  paint();
 }
 function stockView() {
   const active = STOCK.filter(i => i.is_active);
@@ -467,8 +488,10 @@ function stockView() {
     return '<div class="kpis"><div class="kpi"><p>Items</p><h3>' + active.length + "</h3></div>" + kp("Need recount", active.filter(i => !i.counted).length, "warn") + kp("Low or out", active.filter(i => i.counted && level(i)).length, "bad") +
       kp("Pieces in maintenance", active.reduce((t, i) => t + Number(i.maintenance || 0), 0), "fix") + kp("Missing + damaged", active.reduce((t, i) => t + Number(i.missing) + Number(i.damaged), 0), "") + "</div>"; })() +
     '<div class="toolbar"><input id="sq" placeholder="Search stock" value="' + esc(SQ) + '"><button class="btn gold" id="addBtn">+ Add item</button></div>' +
-    '<div class="chips">' + chips.map(c => '<button class="tab' + (c === SCAT ? " on" : "") + '" data-c="' + esc(c) + '">' + esc(c) + "</button>").join("") + "</div><div id=\"slist\"></div>";
+    '<div class="chips">' + chips.map(c => '<button class="tab' + (c === SCAT ? " on" : "") + '" data-c="' + esc(c) + '">' + esc(c) + "</button>").join("") +
+      '<button class="tab" id="catOrd" title="' + esc(BAS.tr("Change the order of the categories")) + '">↕ ' + esc(BAS.tr("Order")) + "</button></div><div id=\"slist\"></div>";
   $("sq").oninput = e => { SQ = e.target.value; drawStock(); };
+  $("catOrd").onclick = catOrderSheet;
   $("addBtn").onclick = () => { ADDING = true; OPEN = null; drawStock(); };
   $("view").querySelectorAll("[data-c]").forEach(b => b.onclick = () => { SCAT = b.dataset.c; OPEN = null; stockView(); });
   drawStock();
@@ -520,11 +543,13 @@ function itemForm(i) {
       '<div class="grid2"><div class="field"><label>Counted total' + (n || i.counted ? "" : " (last year: " + esc(i.last_year || "?") + ")") + '</label><input id="fQty" type="number" min="0" inputmode="numeric" value="' + (i.counted ? i.quantity : "") + '" placeholder="Count it, then type it"></div>' +
       '<div class="field"><label>Repaired / found (+)</label><input id="fFound" type="number" min="0" inputmode="numeric" value="' + (i.repaired_found || 0) + '"></div></div>') +
     '<div class="grid2"><div class="field"><label>Where in the warehouse</label><input id="fLoc" value="' + esc(i.location || "") + '" placeholder="Shelf B, cupboard 1…"></div><div class="field"><label>Notes</label><input id="fNotes" value="' + esc(i.notes || "") + '"></div></div>' +
-    (n ? "" : '<div class="group-title" style="margin-top:6px">Kinds</div><div class="tscroll"><table class="ltable"><tr><th>Kind</th><th>Count</th><th>Repaired/found</th><th class="num">Available</th><th>Active</th><th></th></tr>' +
-      vars.map(v => '<tr><td><input class="wide" value="' + esc(v.name) + '" data-vn="' + v.id + '"></td><td><input type="number" min="0" value="' + v.quantity + '" data-vq="' + v.id + '"></td>' +
+    (n ? "" : '<div class="group-title" style="margin-top:6px">Kinds</div><div class="tscroll"><table class="ltable"><tr><th>Kind</th><th>Count</th><th>Repaired/found</th><th class="num">Available</th><th>Active</th><th></th><th></th></tr>' +
+      vars.map((v, k) => '<tr><td><input class="wide" value="' + esc(v.name) + '" data-vn="' + v.id + '"></td><td><input type="number" min="0" value="' + v.quantity + '" data-vq="' + v.id + '"></td>' +
         '<td><input type="number" min="0" value="' + v.repaired_found + '" data-vf="' + v.id + '"></td><td class="num">' + v.available + '</td><td><input type="checkbox" ' + (v.is_active ? "checked" : "") + ' data-va="' + v.id + '" style="width:auto"></td>' +
-        '<td><button class="btn line sm" data-vsave="' + v.id + '">Save</button></td></tr>').join("") +
-      '<tr><td><input class="wide" id="vNewName" placeholder="New kind, e.g. Red or Long"></td><td><input type="number" min="0" id="vNewQty" value="0"></td><td></td><td></td><td></td><td><button class="btn gold sm" id="vAdd">Add</button></td></tr></table></div>') +
+        '<td><button class="btn line sm" data-vsave="' + v.id + '">Save</button></td>' +
+        '<td class="vtools"><button type="button" class="btn line sm" data-vup="' + v.id + '" title="Move up"' + (k ? "" : " disabled") + '>▲</button><button type="button" class="btn line sm" data-vdn="' + v.id + '" title="Move down"' + (k < vars.length - 1 ? "" : " disabled") + '>▼</button>' +
+        '<button type="button" class="btn danger sm" data-vdel="' + v.id + '" title="Delete">🗑</button></td></tr>').join("") +
+      '<tr><td><input class="wide" id="vNewName" placeholder="New kind, e.g. Red or Long"></td><td><input type="number" min="0" id="vNewQty" value="0"></td><td></td><td></td><td></td><td><button class="btn gold sm" id="vAdd">Add</button></td><td></td></tr></table></div>') +
     (n ? "" : '<div class="field" style="margin-top:10px"><label>Photo</label><div class="actions" style="margin-top:0"><label class="btn line sm" style="margin:0">' + (i.image_url ? "Change photo" : "📷 Take / choose photo") +
       '<input type="file" accept="image/*" capture="environment" id="fPhoto" hidden></label>' + (i.image_url ? '<button class="btn danger sm" id="fNoPhoto">Remove photo</button>' : "") + '</div><div class="meta" id="fPMsg"></div></div>') +
     '<div id="fErr" class="msg err" hidden></div><div class="actions"><button class="btn ok" id="fSave">' + (n ? "Add item" : "Save") + '</button><button class="btn line" id="fClose">Close</button>' +
@@ -550,6 +575,24 @@ function bindItemForm(f) {
     if (!item.counted) await supabaseClient.from("items").update({ counted: true }).eq("id", id);
     BAS.toast("Added"); await loadAll();
   };
+  // kinds / colours: move up or down, or delete
+  const vmove = async (vid, d) => {
+    const ids = (item.variants || []).map(v => v.id), k = ids.indexOf(vid), j = k + d;
+    if (k < 0 || j < 0 || j >= ids.length) return;
+    [ids[k], ids[j]] = [ids[j], ids[k]];
+    const { error } = await supabaseClient.rpc("set_variant_order", { p_item: id, p_ids: ids });
+    if (error) return fail(BAS.errText(error));
+    await loadAll();
+  };
+  f.querySelectorAll("[data-vup]").forEach(b => b.onclick = () => vmove(Number(b.dataset.vup), -1));
+  f.querySelectorAll("[data-vdn]").forEach(b => b.onclick = () => vmove(Number(b.dataset.vdn), 1));
+  f.querySelectorAll("[data-vdel]").forEach(b => b.onclick = async () => {
+    const v = (item.variants || []).find(x => x.id === Number(b.dataset.vdel));
+    if (!await BAS.ask(BAS.tr("Delete") + " “" + v.name + "”? " + BAS.tr("If it was ever booked, it's hidden instead so its history stays."))) return;
+    const { data, error } = await supabaseClient.rpc("delete_variant", { p_id: v.id });
+    if (error) return fail(BAS.errText(error));
+    BAS.toast(data === "hidden" ? BAS.tr("Hidden (it has history)") : BAS.tr("Deleted ✓")); await loadAll();
+  });
   f.querySelectorAll("[data-vsave]").forEach(b => b.onclick = async () => {
     const v = Number(b.dataset.vsave);
     const row = { name: f.querySelector('[data-vn="' + v + '"]').value.trim(), quantity: num('[data-vq="' + v + '"]'), repaired_found: num('[data-vf="' + v + '"]'), is_active: f.querySelector('[data-va="' + v + '"]').checked };

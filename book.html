@@ -207,7 +207,8 @@ function waitAlerts() {
 
 // ---------- catalogue ----------
 function chips() {
-  const c = (MOST.stage.length || MOST.all.length ? ["★"] : []).concat(["All"]); STOCK.forEach(i => { const k = i.category || "Other"; if (c.indexOf(k) < 0) c.push(k); });
+  const cs = []; STOCK.forEach(i => { const k = i.category || "Other"; if (cs.indexOf(k) < 0) cs.push(k); });
+  const c = (MOST.stage.length || MOST.all.length ? ["★"] : []).concat(["All"], BAS.catSort(cs));
   $("chips").innerHTML = c.map(k => '<button class="tab' + (k === CAT ? " on" : "") + '" data-c="' + esc(k) + '">' + (k === "★" ? "⭐ " + esc(BAS.tr ? BAS.tr("Most used") : "Most used") : k === "All" ? "All items" : BAS.icon(k) + " " + esc(k)) + "</button>").join("");
   $("chips").querySelectorAll("[data-c]").forEach(b => b.onclick = () => { CAT = b.dataset.c; chips(); draw(); });
 }

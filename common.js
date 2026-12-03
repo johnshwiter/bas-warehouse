@@ -1372,6 +1372,11 @@ BAS.varWord = function (x, form) {
   const W = { one: ["Colour", "Kind"], many: ["colours", "kinds"], Many: ["Colours", "Kinds"], all: ["All colours", "All kinds"] }[form || "one"];
   return W[col ? 0 : 1];
 };
+// the warehouse categories in the order the warehouse team chose (new ones go at the end)
+BAS.catSort = function (list) {
+  const ord = (this.settings && this.settings.cat_order) || [];
+  return list.slice().sort((a, b) => { const x = ord.indexOf(a), y = ord.indexOf(b); return (x < 0 ? 1e6 : x) - (y < 0 ? 1e6 : y) || list.indexOf(a) - list.indexOf(b); });
+};
 // note categories (their names are in Settings, and القائد العام / المساعدين / the warehouse team can change them)
 BAS.NOTE_CATS0 = [{ k: "med", icon: "🩺", name: "صحي" }, { k: "fam", icon: "👪", name: "ظروف عائلية / اجتماعية" }, { k: "beh", icon: "🧠", name: "سلوك وطريقة التعامل" }, { k: "sch", icon: "📚", name: "دراسة" }, { k: "oth", icon: "📝", name: "تاني" }];
 BAS.noteCats = function () { const c = this.settings && this.settings.note_cats; return Array.isArray(c) && c.length ? c : this.NOTE_CATS0; };

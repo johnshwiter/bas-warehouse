@@ -1015,3 +1015,6 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .bas-ask .sheet { border-top: 4px solid var(--gold); margin: auto; }
 .bas-ask .ask-msg { white-space: pre-line; font-size: 16px; line-height: 1.55; margin: 2px 0 14px; color: var(--hd, inherit); }
 .bas-ask .actions { justify-content: flex-end; }
+
+.vtools { white-space: nowrap; } .vtools .btn { padding: 4px 8px; margin-inline-end: 4px; min-width: 0; }
+.co-row { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line, #e3e2ee); } .co-row span { flex: 1; font-weight: 700; } .co-row .btn { padding: 4px 10px; }
