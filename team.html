@@ -486,12 +486,13 @@ function catOrderSheet() {
 function stockView() {
   const active = STOCK.filter(i => i.is_active);
   // category chips only for categories that have items (the form still offers all of them)
-  const chips = ["All", "Needs recount", "Low / out", "In maintenance", "Hidden"].concat(cats().filter(k => STOCK.some(i => (i.category || "Other") === k)));
+  const noPic = STOCK.filter(i => i.is_active && !i.image_url).length;
+  const chips = ["All", "Needs recount", "Low / out", "In maintenance"].concat(noPic ? ["No photo"] : [], ["Hidden"]).concat(cats().filter(k => STOCK.some(i => (i.category || "Other") === k)));
   $("view").innerHTML = (() => { const kp = (l, v, c) => v ? '<div class="kpi ' + c + '"><p>' + l + "</p><h3>" + v + "</h3></div>" : "";
     return '<div class="kpis"><div class="kpi"><p>Items</p><h3>' + active.length + "</h3></div>" + kp("Need recount", active.filter(i => !i.counted).length, "warn") + kp("Low or out", active.filter(i => i.counted && level(i)).length, "bad") +
       kp("Pieces in maintenance", active.reduce((t, i) => t + Number(i.maintenance || 0), 0), "fix") + kp("Missing + damaged", active.reduce((t, i) => t + Number(i.missing) + Number(i.damaged), 0), "") + "</div>"; })() +
     '<div class="toolbar"><input id="sq" placeholder="Search stock" value="' + esc(SQ) + '"><button class="btn line" id="catOrd">↕ ' + esc(BAS.tr("Order of the categories")) + '</button><button class="btn gold" id="addBtn">+ Add item</button></div>' +
-    '<div class="chips">' + chips.map(c => '<button class="tab' + (c === SCAT ? " on" : "") + '" data-c="' + esc(c) + '">' + esc(c) + "</button>").join("") + "</div><div id=\"slist\"></div>";
+    '<div class="chips">' + chips.map(c => '<button class="tab' + (c === SCAT ? " on" : "") + '" data-c="' + esc(c) + '">' + esc(c === "No photo" ? "📷 " + BAS.tr("No photo") + " (" + noPic + ")" : c) + "</button>").join("") + "</div><div id=\"slist\"></div>";
   $("sq").oninput = e => { SQ = e.target.value; drawStock(); };
   $("catOrd").onclick = catOrderSheet;
   $("addBtn").onclick = () => { ADDING = true; OPEN = null; drawStock(); };
@@ -508,6 +509,7 @@ function drawStock() {
     if (SCAT === "Needs recount") return !i.counted;
     if (SCAT === "Low / out") return i.counted && !!level(i);
     if (SCAT === "In maintenance") return Number(i.maintenance) > 0;
+    if (SCAT === "No photo") return !i.image_url;
     return SCAT === "All" || (i.category || "Other") === SCAT;
   });
   let h = ADDING ? itemForm(null) : "";
