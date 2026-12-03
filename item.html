@@ -93,7 +93,7 @@ function render() {
   const i = IT, total = i.quantity + i.repaired_found, vars = i.variants || [];
   const times = RES.filter(r => r.issued_at).length;
   const ev = timeline();
-  let h = '<div class="head"><div style="display:flex;gap:14px;align-items:center"><div class="thumb" style="width:76px;height:76px;flex-basis:76px;font-size:36px' + (i.image_url ? ";background-image:url('" + esc(i.image_url) + "')" : "") + '">' + (i.image_url ? "" : BAS.icon(i.category)) + "</div>" +
+  let h = '<div class="head"><div style="display:flex;gap:14px;align-items:center"><div class="thumb' + (i.image_url ? " zoomable" : "") + '" id="itPhoto" style="width:76px;height:76px;flex-basis:76px;font-size:36px' + (i.image_url ? ";background-image:url('" + esc(i.image_url) + "')" : "") + '">' + (i.image_url ? "" : BAS.icon(i.category)) + "</div>" +
     '<div><p class="eyebrow">' + esc(i.category || "Other") + " · " + esc(i.kind) + "</p><h1>" + esc(i.name_en) + "</h1>" + (i.name_ar ? '<p class="sub ar" dir="rtl">' + esc(i.name_ar) + "</p>" : "") + "</div></div>" +
     (BAS.isAdmin() ? '<div class="actions" style="margin:0"><button class="btn line" id="mGo">🔧 Send to maintenance</button><a class="btn line" href="team.html#stock">Edit in stock</a></div>' : "") + "</div>";
   h += '<div class="kpis"><div class="kpi"><p>Total</p><h3>' + (i.counted ? total : "?") + '</h3></div><div class="kpi ok"><p>Available</p><h3>' + (i.counted ? i.available : "?") + '</h3></div><div class="kpi"><p>Booked / out</p><h3>' + i.out_now +
@@ -109,6 +109,7 @@ function render() {
   if (LOSSES.length) h += '<div class="group-title">Missing and damaged</div>' + BAS.lossTable(LOSSES, BY, { who: true });
   if (!BAS.isAdmin()) h += '<p class="meta mt">You see your own stage\'s movements. The warehouse team sees everyone\'s.</p>';
   $("view").innerHTML = h;
+  if (i.image_url && $("itPhoto")) $("itPhoto").onclick = () => BAS.lightbox(i.image_url);
   $("view").querySelectorAll("[data-v]").forEach(b => b.onclick = () => { VAR = b.dataset.v; render(); });
   if ($("mGo")) $("mGo").onclick = maintSheet;
   bindM();

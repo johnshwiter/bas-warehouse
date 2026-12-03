@@ -485,11 +485,13 @@ function drawStock() {
     const nv = (i.variants || []).filter(v => v.is_active).length;
     const line = !i.counted ? "Not counted yet · last year: " + esc(i.last_year || "?")
       : "Available " + i.available + " of " + (i.quantity + i.repaired_found) + " · out " + i.out_now + (Number(i.maintenance) ? " · 🔧 " + i.maintenance : "") + (Number(i.missing) ? " · missing " + i.missing : "") + (Number(i.damaged) ? " · damaged " + i.damaged : "") + (nv ? " · " + nv + " " + (i.variants.length === 1 ? BAS.varWord(i).toLowerCase() : BAS.varWord(i, "many")) : "");
-    return '<div class="srow' + (i.is_active ? "" : " off") + '" data-open="' + i.id + '"><div class="thumb"' + (i.image_url ? ' style="background-image:url(\'' + esc(i.image_url) + '\')"' : "") + ">" + (i.image_url ? "" : BAS.icon(i.category)) + "</div>" +
+    return '<div class="srow' + (i.is_active ? "" : " off") + '" data-open="' + i.id + '"><div class="thumb' + (i.image_url ? " zoomable" : "") + '"' + (i.image_url ? ' data-zoom="' + esc(i.image_url) + '" style="background-image:url(\'' + esc(i.image_url) + '\')"' : "") + ">" + (i.image_url ? "" : BAS.icon(i.category)) + "</div>" +
       '<div class="sinfo"><strong>' + esc(i.name_en) + " " + level(i) + "</strong><span>" + line + (i.location ? " · 📍 " + esc(i.location) : "") + '</span></div><a class="btn line sm" href="item.html?id=' + i.id + '" data-stop>History</a></div>' + (OPEN === i.id ? itemForm(i) : "");
   }).join("") : '<div class="empty">No items here.</div>';
   $("slist").innerHTML = h;
   $("slist").querySelectorAll("[data-stop]").forEach(a => a.onclick = e => e.stopPropagation());
+  // tap the photo to see it bigger (tapping the rest of the row still opens the item)
+  $("slist").querySelectorAll("[data-zoom]").forEach(t => t.onclick = e => { e.stopPropagation(); BAS.lightbox(t.dataset.zoom); });
   $("slist").querySelectorAll("[data-open]").forEach(r => r.onclick = () => { const id = Number(r.dataset.open); OPEN = OPEN === id ? null : id; ADDING = false; drawStock(); });
   if ($("itemForm")) bindItemForm($("itemForm"));
 }

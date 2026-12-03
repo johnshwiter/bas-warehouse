@@ -239,7 +239,7 @@ bdi { unicode-bidi: isolate; }
 .qty .qn:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
 .vrow .qty .qn { width: 46px; height: 30px; font-size: 15px; flex-basis: 46px; }
 [data-theme="dark"] .qty .qn { border-color: var(--line); color: var(--ink); }
-.icard .img.zoomable { cursor: zoom-in; }
+.icard .img.zoomable, .thumb.zoomable { cursor: zoom-in; }
 .vrows { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
 .vrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; }
 .vrow .vn { font-weight: 700; color: var(--hd); } .vrow .vn small { color: var(--mut); font-weight: 600; }
