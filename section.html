@@ -44,7 +44,7 @@ const P = new URLSearchParams(location.search);
 let SEC = null, SVC = null;          // which stage or service this page is for
 let PONLY = false, RESP = [];        // 🙋 personal borrowing: my own requests that belong to no stage
 let STOCK = [], BY = {}, RES = [], LOSSES = [], PAYMENTS = [], ANN = [], EVENTS = [], WAIT = [], MSGS = [];
-let TAB = (location.hash || "#dash").slice(1);
+let TAB = (location.hash || "#dash").slice(1).split("/")[0], FOCUS = BAS.reqFocus();
 let H = { item: "", from: "", to: "", text: P.get("q") || "", status: "All" };   // history filters
 let CM = null, CSEL = null;                                        // calendar month + selected day
 
@@ -131,7 +131,7 @@ function render() {
   $("tabs").querySelectorAll(".tab").forEach(b => b.onclick = () => go(b.dataset.t));
   ({ dash, requests, history: historyView, equipment, money, news, chat: chatView, calendar: calendarView, wait: waitView, personal: personalView }[TAB] || dash)();
 }
-window.addEventListener("hashchange", () => { const t = location.hash.slice(1); if (t && t !== TAB && RES) { TAB = t; render(); } });
+window.addEventListener("hashchange", () => { const t = location.hash.slice(1).split("/")[0]; FOCUS = BAS.reqFocus() || FOCUS; if (t && (t !== TAB || FOCUS) && RES) { TAB = t; render(); } });
 function go(t) { TAB = t; history.replaceState(null, "", location.search + "#" + t); render(); window.scrollTo(0, 0); }
 
 // ---------- dashboard ----------
@@ -192,6 +192,7 @@ function requests() {
   $("view").innerHTML = (L.length ? L.map(r => BAS.reqCard(r, { stockBy: BY, actions: reqActions(r), msgs: MSGS })).join("") :
     '<div class="empty"><h3>No open requests</h3><p><a class="lnk" href="book.html">Book items</a> for the next meeting.</p></div>');
   bindReq();
+  if (FOCUS && BAS.reqScroll(FOCUS)) { FOCUS = null; history.replaceState(null, "", location.search + "#requests"); }
 }
 async function redraw(fresh) {
   if (fresh) MSGS = await BAS.loadMessages(SVC ? { service_id: SVC } : { section_id: SEC });

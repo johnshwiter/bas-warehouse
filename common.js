@@ -1173,6 +1173,13 @@ const BAS = {
 
   // comments under a request card: a toggle + thread
   OPENC: {},
+  // #requests/29 (from a comment notification): open that request's comments, then scroll to it
+  reqFocus() { const m = (location.hash || "").match(/^#requests\/(\d+)/); if (!m) return null; const id = Number(m[1]); this.OPENC[id] = true; return id; },
+  reqScroll(id) {
+    const el = id && document.getElementById("req" + id); if (!el) return false;
+    setTimeout(() => { el.scrollIntoView({ block: "start", behavior: "smooth" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 2600); }, 60);
+    return true;
+  },
   commentsHTML(resId, msgs) {
     const L = msgs.filter(m => m.reservation_id === resId), open = this.OPENC[resId];
     return '<div class="cmts"><button class="linkbtn" data-ctog="' + resId + '">💬 ' + (L.length ? "Comments (" + L.length + ")" : "Add a comment") + (open ? " ▲" : " ▼") + "</button>" +

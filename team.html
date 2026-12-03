@@ -39,13 +39,14 @@ const esc = s => BAS.esc(s);
 const T = s => (BAS.tr ? BAS.tr(s) : s);
 let TRASH = [], EMPTYOK = null;
 let STOCK = [], BY = {}, RES = [], LOSSES = [], PAYMENTS = [], PEOPLE = [], PICKED = {}, REMOVED = [], KADA_ALL = [], TRANSFERS = [], MAINT = [], WAIT = [], ANN = [], CHANGES = [], MSGS = [], THREAD = null, CHAT_T = null;
-let SCROLL = false, TAB = "overview", SUB = "prepare", FORM = null, OPEN = null, ADDING = false, SQ = "", SCAT = "All", MSUB = "open";
+let FOCUS = null, SCROLL = false, TAB = "overview", SUB = "prepare", FORM = null, OPEN = null, ADDING = false, SQ = "", SCAT = "All", MSUB = "open";
 const TITLES = { trash: "Deleted", overview: "Overview of <em>all stages</em>", requests: "Requests", money: "Missing & <em>compensation</em>", stock: "Stock", maint: "Under <em>maintenance</em>",
   wait: "Waitlist", chat: "Messages", news: "Announcements", people: "Accounts", log: "Activity log", settings: "Settings" };
 
 function readHash() {
   // #stock/12 keeps item 12 open, so a reload (or coming back from the camera) lands on the same item
   const parts = (location.hash || "#overview").slice(1).split("/"), h = parts[0];
+  FOCUS = BAS.reqFocus();
   if (h === "stock" && /^\d+$/.test(parts[1] || "")) { OPEN = Number(parts[1]); SCAT = "All"; SQ = ""; SCROLL = true; }
   if (!TITLES[h]) { history.replaceState(null, "", location.pathname + "#overview"); TAB = "overview"; }
   else { if (h === "requests" && TAB !== "requests") SUB = null; TAB = h; }
@@ -167,6 +168,8 @@ const GROUPS = { prepare: ["Pending", "Preparing"], ready: ["Ready"], out: ["Iss
 let DF = "all";
 function requestsView() {
   if (SUB === "returned") SUB = "done";
+  // opened from a comment notification: go to the group that has this request
+  if (FOCUS) { const r = RES.find(x => x.id === FOCUS); if (r) { const g = Object.keys(GROUPS).find(k => GROUPS[k].indexOf(r.status) >= 0); if (g) SUB = g; if (g === "done") DF = "all"; } }
   const subs = [["changes", "Changes to approve", CHANGES.length], ["prepare", "To prepare"], ["ready", "Ready"], ["out", "To return"], ["done", "Returned"]];
   const cnt = s => s[0] === "changes" ? s[2] : s[0] === "done" ? 0 : RES.filter(r => GROUPS[s[0]].indexOf(r.status) >= 0).length;
   if (!SUB) { const f = subs.find(s => s[0] !== "done" && cnt(s) > 0); SUB = f ? f[0] : "prepare"; }
@@ -193,6 +196,7 @@ function requestsView() {
   $("view").querySelectorAll("[data-sub]").forEach(b => b.onclick = () => { SUB = b.dataset.sub; FORM = null; render(); });
   $("view").querySelectorAll("[data-df]").forEach(b => b.onclick = () => { DF = b.dataset.df; render(); });
   bindRequestButtons();
+  if (FOCUS && BAS.reqScroll(FOCUS)) { FOCUS = null; history.replaceState(null, "", location.pathname + location.search + "#requests"); }
 }
 function whenGroup(r) {
   if (BAS.isOverdue(r)) return "Overdue";
@@ -207,7 +211,7 @@ function whenGroup(r) {
 
 function card(r) {
   const pre = BAS.PRE.indexOf(r.status) >= 0, out = BAS.OUT.indexOf(r.status) >= 0;
-  let h = '<div class="req ' + BAS.statusSlug(r.status) + '"><div class="req-top"><h3><a href="' + BAS.borrowerURL(r.section_id, r.service_id) + '">' + BAS.borrowerHTML(r) + "</a>" +
+  let h = '<div class="req ' + BAS.statusSlug(r.status) + '" id="req' + r.id + '"><div class="req-top"><h3><a href="' + BAS.borrowerURL(r.section_id, r.service_id) + '">' + BAS.borrowerHTML(r) + "</a>" +
     "<small>#" + r.id + " · " + esc(BAS.fmtDate(r.meeting_date, true)) + " · <bdi>" + esc(BAS.time(r.meeting_time)) + "</bdi> · <bdi>" + esc(r.place || "") + "</bdi></small></h3>" +
     "<div>" + (BAS.isOverdue(r) ? '<span class="pill late">OVERDUE</span> ' : "") + (pre && BAS.isLate(r) ? '<span class="pill late">LATE</span> ' : "") + BAS.statusBadge(r.status) + "</div></div>" +
     '<div class="meta">' + esc(r.requester || "") + " · sent " + esc(BAS.fmtDateTime(r.created_at)) +

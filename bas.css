@@ -1023,3 +1023,5 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .inst-bar img { width: 34px; height: auto; } .inst-bar div { flex: 1; min-width: 0; display: flex; flex-direction: column; } .inst-bar small { opacity: .8; font-size: 12px; }
 .inst-bar .linkbtn { color: #fff; opacity: .7; font-size: 16px; padding: 4px 6px; }
 .inst-ol { padding-inline-start: 22px; line-height: 1.7; margin: 6px 0 12px; } .inst-ol li { margin: 4px 0; }
+
+.req.flash { animation: reqflash 2.4s ease; } @keyframes reqflash { 0%, 60% { box-shadow: 0 0 0 3px var(--gold); } 100% { box-shadow: none; } }
