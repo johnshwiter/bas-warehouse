@@ -198,8 +198,8 @@ function level(i) {
 }
 function stepper(key) {
   const n = CART[key] || 0, max = availFor(key);
-  return '<div class="qty"><button type="button" data-k="' + key + '" data-d="-1"' + (n ? "" : " disabled") + ' aria-label="Less">−</button><span>' + n +
-    '</span><button type="button" data-k="' + key + '" data-d="1"' + (n < max ? "" : " disabled") + ' aria-label="More">+</button></div>';
+  return '<div class="qty"><button type="button" data-k="' + key + '" data-d="-1"' + (n ? "" : " disabled") + ' aria-label="Less">−</button><input type="number" class="qn" inputmode="numeric" min="0" max="' + max + '" value="' + n + '" data-kq="' + key + '" aria-label="How many"' + (max || n ? "" : " disabled") + ">" +
+    '<button type="button" data-k="' + key + '" data-d="1"' + (n < max ? "" : " disabled") + ' aria-label="More">+</button></div>';
 }
 function onWait(i) { return WAIT.some(w => w.item_id === i.id); }
 
@@ -217,7 +217,7 @@ function card(i) {
   } else if (i.counted) pick = stepper(i.id + ":");
   const canWait = i.counted && (vars.length ? vars.some(v => availFor(i.id + ":" + v.id) <= 0) : availFor(i.id + ":") <= 0);
   if (canWait) pick += onWait(i) ? '<div class="pill info wait-btn">ON YOUR WAITLIST</div>' : '<button class="btn line sm wait-btn" data-wait="' + i.id + '">🔔 Join waitlist</button>';
-  return '<div class="icard' + (inCart ? " sel" : "") + '"><div class="img"' + (i.image_url ? ' style="background-image:url(\'' + esc(i.image_url) + '\')"' : "") + ">" +
+  return '<div class="icard' + (inCart ? " sel" : "") + '"><div class="img' + (i.image_url ? " zoomable" : "") + '"' + (i.image_url ? ' data-zoom="' + esc(i.image_url) + '" title="' + esc(BAS.tr ? BAS.tr("Tap to see it bigger") : "Tap to see it bigger") + '" style="background-image:url(\'' + esc(i.image_url) + '\')"' : "") + ">" +
     (i.image_url ? "" : BAS.icon(i.category)) + '<span class="cat">' + esc(i.category || "Other") + "</span></div>" +
     '<div class="bd"><h3>' + esc(i.name_en) + "</h3>" + (i.name_ar ? '<div class="arname">' + esc(i.name_ar) + "</div>" : "") +
     (i.kind === "Consumable" ? '<small class="mut">Used up (not returned)</small>' : "") +
@@ -248,6 +248,20 @@ function draw() {
     if (n) CART[k] = n; else delete CART[k];
     draw();
   });
+  // type the number instead of pressing + many times (the buttons still work)
+  $("grid").querySelectorAll("[data-kq]").forEach(e => {
+    e.onfocus = () => e.select();
+    e.onkeydown = ev => { if (ev.key === "Enter") e.blur(); };
+    e.onchange = () => {
+      const k = e.dataset.kq, max = availFor(k); let n = Math.floor(Number(e.value) || 0);
+      if (n > max) { BAS.toast((BAS.tr ? BAS.tr("Only this many are available:") : "Only this many are available:") + " " + max, "err"); n = max; }
+      n = Math.max(0, n);
+      if (n) CART[k] = n; else delete CART[k];
+      draw();
+    };
+  });
+  // the photo opens big
+  $("grid").querySelectorAll("[data-zoom]").forEach(d => d.onclick = e => { if (e.target.closest(".cat")) return; BAS.lightbox(d.dataset.zoom); });
   $("grid").querySelectorAll("[data-wait]").forEach(b => b.onclick = () => waitSheet(Number(b.dataset.wait)));
   const lines = cartLines(), pieces = lines.reduce((t, l) => t + l.qty, 0);
   $("cartBar").hidden = !lines.length && !EDIT;
