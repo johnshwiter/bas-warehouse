@@ -138,7 +138,7 @@ function draw() {
   };
   $("view").querySelectorAll("[data-ed]").forEach(b => b.onclick = () => entrySheet(MONEY.find(m => m.id === Number(b.dataset.ed))));
   $("view").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
-    if (!confirm("Delete this entry? You can restore it from Deleted.")) return;
+    if (!await BAS.ask("Delete this entry? You can restore it from Deleted.")) return;
     const { error } = await supabaseClient.rpc("trash_item", { p_kind: "money", p_id: b.dataset.del });
     if (error) return BAS.toast(BAS.errText(error), "err");
     BAS.toast("Deleted"); load();

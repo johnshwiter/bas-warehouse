@@ -821,6 +821,25 @@ const BAS = {
     }
     els.forEach(e => { if (this._img[e.dataset.img]) { e.src = this._img[e.dataset.img]; e.onclick = () => this.lightbox(e.src); } });
   },
+  // the site's own "are you sure?" box, instead of the phone's grey one. Resolves true (yes), false (no) or null (closed).
+  ask(msg, o) {
+    o = o || {};
+    return new Promise(res => {
+      const T = x => (this.tr ? this.tr(x) : x), danger = o.danger != null ? o.danger : /delete|remove|forever|throw|write .* off|reset|حذف|امسح|شيل/i.test(String(msg));
+      const d = document.createElement("div"); d.className = "overlay bas-ask";
+      d.innerHTML = '<div class="sheet" role="alertdialog" aria-modal="true" style="max-width:420px"><p class="ask-msg" dir="auto"></p><div class="actions">' +
+        '<button type="button" class="btn ' + (danger ? "danger" : "gold") + '" data-a="1"></button><button type="button" class="btn line" data-a="0"></button></div></div>';
+      d.querySelector(".ask-msg").textContent = msg;
+      d.querySelector('[data-a="1"]').textContent = T(o.yes || "Yes");
+      d.querySelector('[data-a="0"]').textContent = T(o.no || "Cancel");
+      const done = v => { document.removeEventListener("keydown", key, true); d.remove(); res(v); };
+      const key = e => { if (e.key === "Escape") { e.preventDefault(); done(null); } else if (e.key === "Enter") { e.preventDefault(); done(true); } };
+      d.onclick = e => { const b = e.target.closest("[data-a]"); if (b) done(b.dataset.a === "1"); else if (e.target === d) done(null); };
+      document.addEventListener("keydown", key, true);
+      document.body.appendChild(d); d.hidden = false;
+      setTimeout(() => { const b = d.querySelector('[data-a="1"]'); if (b) b.focus(); }, 30);
+    });
+  },
   lightbox(src) {
     const o = document.createElement("div");
     o.className = "lightbox"; o.innerHTML = '<img alt="photo" src="' + this.esc(src) + '"><button class="navbtn" aria-label="Close">✕</button>';
@@ -970,7 +989,7 @@ const BAS = {
     if (unseen.length && document.visibilityState === "visible") { unseen.forEach(id => { this._seen[id] = 1; }); supabaseClient.rpc("mark_seen", { p_ids: unseen }).then(() => {}); }
     box.querySelectorAll("[data-mpin]").forEach(b => b.onclick = async () => {
       const on = b.dataset.on === "1";
-      if (!on && !confirm(this.tr ? this.tr("Remove this pin?") : "Remove this pin?")) return;
+      if (!on && !await BAS.ask(this.tr ? this.tr("Remove this pin?") : "Remove this pin?")) return;
       const { error } = await supabaseClient.rpc("pin_message", { p_id: Number(b.dataset.mpin), p_pin: on });
       if (error) return this.toast(this.errText(error), "err");
       this.toast(on ? "Pinned 📌" : "Pin removed");
@@ -985,7 +1004,7 @@ const BAS = {
       reload();
     });
     box.querySelectorAll("[data-mdel]").forEach(b => b.onclick = async () => {
-      if (!confirm("Delete this message?")) return;
+      if (!await BAS.ask("Delete this message?")) return;
       const { data, error } = await supabaseClient.rpc("delete_message", { p_id: Number(b.dataset.mdel) });
       if (error) return this.toast(this.errText(error), "err");
       if (data && data.length) supabaseClient.storage.from("chat").remove(data);
@@ -1072,7 +1091,7 @@ const BAS = {
     b.querySelector("#uiReset").onclick = () => this.resetPage();
   },
   async resetPage() {
-    if (!confirm("Reset this page? Renamed texts on it go back to normal, hidden things come back and the order returns to normal.")) return;
+    if (!await BAS.ask("Reset this page? Renamed texts on it go back to normal, hidden things come back and the order returns to normal.")) return;
     const pg = this.page();
     const onPage = new Set(); document.querySelectorAll("body *").forEach(e => { if (!e.closest("#uiBar")) e.childNodes.forEach(n => { if (n.nodeType === 3 && n.__o) onPage.add(n.__o.trim()); else if (n.nodeType === 3) onPage.add(n.nodeValue.trim()); }); });
     const text = Object.assign({}, this.ui.text || {}); Object.keys(text).forEach(k => { if (onPage.has(k)) delete text[k]; });
@@ -1280,7 +1299,7 @@ BAS.siblingsBox = async function (el, id, o) {
   el.hidden = false;
   el.querySelectorAll("[data-sopen]").forEach(b => b.onclick = () => { const s = L.find(x => x.id === Number(b.dataset.sopen)); if (!(o.open && s.open && o.open(s.id) !== false)) BAS.toast(s.name + " · " + s.stage); });
   const set = async (b, link) => { const r = await supabaseClient.rpc("set_sibling", { p_a: id, p_b: b, p_link: link }); if (r.error) return BAS.toast(BAS.errText(r.error), "err"); BAS.toast(T("Saved ✓")); BAS.siblingsBox(el, id, o); };
-  el.querySelectorAll("[data-sun]").forEach(b => b.onclick = () => { if (confirm("Not brother or sister? They won't show here any more.")) set(Number(b.dataset.sun), false); });
+  el.querySelectorAll("[data-sun]").forEach(b => b.onclick = async () => { if (await BAS.ask("Not brother or sister? They won't show here any more.")) set(Number(b.dataset.sun), false); });
   const add = el.querySelector("[data-sadd]"); if (!add) return;
   const box = el.querySelector(".sib-find"), inp = box.querySelector("input"), res = box.querySelector(".sib-res");
   add.onclick = () => { box.hidden = !box.hidden; if (!box.hidden) inp.focus(); };
@@ -1416,7 +1435,7 @@ BAS.notesBox = async function (el, id) {
         if (r.error) return this.toast(this.errText(r.error), "err"); this.toast(T("Saved ✓")); again();
       };
     };
-    if (del) del.onclick = async () => { if (!confirm(T("Delete this note?"))) return; const r = await supabaseClient.rpc("person_note_delete", { p_id: n.id }); if (r.error) return this.toast(this.errText(r.error), "err"); again(); };
+    if (del) del.onclick = async () => { if (!await BAS.ask(T("Delete this note?"))) return; const r = await supabaseClient.rpc("person_note_delete", { p_id: n.id }); if (r.error) return this.toast(this.errText(r.error), "err"); again(); };
   });
 };
 
@@ -1485,7 +1504,7 @@ BAS.codeWorked = async function () {
   if (!code || !window.PublicKeyCredential || !navigator.credentials) return;
   try { if (localStorage.getItem("bas-fp")) return; } catch (e) { return; }
   try { if (!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())) return; } catch (e) { return; }
-  if (!confirm(BAS.tr("Use your fingerprint / Face ID on this phone next time instead of typing the code?"))) return;
+  if (!await BAS.ask(BAS.tr("Use your fingerprint / Face ID on this phone next time instead of typing the code?"))) return;
   try {
     const c = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: "BAS" },
       user: { id: crypto.getRandomValues(new Uint8Array(16)), name: (this.profile && this.profile.full_name) || "BAS", displayName: (this.profile && this.profile.full_name) || "BAS" },

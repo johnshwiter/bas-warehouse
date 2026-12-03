@@ -132,7 +132,7 @@
             BAS.toast("Request sent to the warehouse team"); load();
         };
         if ($("withdraw")) $("withdraw").onclick = async () => {
-            if (!confirm("Withdraw your transfer request?")) return;
+            if (!await BAS.ask("Withdraw your transfer request?")) return;
             const { error } = await supabaseClient.rpc("decide_transfer", { p_id: waiting.id, p_approve: false });
             if (error) { BAS.toast(BAS.errText(error), "err"); return; }
             BAS.toast("Withdrawn"); load();

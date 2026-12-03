@@ -102,7 +102,7 @@ function qEditor() {
     o.hidden = false;
     const grab = () => Q.forEach((q, i) => { q.label = o.querySelector('[data-ql="' + i + '"]').value.trim(); q.type = o.querySelector('[data-qt="' + i + '"]').value; q.required = o.querySelector('[data-qr="' + i + '"]').checked; });
     o.querySelectorAll("[data-qu]").forEach(b => b.onclick = () => { grab(); const i = Number(b.dataset.qu); if (i > 0) { const x = Q.splice(i, 1)[0]; Q.splice(i - 1, 0, x); } draw(); });
-    o.querySelectorAll("[data-qx]").forEach(b => b.onclick = () => { grab(); if (confirm(T("Remove this question? Old plans keep their answers."))) { Q.splice(Number(b.dataset.qx), 1); draw(); } });
+    o.querySelectorAll("[data-qx]").forEach(b => b.onclick = async () => { grab(); if (await BAS.ask(T("Remove this question? Old plans keep their answers."))) { Q.splice(Number(b.dataset.qx), 1); draw(); } });
     $("qAdd").onclick = () => { grab(); Q.push({ id: "q" + Date.now().toString(36), label: "", type: "text", required: false }); draw(); };
     $("qBk").onclick = () => { o.hidden = true; };
     $("qGo").onclick = async () => {
@@ -192,7 +192,7 @@ async function openPlan(id) {
     location.href = "book.html?ai=1";
   };
   if ($("pDel")) $("pDel").onclick = async () => {
-    if (!confirm(T("Delete this plan? The attendance meeting stays."))) return;
+    if (!await BAS.ask(T("Delete this plan? The attendance meeting stays."))) return;
     const { error } = await supabaseClient.rpc("delete_plan", { p_id: p.id });
     if (error) return BAS.toast(BAS.errText(error), "err");
     o.hidden = true; BAS.toast(T("Deleted")); loadList();
@@ -265,9 +265,9 @@ async function form(p) {
   const redraw = () => { grab(); draw(); restore(); };
   const bind = () => {
     $("fBack").onclick = () => { o.hidden = true; };
-    $("aiIdeas").onclick = () => { grab(); ideasSheet(sec, p && p._kind || "Meeting", p && p._v ? p._v.d : "", idea => {
+    $("aiIdeas").onclick = () => { grab(); ideasSheet(sec, p && p._kind || "Meeting", p && p._v ? p._v.d : "", async idea => {
       const had = paras.some(x => (x.type || "").trim() || (x.prep || "").trim());
-      if (had && !confirm(T("Replace the paragraphs you wrote with this idea?"))) return false;
+      if (had && !await BAS.ask(T("Replace the paragraphs you wrote with this idea?"))) return false;
       const keep = paras.map(x => x.files || []);
       paras.length = 0; idea.paras.forEach((x, i) => paras.push({ type: x.type, people: [], prep: x.prep, files: keep[i] || [] }));
       while (paras.length < Math.max(minP, 1)) paras.push({ type: "", people: [], prep: "", files: [] });
@@ -279,7 +279,7 @@ async function form(p) {
     o.querySelectorAll("[data-rmp]").forEach(b => b.onclick = () => { grab(); paras.splice(Number(b.dataset.rmp), 1); draw(); restore(); });
     o.querySelectorAll("[data-rmf]").forEach(b => b.onclick = async () => {
       const i = Number(b.closest(".para").dataset.i), j = Number(b.dataset.rmf), f = paras[i].files[j];
-      if (!confirm(T("Remove this file?"))) return;
+      if (!await BAS.ask(T("Remove this file?"))) return;
       grab(); paras[i].files.splice(j, 1); draw(); restore();
       if (f && f.id) api({ action: "trash", id: f.id, section_id: sec }).catch(() => {});
     });
@@ -302,6 +302,8 @@ async function form(p) {
       grab();
       const v = p._v, d = { section_id: sec, kind: p._kind, meet_date: v.d, meet_time: v.t, place: v.pl, leader_ids: v.l, leader_id: v.l[0] || null, store_id: v.st || null, kada_ids: v.k, gawala_ids: v.g, answers: v.a,
         paras: paras.map(x => ({ type: x.type.trim(), people: x.people, prep: x.prep.trim(), files: x.files || [] })) };
+      // a meeting that already happened (like the welcome party) can be written down as a record
+      if (v.d && v.d < BAS.todayISO() && (!editing || v.d !== p.meet_date) && !await BAS.ask(T("This day has passed. Save it as a record of a meeting you already did?"), { yes: "Save it", danger: false })) return;
       $("fGo").disabled = true;
       const { data, error } = await supabaseClient.rpc("save_plan", { p_id: editing ? p.id : null, p: d });
       $("fGo").disabled = false;
@@ -383,7 +385,7 @@ async function ideasSheet(sec, kind, date, use) {
       out.innerHTML = d.ideas.map((x, i) => '<div class="panel idea"><h3 dir="auto">' + (i + 1) + ". " + esc(x.title) + "</h3>" + (x.manhag ? '<div class="meta" dir="auto">📚 ' + esc(x.manhag) + "</div>" : "") + (x.why ? '<div class="meta" dir="auto">💡 ' + esc(x.why) + "</div>" : "") +
         '<ol class="idea-p" dir="auto">' + x.paras.map(p => "<li><b>" + esc(p.type) + "</b>: " + esc(p.prep) + "</li>").join("") + '</ol><button class="btn gold sm" data-use="' + i + '">✓ ' + esc(T("Use this idea")) + "</button></div>").join("") +
         '<p class="meta">' + esc(T("AI questions left today")) + ": " + d.left + (d.web ? " · 🌐 " + esc(T("with the web")) : "") + "</p>";
-      out.querySelectorAll("[data-use]").forEach(b => b.onclick = () => { if (use(d.ideas[Number(b.dataset.use)]) !== false) o.hidden = true; });
+      out.querySelectorAll("[data-use]").forEach(b => b.onclick = async () => { if (await use(d.ideas[Number(b.dataset.use)]) !== false) o.hidden = true; });
     } catch (e) { out.innerHTML = '<div class="msg err">' + esc(T("Something went wrong.")) + "</div>"; }
     finally { $("idGo").disabled = false; }
   };

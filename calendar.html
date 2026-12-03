@@ -146,7 +146,7 @@ function dayBox(items, cf) {
   $("dayBox").innerHTML = h;
   $("dayBox").querySelectorAll("[data-eedit]").forEach(b => b.onclick = () => eventSheet(EVENTS.find(e => e.id === Number(b.dataset.eedit))));
   $("dayBox").querySelectorAll("[data-edel]").forEach(b => b.onclick = async () => {
-    if (!confirm("Delete this event?")) return;
+    if (!await BAS.ask("Delete this event?")) return;
     const { error } = BAS.isAdmin() ? await supabaseClient.rpc("trash_item", { p_kind: "event", p_id: b.dataset.edel }) : await supabaseClient.from("events").delete().eq("id", Number(b.dataset.edel));
     if (error) return BAS.toast(BAS.errText(error), "err");
     load();

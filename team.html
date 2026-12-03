@@ -291,7 +291,7 @@ const num = sel => { const el = document.querySelector(sel); return el ? Number(
 function bindRequestButtons() {
   if (FORM && FORM.kind === "return") { const rr = RES.find(x => x.id === FORM.id); if (rr) bindReturn(rr); }
   BAS.bindComments($("view"), async fresh => { if (fresh) MSGS = await BAS.loadMessages(); render(); });
-  $("view").querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+  $("view").querySelectorAll("[data-act]").forEach(b => b.onclick = async () => {
     const id = Number(b.dataset.id), a = b.dataset.act, r = RES.find(x => x.id === id);
     if (a === "prep") {
       const line = Number(b.dataset.line);
@@ -299,11 +299,11 @@ function bindRequestButtons() {
     }
     if (a === "prepall") rpc("prepare_all", { p_id: id }, "Ready to collect");
     if (a === "taken") {
-      if (!confirm("Did the stage take request #" + id + " now? It moves to To return.")) return;
+      if (!await BAS.ask("Did the stage take request #" + id + " now? It moves to To return.")) return;
       rpc("mark_taken", { p_id: id }, "Taken ✓ · now in To return").then(() => { SUB = "out"; render(); });
     }
     if (a === "takenback" || a === "takenret") {
-      if (a === "takenback" && !confirm("Everything came back in good condition?")) return;
+      if (a === "takenback" && !await BAS.ask("Everything came back in good condition?")) return;
       supabaseClient.rpc("mark_taken", { p_id: id }).then(async ({ error }) => {
         if (error) return BAS.toast(BAS.errText(error), "err");
         await loadAll();
@@ -318,7 +318,7 @@ function bindRequestButtons() {
       rpc("admin_fix_line", { p_line: Number(line), p_qty: g("quantity"), p_issued: g("issued_qty"), p_returned: g("returned_qty"), p_missing: g("missing_qty"), p_damaged: g("damaged_qty") }, "Saved").then(() => { FORM = { id, kind: "fix" }; render(); });
     }
     if (a === "trash") {
-      if (!confirm("Delete request #" + id + "? Its lines and charges go with it. You can restore it from Deleted.")) return;
+      if (!await BAS.ask("Delete request #" + id + "? Its lines and charges go with it. You can restore it from Deleted.")) return;
       goneThen(b.closest(".req"), supabaseClient.rpc("trash_item", { p_kind: "reservation", p_id: String(id) }), "Deleted ✓ #" + id, () => BAS.dropRecent(new RegExp("[?&](id|edit)=" + id + "$")));
     }
     if (a === "close") { FORM = null; render(); }
@@ -342,7 +342,7 @@ function bindRequestButtons() {
       rpc("issue_reservation", { p_id: id, p_lines: lines, p_received_by: recv }, "Issued");
     }
     if (a === "allback") {
-      if (!confirm("Everything still out came back in good condition?")) return;
+      if (!await BAS.ask("Everything still out came back in good condition?")) return;
       rpc("receive_return", { p_id: id, p_lines: r.items.filter(i => i.out > 0).map(i => ({ line_id: i.id, returned: i.kind === "Consumable" ? 0 : i.out })), p_note: null }, s => s === "Returned" ? "Returned ✓" : "Saved");
     }
     if (a === "doreturn") {
@@ -358,7 +358,7 @@ function bindRequestButtons() {
       });
       if (bad) return fail(bad);
       if (!any && !r.items.every(i => i.kind === "Consumable")) return fail("Enter what came back, or use Back.");
-      if (lines.some(x => x.noPrice) && !confirm("Some missing/damaged items have no price. Save anyway? You can set the price later in Compensation.")) return;
+      if (lines.some(x => x.noPrice) && !await BAS.ask("Some missing/damaged items have no price. Save anyway? You can set the price later in Compensation.")) return;
       lines.forEach(x => delete x.noPrice);
       rpc("receive_return", { p_id: id, p_lines: lines, p_note: $("fNote").value }, s => s === "Returned" ? "Returned ✓" : "Partly returned: saved");
     }
@@ -399,11 +399,11 @@ function moneyView() {
     if (v < 0) return BAS.toast("Price can't be negative", "err");
     rpc("set_loss_price", { p_id: id, p_unit_price: v }, "Price saved");
   });
-  $("view").querySelectorAll("[data-lpaid]").forEach(b => b.onclick = () => {
+  $("view").querySelectorAll("[data-lpaid]").forEach(b => b.onclick = async () => {
     const l = LOSSES.find(x => x.id === Number(b.dataset.lpaid));
-    if (confirm("Mark " + BAS.itemLabel(BY, l.item_id, l.variant_id) + " (" + BAS.borrowerName(l.section_id, l.service_id, l.who_name) + ") as paid? This records " + BAS.money(l.remaining) + ".")) rpc("settle_loss", { p_loss_id: l.id, p_note: null }, "Marked as paid");
+    if (await BAS.ask("Mark " + BAS.itemLabel(BY, l.item_id, l.variant_id) + " (" + BAS.borrowerName(l.section_id, l.service_id, l.who_name) + ") as paid? This records " + BAS.money(l.remaining) + ".")) rpc("settle_loss", { p_loss_id: l.id, p_note: null }, "Marked as paid");
   });
-  $("view").querySelectorAll("[data-pdel]").forEach(b => b.onclick = () => { if (confirm("Delete this payment? You can restore it from Deleted.")) rpc("trash_item", { p_kind: "payment", p_id: b.dataset.pdel }, "Payment deleted"); });
+  $("view").querySelectorAll("[data-pdel]").forEach(b => b.onclick = async () => { if (await BAS.ask("Delete this payment? You can restore it from Deleted.")) rpc("trash_item", { p_kind: "payment", p_id: b.dataset.pdel }, "Payment deleted"); });
   $("view").querySelectorAll("[data-pedit]").forEach(b => b.onclick = () => {
     const p = PAYMENTS.find(x => x.id === Number(b.dataset.pedit));
     const amt = prompt("Amount (EGP):", String(Number(p.amount))); if (amt === null) return;
@@ -439,7 +439,7 @@ function lossSheet(l) {
 }
 function bindLossEdits() {
   $("view").querySelectorAll("[data-ledit]").forEach(b => b.onclick = () => lossSheet(LOSSES.find(x => x.id === Number(b.dataset.ledit))));
-  $("view").querySelectorAll("[data-ldel]").forEach(b => b.onclick = () => { if (confirm("Delete this missing/damaged record (and payments tied to it)? You can restore it from Deleted.")) rpc("trash_item", { p_kind: "loss", p_id: b.dataset.ldel }, "Deleted"); });
+  $("view").querySelectorAll("[data-ldel]").forEach(b => b.onclick = async () => { if (await BAS.ask("Delete this missing/damaged record (and payments tied to it)? You can restore it from Deleted.")) rpc("trash_item", { p_kind: "loss", p_id: b.dataset.ldel }, "Deleted"); });
 }
 
 // ---------- stock ----------
@@ -532,7 +532,7 @@ function bindItemForm(f) {
   $("fSave").onclick = () => saveItem(id, item);
   if (!item) return;
   $("fHide").onclick = () => updateItem(id, { is_active: !item.is_active }, item.is_active ? "Marked unavailable" : "Available again");
-  $("fDelete").onclick = () => { if (confirm("Delete " + item.name_en + "? It moves to Deleted, where you can restore it.")) rpc("trash_item", { p_kind: "item", p_id: String(id) }, "Item deleted").then(() => { OPEN = null; }); };
+  $("fDelete").onclick = async () => { if (await BAS.ask("Delete " + item.name_en + "? It moves to Deleted, where you can restore it.")) rpc("trash_item", { p_kind: "item", p_id: String(id) }, "Item deleted").then(() => { OPEN = null; }); };
   $("fPhoto").onchange = e => uploadPhoto(id, e.target.files[0]);
   if ($("fNoPhoto")) $("fNoPhoto").onclick = () => updateItem(id, { image_url: null }, "Photo removed");
   $("vAdd").onclick = async () => {
@@ -637,8 +637,8 @@ function maintView() {
     rpc("close_maintenance", { p_id: id, p_status: status, p_cost: status === "Fixed" && v.trim() !== "" ? Number(v) : null, p_note: status === "Fixed" ? null : v }, status === "Fixed" ? "Back in stock" : "Written off");
   };
   $("view").querySelectorAll("[data-mfix]").forEach(b => b.onclick = () => close(Number(b.dataset.mfix), "Fixed"));
-  $("view").querySelectorAll("[data-mdel]").forEach(b => b.onclick = () => { if (confirm("Delete this maintenance record? You can restore it from Deleted.")) rpc("trash_item", { p_kind: "maintenance", p_id: b.dataset.mdel }, "Deleted"); });
-  $("view").querySelectorAll("[data-mwo]").forEach(b => b.onclick = () => { if (confirm("Write these pieces off? They leave the stock for good.")) close(Number(b.dataset.mwo), "Written off"); });
+  $("view").querySelectorAll("[data-mdel]").forEach(b => b.onclick = async () => { if (await BAS.ask("Delete this maintenance record? You can restore it from Deleted.")) rpc("trash_item", { p_kind: "maintenance", p_id: b.dataset.mdel }, "Deleted"); });
+  $("view").querySelectorAll("[data-mwo]").forEach(b => b.onclick = async () => { if (await BAS.ask("Write these pieces off? They leave the stock for good.")) close(Number(b.dataset.mwo), "Written off"); });
 }
 
 // ---------- waitlist ----------
@@ -703,7 +703,7 @@ function newsView() {
     BAS.toast("Saved"); loadAll();
   });
   $("view").querySelectorAll("[data-adel]").forEach(b => b.onclick = async () => {
-    if (!confirm("Delete this announcement?")) return;
+    if (!await BAS.ask("Delete this announcement?")) return;
     const { error } = await supabaseClient.rpc("trash_item", { p_kind: "announcement", p_id: b.dataset.adel });
     if (error) return BAS.toast(BAS.errText(error), "err");
     loadAll();
@@ -744,7 +744,7 @@ function peopleView() {
       '<button class="btn gold sm" id="kdRem">📣 ' + esc(T("Remind them to complete their details")) + "</button>" + (accMiss.length ? '<details style="margin-top:8px"><summary class="meta">' + esc(T("Who")) + "</summary>" + bySec(accMiss) + "</details>" : "") + "</div>" +
     '<div class="group-title">🔑 ' + esc(T("Kada without an account")) + " (" + noAcc.length + ')</div><div class="panel">' + (noAcc.length ? '<p class="meta" style="margin-top:0">' + esc(T("On a stage's kada list but haven't signed up. 🗑 deletes one forever (with the code); someone with attendance gets archived instead.")) + "</p>" + bySec(noAcc) : '<p class="meta">✅ ' + esc(T("Every kad on the lists has an account.")) + "</p>") + "</div>");
   $("kdRem").onclick = async () => {
-    if (!confirm(T("Send one notification to every kad with missing details?"))) return;
+    if (!await BAS.ask(T("Send one notification to every kad with missing details?"))) return;
     const { data, error } = await supabaseClient.rpc("remind_kada_details");
     if (error) return BAS.toast(BAS.errText(error), "err");
     BAS.toast("📣 " + data);
@@ -757,15 +757,15 @@ function peopleView() {
     BAS.codeWorked();
     BAS.toast(T(data)); load();
   });
-  $("view").querySelectorAll("[data-back]").forEach(b => b.onclick = () => {
+  $("view").querySelectorAll("[data-back]").forEach(b => b.onclick = async () => {
     const p = REMOVED.find(x => x.id === b.dataset.back);
-    if (confirm("Bring back " + p.full_name + "'s account? They can log in again right away.")) rpc("restore_account", { p_id: p.id }, "Account brought back");
+    if (await BAS.ask("Bring back " + p.full_name + "'s account? They can log in again right away.")) rpc("restore_account", { p_id: p.id }, "Account brought back");
   });
   $("view").querySelectorAll(".person[data-p]").forEach(el => {
     const id = el.dataset.p;
-    el.querySelectorAll("select").forEach(s => s.onchange = () => {
+    el.querySelectorAll("select").forEach(s => s.onchange = async () => {
       const v = s.dataset.f === "section_id" ? (s.value ? Number(s.value) : null) : s.value;
-      if (id === BAS.user.id && s.dataset.f === "role" && v !== "admin" && !confirm("Remove your own team access? You'll lose this page.")) { render(); return; }
+      if (id === BAS.user.id && s.dataset.f === "role" && v !== "admin" && !await BAS.ask("Remove your own team access? You'll lose this page.")) { render(); return; }
       updatePerson(id, { [s.dataset.f]: v });
     });
     el.querySelectorAll("[data-ap]").forEach(b => b.onclick = () => updatePerson(id, { approval_status: b.dataset.ap }));
@@ -779,7 +779,7 @@ function peopleView() {
       $("nfGo").onclick = async () => { const off = BAS.notifRead($("nfL")), { error } = await supabaseClient.rpc("set_notif", { p_id: p.id, p_off: off });
         if (error) return BAS.toast(BAS.errText(error), "err"); p.notif_off = off; o.hidden = true; BAS.toast(T("Saved ✓")); };
     });
-    el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { const p = PEOPLE.find(x => x.id === id); if (confirm("Remove " + p.full_name + "'s account? They can't log in any more. You can restore it from Deleted.")) rpc("trash_item", { p_kind: "account", p_id: id }, "Account removed"); });
+    el.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => { const p = PEOPLE.find(x => x.id === id); if (await BAS.ask("Remove " + p.full_name + "'s account? They can't log in any more. You can restore it from Deleted.")) rpc("trash_item", { p_kind: "account", p_id: id }, "Account removed"); });
   });
   $("view").querySelectorAll("[data-tr]").forEach(b => b.onclick = () => rpc("decide_transfer", { p_id: Number(b.dataset.tr), p_approve: b.dataset.ok === "1" }, b.dataset.ok === "1" ? "Transfer approved" : "Transfer rejected"));
 }
@@ -841,7 +841,7 @@ async function backupBox() {
   if (!b.connected) return;
   $("bkRf").onclick = backupBox;
   $("bkOn").onclick = async () => {
-    if (!b.enabled && !confirm("Turn on the backup? From now on every change is copied to Google Drive.")) return;
+    if (!b.enabled && !await BAS.ask("Turn on the backup? From now on every change is copied to Google Drive.")) return;
     const r = await supabaseClient.rpc("backup_enable", { p_on: !b.enabled });
     if (r.error) return BAS.toast(BAS.errText(r.error), "err");
     BAS.toast("Saved"); backupBox();
@@ -861,9 +861,9 @@ function trashView() {
     (TRASH.length ? TRASH.map(t => '<div class="person"><div><h4 dir="auto">' + (icon[t.kind] || "🗑") + " " + esc(t.label || t.kind) + '</h4><div class="meta">Deleted ' + esc(BAS.fmtDateTime(t.deleted_at)) + " · " + esc(person(t.deleted_by)) + "</div></div>" +
       '<div class="actions" style="margin:0"><button class="btn ok sm" data-rs="' + t.id + '">Restore</button><button class="btn danger sm" data-pg="' + t.id + '">Delete forever</button></div></div>').join("") : '<div class="empty">Nothing deleted.</div>');
   $("view").querySelectorAll("[data-rs]").forEach(b => b.onclick = () => goneThen(b.closest(".person"), supabaseClient.rpc("restore_item", { p_trash: Number(b.dataset.rs) }), "Restored ✓"));
-  $("view").querySelectorAll("[data-pg]").forEach(b => b.onclick = () => { if (confirm("Delete forever? This can't be undone.")) goneThen(b.closest(".person"), supabaseClient.rpc("purge_item", { p_trash: Number(b.dataset.pg) }), "Deleted forever ✓"); });
-  if ($("pgAll")) $("pgAll").onclick = () => {
-    if (!confirm("Delete everything in Deleted (" + TRASH.length + ") forever? This can't be undone.")) return;
+  $("view").querySelectorAll("[data-pg]").forEach(b => b.onclick = async () => { if (await BAS.ask("Delete forever? This can't be undone.")) goneThen(b.closest(".person"), supabaseClient.rpc("purge_item", { p_trash: Number(b.dataset.pg) }), "Deleted forever ✓"); });
+  if ($("pgAll")) $("pgAll").onclick = async () => {
+    if (!await BAS.ask("Delete everything in Deleted (" + TRASH.length + ") forever? This can't be undone.")) return;
     rpc("purge_all", {}, n => "Deleted forever: " + n);
   };
 }
@@ -899,7 +899,7 @@ async function resetAll() {
   if (ck.error) return BAS.toast(BAS.errText(ck.error), "err");
   if (!ck.data) { $("rsIn").value = ""; $("rsIn").focus(); return BAS.toast("Wrong code.", "err"); }
   const out = RES.filter(r => BAS.OUT.indexOf(r.status) >= 0).length;
-  if (!confirm((out ? out + " requests are still out; their items will count as back in the warehouse. " : "") + "Delete all the history now? A backup file downloads first.")) return;
+  if (!await BAS.ask((out ? out + " requests are still out; their items will count as back in the warehouse. " : "") + "Delete all the history now? A backup file downloads first.")) return;
   const b = $("rsGo"); b.disabled = true;
   const bk = await supabaseClient.rpc("backup_all");
   if (bk.error) { b.disabled = false; return BAS.toast(BAS.errText(bk.error), "err"); }
@@ -907,7 +907,7 @@ async function resetAll() {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "bas-warehouse-backup-" + BAS.todayISO() + ".json";
   document.body.appendChild(a); a.click(); a.remove();
   await new Promise(r => setTimeout(r, 1200));
-  if (!confirm("Did the backup file download? OK = reset now.")) { b.disabled = false; return; }
+  if (!await BAS.ask("Did the backup file download?", { yes: "Yes, reset now", no: "No" })) { b.disabled = false; return; }
   const { error } = await supabaseClient.rpc("reset_history", { p_confirm: code });
   b.disabled = false;
   if (error) return BAS.toast(BAS.errText(error), "err");
@@ -962,8 +962,8 @@ function settingsView() {
     'Keeps the items and their counts (lost and written-off pieces are taken out of the totals), accounts, stages, services, people lists, tali3as, attendance and settings. Items still at the repair shop stay listed.</p>' +
     '<p class="meta">A full backup file is downloaded first. Keep it.</p><div class="field"><label>Reset code</label><input id="rsIn" type="password" autocomplete="off" placeholder="Reset code"></div>' +
     '<div id="rsMsg" class="msg warn" hidden></div><button class="btn danger" id="rsGo">Download backup and reset</button></div>';
-  $("nyGo").onclick = () => { const d = $("nyDate").value; if (!d) return BAS.toast("Choose the date", "err");
-    if (confirm("Start the new scout year on " + BAS.fmtDate(d, true) + "? Attendance before this day stops counting (it stays saved). Everyone's school year goes up by one, and the yearly subscription starts again.")) rpc("new_scout_year", { p_start: d }, "New scout year started").then(() => location.reload()); };
+  $("nyGo").onclick = async () => { const d = $("nyDate").value; if (!d) return BAS.toast("Choose the date", "err");
+    if (await BAS.ask("Start the new scout year on " + BAS.fmtDate(d, true) + "? Attendance before this day stops counting (it stays saved). Everyone's school year goes up by one, and the yearly subscription starts again.")) rpc("new_scout_year", { p_start: d }, "New scout year started").then(() => location.reload()); };
   $("rsGo").onclick = resetAll;
   backupBox();
   storageBox();
@@ -985,16 +985,16 @@ function settingsView() {
     Object.assign(BAS.settings, { min_days: days, low_pct: low, times, return_days: ret });
     BAS.toast("Settings saved");
   };
-  const secEdit = x => {
+  const secEdit = async x => {
     const ar = prompt("Stage name (Arabic):", x ? x.name_ar : ""); if (ar === null || !ar.trim()) return;
     const en = prompt("Stage name (English / Franco):", x ? x.name_en : ""); if (en === null) return;
-    const three = confirm("Does this stage list scouts by name in camps (like Motakdem & Ra2edat)? OK = yes, Cancel = kada only.");
+    const three = await BAS.ask("Does this stage list scouts by name in camps (like Motakdem & Ra2edat)?", { yes: "Yes", no: "Kada only", danger: false }); if (three === null) return;
     rpc("admin_save_section", { p_id: x ? x.id : null, p_ar: ar, p_en: en, p_has_3eyal: three }, "Saved").then(() => location.reload());
   };
   $("secAdd").onclick = () => secEdit(null);
   $("view").querySelectorAll("[data-sec]").forEach(b => b.onclick = () => secEdit(BAS.sections.find(x => x.id === Number(b.dataset.sec))));
-  $("view").querySelectorAll("[data-secdel]").forEach(b => b.onclick = () => { if (confirm("Delete this stage? It moves to Deleted; Delete forever there removes it completely, with its people lists and attendance.")) rpc("trash_item", { p_kind: "section", p_id: b.dataset.secdel }, "Deleted").then(() => location.reload()); });
-  $("view").querySelectorAll("[data-svdel]").forEach(b => b.onclick = () => { if (confirm("Delete this service? It moves to Deleted; Delete forever there removes it completely.")) rpc("trash_item", { p_kind: "service", p_id: b.dataset.svdel }, "Moved to Deleted"); });
+  $("view").querySelectorAll("[data-secdel]").forEach(b => b.onclick = async () => { if (await BAS.ask("Delete this stage? It moves to Deleted; Delete forever there removes it completely, with its people lists and attendance.")) rpc("trash_item", { p_kind: "section", p_id: b.dataset.secdel }, "Deleted").then(() => location.reload()); });
+  $("view").querySelectorAll("[data-svdel]").forEach(b => b.onclick = async () => { if (await BAS.ask("Delete this service? It moves to Deleted; Delete forever there removes it completely.")) rpc("trash_item", { p_kind: "service", p_id: b.dataset.svdel }, "Moved to Deleted"); });
   $("view").querySelectorAll("[data-svren]").forEach(b => b.onclick = async () => {
     const v = BAS.services.find(x => x.id === Number(b.dataset.svren)); const n = prompt("New name:", v.name_ar); if (!n || !n.trim()) return;
     const en = prompt("Other spelling (optional):", v.name_en || "");

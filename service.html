@@ -128,7 +128,7 @@ async function linkBox(act) {
     '<p class="meta">' + esc(T("They choose their name from the مرشح جوالة list. It only works while the form is open too. They can also make accounts and fill it in the site.")) + "</p>" +
     '<div class="actions" style="margin:6px 0 0"><button class="btn ' + (L.open ? "line" : "gold") + ' sm" id="lkOpen">' + esc(T(L.open ? "🔒 Close the link" : "🔓 Open the link")) + '</button><button class="btn line sm" id="lkCopy">📋 ' + esc(T("Copy the link")) + '</button><button class="linkbtn" id="lkNew">' + esc(T("New link (the old one stops working)")) + "</button></div>";
   $("lkOpen").onclick = () => linkBox({ p_open: !L.open, p_new: false }).then(() => BAS.toast(T("Saved ✓")));
-  $("lkNew").onclick = () => { if (confirm(T("Make a new link? The old link stops working."))) linkBox({ p_open: null, p_new: true }); };
+  $("lkNew").onclick = async () => { if (await BAS.ask(T("Make a new link? The old link stops working."))) linkBox({ p_open: null, p_new: true }); };
   $("lkCopy").onclick = async () => { try { await navigator.clipboard.writeText(url); BAS.toast(T("Copied ✓")); } catch (e) { prompt(T("Copy the link"), url); } };
 }
 function mgr() {
@@ -137,7 +137,7 @@ function mgr() {
     '<input id="sY" value="' + esc(F.year) + '" style="max-width:140px" dir="ltr"' + (F.open ? " disabled" : "") + '><button class="btn ' + (F.open ? "line" : "gold") + ' sm" id="sOpen">' + esc(T(F.open ? "🔒 Close the form" : "🔓 Open the form (tells every kad)")) + "</button></div></div>" +
     '<div class="tabs">' + [["form", "The form"], ["edit", "✏️ Edit the questions"], ["ans", "Answers"]].map(t => '<button class="tab' + (TAB === t[0] ? " on" : "") + '" data-tb="' + t[0] + '">' + esc(T(t[1])) + "</button>").join("") + "</div>";
   $("sOpen").onclick = async () => {
-    if (!confirm(T(F.open ? "Close the form? Nobody can send or change answers after this." : "Open the form? Every kad gets a notification."))) return;
+    if (!await BAS.ask(T(F.open ? "Close the form? Nobody can send or change answers after this." : "Open the form? Every kad gets a notification."))) return;
     const { error } = await supabaseClient.rpc("svc_set", { p_open: !F.open, p_year: $("sY").value }); if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast(T("Saved ✓")); load();
   };
   document.querySelectorAll("[data-tb]").forEach(b => b.onclick = () => { TAB = b.dataset.tb; ANS = null; mgr(); draw0(); });

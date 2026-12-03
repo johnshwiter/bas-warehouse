@@ -45,10 +45,9 @@ const YEARS = ["KG1", "KG2"].concat([1, 2, 3, 4, 5, 6].map(n => n + " ابتدا
   if (BAS.allStages()) {
     $("fSec").hidden = false;
     $("fSec").innerHTML = BAS.sections.map(s => '<option value="' + s.id + '"' + (s.id === SECID ? " selected" : "") + ">" + esc(s.name_ar) + (BAS.lang === "ar" ? "" : " · " + esc(s.name_en)) + "</option>").join("");
-    $("fSec").onchange = () => { if (DIRTY && !confirm("You have attendance that isn't saved. Leave it?")) { $("fSec").value = SECID; return; } location.href = "attendance.html?s=" + $("fSec").value + "#" + TAB; };
+    $("fSec").onchange = async () => { if (DIRTY && !await BAS.ask("You have attendance that isn't saved. Leave it?")) { $("fSec").value = SECID; return; } location.href = "attendance.html?s=" + $("fSec").value + "#" + TAB; };
   }
   window.addEventListener("hashchange", () => { const t = location.hash.slice(1); if (t && t !== TAB && ["take", "sum", "eft", "kada", "people", "subs", "set"].indexOf(t) >= 0) { TAB = t; render(); } });
-  window.addEventListener("beforeunload", e => { if (DIRTY) { e.preventDefault(); e.returnValue = ""; } });
   BAS.onOffqSent = () => load(CUR && CUR.id);
   await load(Number(QS.get("m")) || null);
   // links from the help assistant and reminders: open a tali3a, a person, or a payment to confirm
@@ -245,8 +244,8 @@ function bindRows() {
   });
 }
 function bindTake() {
-  document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
-    if (DIRTY && !confirm("You have attendance that isn't saved. Leave it?")) return;
+  document.querySelectorAll("[data-m]").forEach(b => b.onclick = async () => {
+    if (DIRTY && !await BAS.ask("You have attendance that isn't saved. Leave it?")) return;
     if (DIRTY) dropDraft();
     EDITING = null; DIRTY = false;
     pickMeeting(Number(b.dataset.m)); history.replaceState(null, "", "?" + (BAS.allStages() ? "s=" + SECID + "&" : "") + "m=" + CUR.id + "#take"); takeView();
@@ -260,7 +259,7 @@ function bindTake() {
     CUR.no_uniform = on; takeView();
   };
   if ($("mDel")) $("mDel").onclick = async () => {
-    if (!confirm("Delete this meeting" + (RECS.some(r => r.meeting_id === CUR.id) ? " and its attendance" : "") + "?")) return;
+    if (!await BAS.ask("Delete this meeting" + (RECS.some(r => r.meeting_id === CUR.id) ? " and its attendance" : "") + "?")) return;
     const { error } = await supabaseClient.rpc("delete_meeting", { p_id: CUR.id });
     if (error) return BAS.toast(BAS.errText(error), "err");
     dropDraft(); CUR = null; DIRTY = false; BAS.toast(BAS.isAdmin() ? T("Deleted. It's in Team › Deleted if you need it back.") : "Deleted"); load();
@@ -275,12 +274,12 @@ function bindTake() {
   if ($("allP")) $("allP").onclick = () => { ROSTER.forEach(p => { STATE[p.id].status = "present"; }); DIRTY = true; keepDraft(); takeView(); };
   if ($("allU")) $("allU").onclick = () => { ROSTER.forEach(p => { STATE[p.id].uniform = true; STATE[p.id].foulard = true; }); DIRTY = true; keepDraft(); takeView(); };
   if ($("aFin")) $("aFin").onclick = () => save(true);
-  if ($("aEdit")) $("aEdit").onclick = () => {
-    if (!confirm(T("Change the attendance of") + " " + BAS.fmtDate(CUR.meet_date, true) + "? " + T("Nothing changes until you press Save changes."))) return;
+  if ($("aEdit")) $("aEdit").onclick = async () => {
+    if (!await BAS.ask(T("Change the attendance of") + " " + BAS.fmtDate(CUR.meet_date, true) + "? " + T("Nothing changes until you press Save changes."))) return;
     EDITING = CUR.id; takeView();
   };
-  if ($("aCancel")) $("aCancel").onclick = () => { if (DIRTY && !confirm(T("Drop your changes?"))) return; EDITING = null; DIRTY = false; dropDraft(); load(CUR.id); };
-  if ($("aDropD")) $("aDropD").onclick = () => { if (!confirm(T("Drop the marks saved on this phone?"))) return; dropDraft(); DIRTY = false; EDITING = null; pickMeeting(CUR.id); RESTORED = false; takeView(); };
+  if ($("aCancel")) $("aCancel").onclick = async () => { if (DIRTY && !await BAS.ask(T("Drop your changes?"))) return; EDITING = null; DIRTY = false; dropDraft(); load(CUR.id); };
+  if ($("aDropD")) $("aDropD").onclick = async () => { if (!await BAS.ask(T("Drop the marks saved on this phone?"))) return; dropDraft(); DIRTY = false; EDITING = null; pickMeeting(CUR.id); RESTORED = false; takeView(); };
   if ($("aSaveCh")) $("aSaveCh").onclick = () => save(true, true);
   if ($("aDraft")) $("aDraft").onclick = () => save(false);
   bindSort(takeView); bindMyTal(takeView);
@@ -289,8 +288,8 @@ function bindTake() {
 async function save(finish, change) {
   const un = ROSTER.filter(p => !STATE[p.id].status).length;
   if (change && !DIRTY) { EDITING = null; return takeView(); }
-  if (change && !confirm((un ? T("Not marked") + ": " + un + ". " + T("They will count as absent.") + "\n\n" : "") + T("Save the changes to") + " " + BAS.fmtDate(CUR.meet_date, true) + "?")) return;
-  if (finish && !change && !confirm((un ? T("Not marked") + ": " + un + ". " + T("They will count as absent.") + "\n\n" : "") + "Finish attendance for " + BAS.fmtDate(CUR.meet_date, true) + "? Alerts are sent now (absences, uniform).")) return;
+  if (change && !await BAS.ask((un ? T("Not marked") + ": " + un + ". " + T("They will count as absent.") + "\n\n" : "") + T("Save the changes to") + " " + BAS.fmtDate(CUR.meet_date, true) + "?")) return;
+  if (finish && !change && !await BAS.ask((un ? T("Not marked") + ": " + un + ". " + T("They will count as absent.") + "\n\n" : "") + "Finish attendance for " + BAS.fmtDate(CUR.meet_date, true) + "? Alerts are sent now (absences, uniform).")) return;
   // a draft keeps only the people you marked; Finish saves the rest as absent
   const rows = ROSTER.filter(p => finish || STATE[p.id].status).map(p => ({ roster_id: p.id, status: STATE[p.id].status || "absent", uni_excused: !!STATE[p.id].uniEx, uniform: STATE[p.id].uniform, foulard: STATE[p.id].foulard }));
   const bs = [$("aFin"), $("aDraft"), $("aSaveCh"), $("aCancel")].filter(Boolean); bs.forEach(b => { b.disabled = true; });
@@ -484,7 +483,7 @@ function peopleView() {
       o.hidden = true; BAS.toast("Saved"); load();
     };
     $("tGo").onclick = () => go(true);
-    if ($("tDel")) $("tDel").onclick = () => { if (confirm("Delete this tali3a? Its scouts stay in the list without a tali3a.")) go(false); };
+    if ($("tDel")) $("tDel").onclick = async () => { if (await BAS.ask("Delete this tali3a? Its scouts stay in the list without a tali3a.")) go(false); };
   };
   $("tNew").onclick = () => talSheet(null);
   TALEDIT = talSheet;
@@ -536,12 +535,12 @@ async function tali3aSheet(t) {
     $("aOrd").querySelectorAll("[data-dn]").forEach(b => b.onclick = () => { const i = Number(b.dataset.dn); [ORD[i + 1], ORD[i]] = [ORD[i], ORD[i + 1]]; drawOrd(); }); };
   drawOrd();
   if ($("aOrdGo")) $("aOrdGo").onclick = () => call("set_arif_order", { p_tali3a: t.id, p_order: ORD }, "Saved");
-  if ($("aNow")) $("aNow").onclick = () => { if (confirm(T("Pick a new 3arif and mosa3ed now?"))) call("rotate_arif", { p_tali3a: t.id }, "Saved"); };
+  if ($("aNow")) $("aNow").onclick = async () => { if (await BAS.ask(T("Pick a new 3arif and mosa3ed now?"))) call("rotate_arif", { p_tali3a: t.id }, "Saved"); };
   if ($("aSet")) $("aSet").onclick = () => { const a = $("aA").value, m = $("aM").value; if (!a) return BAS.toast("Choose the 3arif.", "err"); call("set_arif", { p_tali3a: t.id, p_arif: Number(a), p_mosa3ed: m ? Number(m) : null }, "Saved"); };
   o.querySelectorAll("[data-tp]").forEach(el => el.onclick = e => { if (e.target.closest("[data-trm]")) return; personSheet(ROSTER.find(x => x.id === Number(el.dataset.tp))); });
   o.querySelectorAll("[data-trm]").forEach(b => b.onclick = async () => {
     const p = ROSTER.find(x => x.id === Number(b.dataset.trm));
-    if (!confirm(T("Take") + " " + p.name + " " + T("out of") + " " + t.name + "?")) return;
+    if (!await BAS.ask(T("Take") + " " + p.name + " " + T("out of") + " " + t.name + "?")) return;
     const { error } = await supabaseClient.from("roster").update({ tali3a_id: null }).eq("id", p.id);
     if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast("Saved"); again();
   });
@@ -684,13 +683,13 @@ async function personSheet(p) {
     } catch (e) { $("dErr").textContent = BAS.errText(e); $("dErr").hidden = false; }
   };
   if ($("dPx")) $("dPx").onclick = async () => {
-    if (!confirm("Remove the photo?")) return;
+    if (!await BAS.ask("Remove the photo?")) return;
     supabaseClient.storage.from("people").remove([p.photo_path]).then(() => {});
     if (await save({ photo_path: "" })) { BAS.toast("Saved"); load(CUR && CUR.id).then(() => personSheet(ROSTER.find(x => x.id === p.id) || p)); }
   };
   if ($("dKill")) $("dKill").onclick = async () => {
     let code = null;
-    if (p.profile_id) { if (!confirm(T("Remove") + " " + p.name + "? " + T("Their account goes to Deleted and they leave the kada list. Bring back undoes both."))) return; }
+    if (p.profile_id) { if (!await BAS.ask(T("Remove") + " " + p.name + "? " + T("Their account goes to Deleted and they leave the kada list. Bring back undoes both."))) return; }
     else { code = await BAS.askCode(T("Delete") + " " + p.name + " " + T("forever?")); if (!code) return; }
     const { data, error } = await supabaseClient.rpc("remove_kada", { p_id: p.id, p_forever: !p.profile_id, p_code: code });
     if (error) return BAS.toast(BAS.errText(error), "err");
@@ -705,7 +704,7 @@ async function personSheet(p) {
     BAS.codeWorked(); o.hidden = true; BAS.toast(T(data)); load(CUR && CUR.id);
   };
   if ($("dRm")) $("dRm").onclick = async () => {
-    if (!confirm(T("Archive") + " " + p.name + "? " + T("They leave the stage's lists, but everything about them stays saved in Group records."))) return;
+    if (!await BAS.ask(T("Archive") + " " + p.name + "? " + T("They leave the stage's lists, but everything about them stays saved in Group records."))) return;
     const { error } = await supabaseClient.rpc("set_person_active", { p_id: p.id, p_active: false });
     if (error) return BAS.toast(BAS.errText(error), "err");
     o.hidden = true; BAS.toast(T("Archived")); load(CUR && CUR.id);
@@ -741,7 +740,7 @@ function subHead() {
   return h + "</div>";
 }
 function bindSubHead() {
-  if ($("subOpen")) $("subOpen").onclick = async () => { const on = !SUBST.open; if (!confirm(T(on ? "Open collecting for every stage?" : "Close collecting for every stage? People can still see the payments."))) return;
+  if ($("subOpen")) $("subOpen").onclick = async () => { const on = !SUBST.open; if (!await BAS.ask(T(on ? "Open collecting for every stage?" : "Close collecting for every stage? People can still see the payments."))) return;
     const { error } = await supabaseClient.rpc("set_sub_open", { p_on: on }); if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast(T("Saved ✓")); load(CUR && CUR.id); };
   if ($("subWho")) {
     $("subWho").onchange = () => { $("subPk").hidden = $("subWho").value !== "picked"; };
@@ -779,7 +778,7 @@ function subsView() {
   if ($("apNo")) $("apNo").onclick = () => { PAYASK = null; subsView(); };
   document.querySelectorAll("[data-spart]").forEach(b => b.onclick = () => { const v = prompt("How much did they pay (EGP)?"); if (v === null) return; if (!(Number(v) > 0)) return BAS.toast("Write a number", "err"); pay(Number(b.dataset.spart), Number(v)); });
   bindSubHead();
-  document.querySelectorAll("[data-sdel]").forEach(b => b.onclick = async () => { if (!confirm("Remove this payment?")) return; const { error } = await supabaseClient.rpc("delete_sub", { p_id: Number(b.dataset.sdel) }); if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast("Removed"); load(CUR && CUR.id); });
+  document.querySelectorAll("[data-sdel]").forEach(b => b.onclick = async () => { if (!await BAS.ask("Remove this payment?")) return; const { error } = await supabaseClient.rpc("delete_sub", { p_id: Number(b.dataset.sdel) }); if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast("Removed"); load(CUR && CUR.id); });
 }
 
 // ---------- settings for this stage ----------

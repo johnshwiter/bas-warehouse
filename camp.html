@@ -351,7 +351,7 @@ function bind() {
   });
   $("view").querySelectorAll("[data-hide]").forEach(b => b.onclick = async e => {
     e.preventDefault(); const p = ROSTER.find(x => x.id === Number(b.dataset.hide));
-    if (!confirm("Remove " + p.name + " from the stage's list? Past trips keep the name.")) return;
+    if (!await BAS.ask("Remove " + p.name + " from the stage's list? Past trips keep the name.")) return;
     const r = await supabaseClient.from("roster").update({ is_active: false }).eq("id", p.id);
     if (r.error) return BAS.toast(BAS.errText(r.error), "err");
     ROSTER = ROSTER.filter(x => x.id !== p.id); delete PICK[p.id]; if (NEW) { keepNew(); renderNew(); } else render();
@@ -376,7 +376,7 @@ function bind() {
     const rows = [];
     Object.keys(GRID).forEach(pid => Object.keys(GRID[pid]).forEach(k => { const n = Number(GRID[pid][k]); if (n > 0) { const s = k.split(":"); rows.push({ person_id: Number(pid), item_id: Number(s[0]), variant_id: s[1] ? Number(s[1]) : null, qty: n }); } }));
     const bad = R.items.some(l => { const k = l.item_id + ":" + (l.variant_id || ""); return qtyOf(l) > 0 && Object.keys(GRID).reduce((t, pid) => t + Number(GRID[pid][k] || 0), 0) !== qtyOf(l); });
-    if (bad && !confirm("Some totals don't match the items. Save anyway?")) return;
+    if (bad && !await BAS.ask("Some totals don't match the items. Save anyway?")) return;
     const { error } = await supabaseClient.rpc("set_custody", { p_res: ID, p_rows: rows });
     if (error) return BAS.toast(BAS.errText(error), "err");
     BAS.toast("3ohda saved"); load();

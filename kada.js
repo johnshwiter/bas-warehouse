@@ -133,7 +133,7 @@ window.KADAV = (function () {
     }
     async function save(finish) {
       const rows = Object.keys(S.state).filter(id => S.state[id]).map(id => ({ roster_id: Number(id), status: S.state[id] }));
-      if (finish && rows.length < o.kada.length && !confirm(T("Some kada aren't marked. Finish anyway? They won't count."))) return;
+      if (finish && rows.length < o.kada.length && !await BAS.ask(T("Some kada aren't marked. Finish anyway? They won't count."))) return;
       const args = { p_meeting: S.cur.id, p_section: o.sec || null, p_rows: rows, p_finish: finish };
       const { error } = await supabaseClient.rpc("save_kada_att", args);
       if (error && BAS.isNetErr(error)) {
@@ -148,14 +148,14 @@ window.KADAV = (function () {
     function bind() {
       const el = o.el, g = id => document.getElementById(id);
       el.querySelectorAll("[data-add]").forEach(b => b.onclick = () => sheet(b.dataset.add));
-      el.querySelectorAll("[data-km]").forEach(b => b.onclick = () => {
-        if (S.dirty && !confirm(T("You have changes that aren't saved. Leave them?"))) return;
+      el.querySelectorAll("[data-km]").forEach(b => b.onclick = async () => {
+        if (S.dirty && !await BAS.ask(T("You have changes that aren't saved. Leave them?"))) return;
         if (S.dirty) BAS.draft.del(dk());
         S.cur = S.M.find(m => m.id === Number(b.dataset.km)); S.editing = false; S.dirty = false; fill(); draw();
       });
       if (g("kEdit")) g("kEdit").onclick = () => sheet(S.cur.kind, S.cur);
       if (g("kDel")) g("kDel").onclick = async () => {
-        if (!confirm(T("Delete this meeting?"))) return;
+        if (!await BAS.ask(T("Delete this meeting?"))) return;
         const { error } = await supabaseClient.rpc("delete_kada_meeting", { p_id: S.cur.id });
         if (error) return BAS.toast(BAS.errText(error), "err");
         load();

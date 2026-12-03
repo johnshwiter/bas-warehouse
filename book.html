@@ -146,7 +146,7 @@ async function loadDrafts() {
     '<div class="actions" style="margin:0"><button class="btn sm" data-dgo="' + d.id + '">Continue</button><button class="btn danger sm" data-ddel="' + d.id + '">Delete</button></div></div>').join("") + "</div>" : "";
   $("drafts").querySelectorAll("[data-dgo]").forEach(b => b.onclick = () => openDraft(DRAFTS.find(d => d.id === Number(b.dataset.dgo))));
   $("drafts").querySelectorAll("[data-ddel]").forEach(b => b.onclick = async () => {
-    if (!confirm("Delete this draft?")) return;
+    if (!await BAS.ask("Delete this draft?")) return;
     await supabaseClient.from("drafts").delete().eq("id", Number(b.dataset.ddel));
     if (DRAFT && DRAFT.id === Number(b.dataset.ddel)) DRAFT = null;
     loadDrafts();

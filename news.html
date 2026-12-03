@@ -48,7 +48,7 @@ async function load() {
     $("aGo").onclick = async () => {
       const t = $("aT").value.trim(), b = $("aB").value.trim(), to = Number($("aTo").value) || null;
       if (!t || !b) return BAS.toast(T("Write a title and a message"), "err");
-      if (!confirm(T("Post to") + " " + (to ? BAS.sectionName(to) : T("Everyone")) + "?")) return;
+      if (!await BAS.ask(T("Post to") + " " + (to ? BAS.sectionName(to) : T("Everyone")) + "?")) return;
       $("aGo").disabled = true;
       const { error } = await supabaseClient.from("announcements").insert({ title: t, body: b, target: to ? "section" : "all", section_id: to, service_id: null, created_by: BAS.user.id });
       $("aGo").disabled = false;

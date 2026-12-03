@@ -201,13 +201,13 @@ function bindReq() {
   BAS.bindComments($("view"), redraw);
   $("view").querySelectorAll("[data-cancel]").forEach(b => b.onclick = async () => {
     const id = Number(b.dataset.cancel);
-    if (!confirm("Cancel request #" + id + "? The items go back to available.")) return;
+    if (!await BAS.ask("Cancel request #" + id + "? The items go back to available.")) return;
     const { error } = await supabaseClient.rpc("close_reservation", { p_id: id, p_status: "Cancelled", p_reason: "Cancelled by leader" });
     if (error) return BAS.toast(BAS.errText(error), "err");
     BAS.toast("Request cancelled"); load();
   });
   $("view").querySelectorAll("[data-wd]").forEach(b => b.onclick = async () => {
-    if (!confirm("Withdraw your change? The request stays as it was.")) return;
+    if (!await BAS.ask("Withdraw your change? The request stays as it was.")) return;
     const { error } = await supabaseClient.rpc("decide_change", { p_change_id: Number(b.dataset.wd), p_approve: false, p_note: null });
     if (error) return BAS.toast(BAS.errText(error), "err");
     BAS.toast("Change withdrawn"); load();
@@ -300,11 +300,11 @@ function money() {
     if (!(v >= 0)) return BAS.toast("Price can't be negative", "err");
     rpc("set_loss_price", { p_id: id, p_unit_price: v }, "Price saved");
   });
-  $("view").querySelectorAll("[data-lpaid]").forEach(b => b.onclick = () => {
+  $("view").querySelectorAll("[data-lpaid]").forEach(b => b.onclick = async () => {
     const l = LOSSES.find(x => x.id === Number(b.dataset.lpaid));
-    if (confirm("Mark " + BAS.itemLabel(BY, l.item_id, l.variant_id) + " as paid? This records a payment of " + BAS.money(l.remaining) + ".")) rpc("settle_loss", { p_loss_id: l.id, p_note: null }, "Marked as paid");
+    if (await BAS.ask("Mark " + BAS.itemLabel(BY, l.item_id, l.variant_id) + " as paid? This records a payment of " + BAS.money(l.remaining) + ".")) rpc("settle_loss", { p_loss_id: l.id, p_note: null }, "Marked as paid");
   });
-  $("view").querySelectorAll("[data-pdel]").forEach(b => b.onclick = () => { if (confirm("Delete this payment? You can restore it from Deleted.")) rpc("trash_item", { p_kind: "payment", p_id: b.dataset.pdel }, "Payment deleted"); });
+  $("view").querySelectorAll("[data-pdel]").forEach(b => b.onclick = async () => { if (await BAS.ask("Delete this payment? You can restore it from Deleted.")) rpc("trash_item", { p_kind: "payment", p_id: b.dataset.pdel }, "Payment deleted"); });
   $("view").querySelectorAll("[data-pedit]").forEach(b => b.onclick = () => {
     const p = PAYMENTS.find(x => x.id === Number(b.dataset.pedit));
     const amt = prompt("Amount (EGP):", String(Number(p.amount))); if (amt === null) return;
@@ -319,7 +319,7 @@ function money() {
     const note = prompt("Note:", l.note || ""); if (note === null) return;
     rpc("admin_edit_loss", { p_id: l.id, p_kind: /dam|باي/i.test(kind) ? "damaged" : "missing", p_qty: Number(qty), p_price: Number(price), p_note: note }, "Saved");
   });
-  $("view").querySelectorAll("[data-ldel]").forEach(b => b.onclick = () => { if (confirm("Delete this missing/damaged record (and payments tied to it)? You can restore it from Deleted.")) rpc("trash_item", { p_kind: "loss", p_id: b.dataset.ldel }, "Deleted"); });
+  $("view").querySelectorAll("[data-ldel]").forEach(b => b.onclick = async () => { if (await BAS.ask("Delete this missing/damaged record (and payments tied to it)? You can restore it from Deleted.")) rpc("trash_item", { p_kind: "loss", p_id: b.dataset.ldel }, "Deleted"); });
 }
 
 // ---------- messages with the warehouse team ----------
@@ -364,7 +364,7 @@ function news() {
   };
   $("view").querySelectorAll("[data-aedit]").forEach(b => b.onclick = () => editAnn(ANN.find(x => x.id === Number(b.dataset.aedit)), load));
   $("view").querySelectorAll("[data-adel]").forEach(b => b.onclick = async () => {
-    if (!confirm("Delete this announcement?")) return;
+    if (!await BAS.ask("Delete this announcement?")) return;
     const { error } = await supabaseClient.rpc("trash_item", { p_kind: "announcement", p_id: b.dataset.adel });
     if (error) return BAS.toast(BAS.errText(error), "err");
     load();
@@ -399,7 +399,7 @@ function dayDetail(iso, items) {
   if ($("cAdd2")) $("cAdd2").onclick = () => eventSheet(null, iso);
   $("cDay").querySelectorAll("[data-eedit]").forEach(b => b.onclick = () => eventSheet(EVENTS.find(e => e.id === Number(b.dataset.eedit))));
   $("cDay").querySelectorAll("[data-edel]").forEach(b => b.onclick = async () => {
-    if (!confirm("Delete this event?")) return;
+    if (!await BAS.ask("Delete this event?")) return;
     const { error } = BAS.isAdmin() ? await supabaseClient.rpc("trash_item", { p_kind: "event", p_id: b.dataset.edel }) : await supabaseClient.from("events").delete().eq("id", Number(b.dataset.edel));
     if (error) return BAS.toast(BAS.errText(error), "err");
     load();

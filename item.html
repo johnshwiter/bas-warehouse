@@ -132,7 +132,7 @@ function bindM() {
     BAS.toast(status === "Fixed" ? "Back in stock" : "Written off"); load();
   };
   $("view").querySelectorAll("[data-mfix]").forEach(b => b.onclick = () => close(Number(b.dataset.mfix), "Fixed"));
-  $("view").querySelectorAll("[data-mwo]").forEach(b => b.onclick = () => { if (confirm("Write these pieces off? They leave the stock for good.")) close(Number(b.dataset.mwo), "Written off"); });
+  $("view").querySelectorAll("[data-mwo]").forEach(b => b.onclick = async () => { if (await BAS.ask("Write these pieces off? They leave the stock for good.")) close(Number(b.dataset.mwo), "Written off"); });
 }
 
 function maintSheet() {

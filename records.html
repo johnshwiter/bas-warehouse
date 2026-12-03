@@ -190,7 +190,7 @@ function draw() {
       ? '<p class="meta" style="margin-top:0">' + esc(T("Archive the ones who left first. Then this clears “not in the 2026 registration” for the scouts left on this stage's list. Other reasons stay.")) + '</p><button class="btn ok" id="regOk">✓ ' + esc(T("Everyone left here is still in the group")) + " (" + regN + ")</button>"
       : '<p class="meta" style="margin:0">💡 ' + esc(T("Pick a stage to clear “not in the 2026 registration” for everyone left on its list in one tap.")) + "</p>") + "</div>");
   if ($("regOk")) $("regOk").onclick = async () => {
-    if (!confirm(T("Everyone left here is still in the group") + " (" + regN + ")?")) return;
+    if (!await BAS.ask(T("Everyone left here is still in the group") + " (" + regN + ")?")) return;
     const { data, error } = await supabaseClient.rpc("clear_reg_doubt", { p_section: sec });
     if (error) return BAS.toast(BAS.errText(error), "err");
     BAS.toast("✅ " + data); load();
@@ -225,7 +225,7 @@ function drawDoubles() {
   $("dupAll").onclick = async () => {
     const pick = boxes.filter(b => b.checked).map(b => [D[Number(b.dataset.dt)].a, D[Number(b.dataset.dt)].b]);
     if (!pick.length) return;
-    if (!confirm(T("Join") + " " + pick.length + " " + T("pairs? Each pair becomes one scout. You can't split them again."))) return;
+    if (!await BAS.ask(T("Join") + " " + pick.length + " " + T("pairs? Each pair becomes one scout. You can't split them again."))) return;
     const done = new Set(); let ok = 0, bad = [];
     $("dupAll").disabled = true;
     for (const [a, b] of pick) {
@@ -350,7 +350,7 @@ function subSheet(sub) {
   $("sBk").onclick = intakeSheet;
   $("sNew").onclick = async () => {
     const nm = (d.name || d.name_ar || "").trim(); if (!nm) return;
-    if (!confirm(T("Add") + " " + nm + " " + T("as a new scout in") + " " + secName(sub.section_id) + "?")) return;
+    if (!await BAS.ask(T("Add") + " " + nm + " " + T("as a new scout in") + " " + secName(sub.section_id) + "?")) return;
     const r = await supabaseClient.rpc("add_names", { p_section: sub.section_id, p_names: nm, p_gender: null, p_role: "3ayel", p_tali3a: null });
     if (r.error) return BAS.toast(BAS.errText(r.error), "err");
     await load();
@@ -358,7 +358,7 @@ function subSheet(sub) {
     if (p) regSheet(p, sub);
   };
   $("sDrop").onclick = async () => {
-    if (!confirm(T("Throw this form away? Its photos are deleted."))) return;
+    if (!await BAS.ask(T("Throw this form away? Its photos are deleted."))) return;
     const r = await supabaseClient.rpc("reg_done", { p_id: sub.id, p_roster: null, p_saved: false });
     if (r.error) return BAS.toast(BAS.errText(r.error), "err");
     const fl = Object.values(sub.files || {}); if (fl.length) await supabaseClient.storage.from("intake").remove(fl);
@@ -619,7 +619,7 @@ async function personSheet(p) {
     BAS.toast(T("Saved")); await load(); personSheet(ALL.find(x => x.id === p.id));
   };
   const active = async on => {
-    if (!confirm(on ? T("Bring back") + " " + p.name + "?" : T("Archive") + " " + p.name + "? " + T("They leave the stage's lists, but everything about them stays saved here."))) return;
+    if (!await BAS.ask(on ? T("Bring back") + " " + p.name + "?" : T("Archive") + " " + p.name + "? " + T("They leave the stage's lists, but everything about them stays saved here."))) return;
     const { error } = await supabaseClient.rpc("set_person_active", { p_id: p.id, p_active: on });
     if (error) return err(BAS.errText(error));
     o.hidden = true; BAS.toast(T(on ? "Brought back" : "Archived")); load();
@@ -648,7 +648,7 @@ async function personSheet(p) {
     '<br><small class="mut">' + esc(BAS.fmtDateTime(x.changed_at)) + " · " + esc(x.changed_by_name || "") + "</small>" +
     (undo(x.field) ? ' <button class="linkbtn" data-undo="' + x.id + '">↩ ' + esc(T("Put this back")) + "</button>" : "") + "</li>").join("") + "</ul>";
   $("rHist").querySelectorAll("[data-undo]").forEach(b => b.onclick = async () => {
-    if (!confirm(T("Put the old value back?"))) return;
+    if (!await BAS.ask(T("Put the old value back?"))) return;
     const { error } = await supabaseClient.rpc("restore_person_value", { p_hist: Number(b.dataset.undo) });
     if (error) return err(BAS.errText(error));
     BAS.toast(T("Saved")); await load(); personSheet(ALL.find(x => x.id === p.id));
