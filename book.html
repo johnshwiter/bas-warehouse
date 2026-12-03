@@ -49,6 +49,34 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const esc = s => BAS.esc(s);
+// the request you're making is kept on this phone/laptop as you go, so a reload, another tab or closing the app doesn't lose it
+let AUTO = null;
+const AKEY = () => "basCartAuto:" + BAS.user.id;
+function autoSave() {
+  if (EDIT || !BAS.user) return;
+  const form = $("coSend") && !$("sheet").hidden ? autoForm() : (AUTO && AUTO.form) || null;
+  try {
+    if (!Object.keys(CART).length && !(form && (form.date || form.notes || form.whyP))) { localStorage.removeItem(AKEY()); AUTO = null; return; }
+    AUTO = { cart: CART, form, draft: DRAFT ? DRAFT.id : null, event: EVENT ? EVENT.id : null, at: Date.now() };
+    localStorage.setItem(AKEY(), JSON.stringify(AUTO));
+  } catch (e) {}
+}
+function autoForm() { const d = draftData(); delete d.cart; d.whyP = $("coWhyP") ? $("coWhyP").value : ""; d.ret = $("coRet") ? $("coRet").value : ""; return d; }
+function autoClear() { try { localStorage.removeItem(AKEY()); } catch (e) {} AUTO = null; }
+function autoRestore() {
+  let a = null; try { a = JSON.parse(localStorage.getItem(AKEY()) || "null"); } catch (e) {}
+  if (!a || Date.now() - (a.at || 0) > 21 * 864e5) { autoClear(); return; }
+  if ((a.event || null) !== (EVENT ? EVENT.id : null)) return;
+  let n = 0, dropped = 0;
+  Object.keys(a.cart || {}).forEach(k => { const q = Math.min(Number(a.cart[k]) || 0, availFor(k)); if (q > 0) { CART[k] = q; n += q; } if (q < a.cart[k]) dropped++; });
+  if (a.draft) DRAFT = DRAFTS.find(d => d.id === a.draft) || null;
+  AUTO = a;
+  if (!n && !(a.form && a.form.date)) return;
+  const T = x => esc(BAS.tr ? BAS.tr(x) : x);
+  $("editNote").innerHTML = '<div class="msg info">↩️ ' + T("Your unfinished request is back.") + (dropped ? " " + T("Some items have fewer pieces available now; quantities were lowered.") : "") +
+    ' <button type="button" class="linkbtn" id="autoNew">' + T("Start over") + "</button></div>";
+  $("autoNew").onclick = () => { CART = {}; DRAFT = null; autoClear(); $("editNote").innerHTML = ""; draw(); };
+}
 let MOST = { stage: [], all: [] }, STOCK = [], CART = {}, CAT = "All", EDIT = null, OWN = {}, WAIT = [], DRAFTS = [], DRAFT = null, EVENT = null, AIFILL = null;
 
 (async function () {
@@ -86,6 +114,7 @@ let MOST = { stage: [], all: [] }, STOCK = [], CART = {}, CAT = "All", EDIT = nu
         $("editNote").innerHTML = '<div class="msg info">' + (AIFILL.from === "plan" ? "" : "🤖 ") + esc(BAS.tr ? BAS.tr(nt) : nt) + "</div>";
       }
     }
+    if (!EDIT && !AIFILL) autoRestore();
     chips(); draw(); waitAlerts();
     if (AIFILL && Object.keys(CART).length) openCheckout();
   } catch (e) { $("grid").innerHTML = '<div class="msg err">' + esc(BAS.errText(e)) + "</div>"; }
@@ -126,6 +155,7 @@ async function loadDrafts() {
 // camps and trips are made on the camp page (items + people together); the cart goes along
 function toCamp(kind, extra) {
   try { sessionStorage.setItem("basCampCart", JSON.stringify(CART)); } catch (e) {}
+  autoClear();   // the camp page takes the cart from here
   location.href = "camp.html?new=" + kind + "&cart=1" + (extra || "");
 }
 function openDraft(d) {
@@ -268,6 +298,7 @@ function draw() {
   document.body.classList.toggle("has-cart", !$("cartBar").hidden);
   $("cartCount").textContent = lines.length + (lines.length === 1 ? " item" : " items") + " · " + pieces + (pieces === 1 ? " piece" : " pieces");
   $("cartHint").textContent = EDIT ? "EDITING #" + EDIT.id : "READY TO SEND";
+  autoSave();
 }
 
 function cartLines() {
@@ -362,6 +393,13 @@ function openCheckout() {
     set("coWho", d.who); set("coNew", d.newName); set("coDate", d.date); set("coTime", d.time); set("coUntil", d.until); set("coPlace", d.place); set("coNotes", d.notes); set("coKind", d.kind); set("coEnd", d.end);
     if ($("coWho")) $("coWho").onchange(); if ($("coKind")) $("coKind").onchange(); lateCheck();
   }
+  if (AUTO && AUTO.form && !r && !AIFILL) {   // what was typed before the reload
+    const d = AUTO.form, set = (id, v) => { if ($(id) && v != null && v !== "") $(id).value = v; };
+    set("coWho", d.who); set("coNew", d.newName); set("coDate", d.date && d.date >= BAS.todayISO() ? d.date : ""); set("coTime", d.time); set("coUntil", d.until);
+    set("coPlace", d.place); set("coNotes", d.notes); set("coEnd", d.end); set("coWhyP", d.whyP); set("coRet", d.ret);
+    if ($("coWho")) $("coWho").onchange(); lateCheck();
+  }
+  o.oninput = autoSave; o.onchange = autoSave;
   if (AIFILL && !r) {
     const d = AIFILL, set = (id, v) => { if ($(id) && v != null && v !== "") $(id).value = v; };
     set("coWho", d.who); set("coDate", d.date && d.date >= BAS.todayISO() ? d.date : ""); set("coTime", d.time); set("coUntil", d.until); set("coPlace", d.place); set("coNotes", d.notes); set("coKind", d.kind);
@@ -442,7 +480,7 @@ async function send() {
   if (!EDIT && DRAFT) { await supabaseClient.from("drafts").delete().eq("id", DRAFT.id); DRAFT = null; }
   $("sheet").innerHTML = '<div class="sheet"><h2>' + msg + '</h2><p class="sub">' + esc(sub) + "</p>" + (trip ? '<div class="msg info">Phase 2: write who is going now, or later from your stage page.</div>' : "") +
     '<div class="actions">' + (trip ? '<a class="btn gold" href="camp.html?id=' + res.data + '#p2">Write who is going now</a>' : "") + '<a class="btn' + (trip ? " line" : "") + '" href="' + back + '">' + (pers ? BAS.tr("My personal requests") : BAS.isAdmin() ? "Go to requests" : "Go to my stage") + '</a><a class="btn line" href="book.html">Book something else</a></div></div>';
-  CART = {}; OWN = {};
+  CART = {}; OWN = {}; autoClear();
 }
 </script>
 </body>
