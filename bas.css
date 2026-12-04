@@ -1034,3 +1034,7 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .qc-row.need { background: color-mix(in srgb, var(--gold) 9%, transparent); } .qc-n { flex: 1; min-width: 0; display: flex; flex-direction: column; } .qc-n small { opacity: .7; font-size: 12px; }
 .qc-row > input { width: 78px; text-align: center; } .qc-vs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 60%; } .qc-vs label { display: flex; flex-direction: column; font-size: 11px; align-items: center; } .qc-vs input { width: 62px; text-align: center; }
 .qc-act { position: sticky; bottom: 0; background: var(--card, #fff); padding-top: 8px; }
+
+.chat-prev img { width: 76px; height: 76px; transition: transform .2s; }
+.chat-prev .pv-fl, .chat-prev .pv-rt { position: absolute; top: auto; right: auto; bottom: 2px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(20,14,96,.8); color: #fff; font-size: 14px; line-height: 26px; padding: 0; cursor: pointer; }
+.chat-prev .pv-fl { inset-inline-start: 2px; } .chat-prev .pv-rt { inset-inline-end: 2px; }

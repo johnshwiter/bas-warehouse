@@ -855,7 +855,19 @@ const BAS = {
     o.onclick = () => o.remove();
     document.body.appendChild(o);
   },
-  shrink(file, max) {
+  // a photo → a smaller jpeg. The phone's turn/mirror tag (EXIF) is applied, then the sender's own ↔ / ⟳ choice (t = { flip, rot }).
+  async shrink(file, max, t) {
+    t = t || {};
+    if (window.createImageBitmap) {
+      try {
+        const bm = await createImageBitmap(file, { imageOrientation: "from-image" });
+        const k = Math.min(1, (max || 1280) / Math.max(bm.width, bm.height)), w = Math.round(bm.width * k), h = Math.round(bm.height * k);
+        const side = (t.rot || 0) % 180 !== 0, c = document.createElement("canvas"); c.width = side ? h : w; c.height = side ? w : h;
+        const g = c.getContext("2d"); g.translate(c.width / 2, c.height / 2); g.rotate((t.rot || 0) * Math.PI / 180); if (t.flip) g.scale(-1, 1);
+        g.drawImage(bm, -w / 2, -h / 2, w, h); if (bm.close) bm.close();
+        return await new Promise((ok, bad) => c.toBlob(b => b ? ok(b) : bad(new Error("That file is not a photo.")), "image/jpeg", 0.8));
+      } catch (e) { /* older phones: the plain way below */ }
+    }
     return new Promise((ok, bad) => {
       const rd = new FileReader(), img = new Image();
       rd.onload = () => {
@@ -914,16 +926,20 @@ const BAS = {
     const rbar = box.querySelector(".chat-reply");
     const all = msgs || this._lastMsgs || [];
     const list = box.querySelector(".chat-list"), ta = box.querySelector("textarea"), fileIn = box.querySelector('input[type="file"]'), prev = box.querySelector(".chat-prev");
-    let files = [];
+    let files = [], tf = [];
     const showPrev = () => {
       prev.hidden = !files.length;
-      prev.innerHTML = files.map((f, i) => '<span><img alt="" src="' + URL.createObjectURL(f) + '"><button type="button" data-rmf="' + i + '" aria-label="Remove">✕</button></span>').join("");
-      prev.querySelectorAll("[data-rmf]").forEach(b => b.onclick = () => { files.splice(Number(b.dataset.rmf), 1); showPrev(); });
+      // each photo shows the way it will be sent; ↔ mirrors it, ⟳ turns it (for selfies that come out flipped)
+      prev.innerHTML = files.map((f, i) => { const t = tf[i] || {}; return '<span><img alt="" src="' + (f._u || (f._u = URL.createObjectURL(f))) + '" style="transform:rotate(' + (t.rot || 0) + "deg)" + (t.flip ? " scaleX(-1)" : "") + '">' +
+        '<button type="button" data-rmf="' + i + '" aria-label="Remove">✕</button><button type="button" class="pv-fl" data-flf="' + i + '" title="Mirror">↔</button><button type="button" class="pv-rt" data-rtf="' + i + '" title="Turn">⟳</button></span>'; }).join("");
+      prev.querySelectorAll("[data-rmf]").forEach(b => b.onclick = () => { const i = Number(b.dataset.rmf); files.splice(i, 1); tf.splice(i, 1); showPrev(); });
+      prev.querySelectorAll("[data-flf]").forEach(b => b.onclick = () => { const i = Number(b.dataset.flf); tf[i] = Object.assign({}, tf[i], { flip: !(tf[i] || {}).flip }); showPrev(); });
+      prev.querySelectorAll("[data-rtf]").forEach(b => b.onclick = () => { const i = Number(b.dataset.rtf); tf[i] = Object.assign({}, tf[i], { rot: (((tf[i] || {}).rot || 0) + 90) % 360 }); showPrev(); });
     };
     fileIn.onchange = () => {
       const add = [...fileIn.files].filter(f => /^image\//.test(f.type));
       if (files.length + add.length > 4) this.toast(this.tr ? this.tr("Up to 4 photos per message.") : "Up to 4 photos per message.", "err");
-      files = files.concat(add).slice(0, 4); fileIn.value = ""; showPrev();
+      files = files.concat(add).slice(0, 4); tf = tf.concat(add.map(() => ({}))).slice(0, 4); fileIn.value = ""; showPrev();
     };
     list.scrollTop = list.scrollHeight;
     this.fillImages(list).then(() => { list.scrollTop = list.scrollHeight; });
@@ -937,8 +953,8 @@ const BAS = {
       const folder = target.reservation ? "r" + target.reservation : target.section ? "s" + target.section : "v" + target.service;
       const paths = [];
       try {
-        for (const f of files) {
-          const blob = await this.shrink(f, 1280);
+        for (const [i, f] of files.entries()) {
+          const blob = await this.shrink(f, 1280, tf[i]);
           const path = folder + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
           const up = await supabaseClient.storage.from("chat").upload(path, blob, { contentType: "image/jpeg" });
           if (up.error) throw up.error;
@@ -948,7 +964,7 @@ const BAS = {
       const { error } = await supabaseClient.rpc("send_message", { p_section: target.section || null, p_service: target.service || null, p_reservation: target.reservation || null, p_body: body, p_images: paths, p_reply_to: replyTo });
       btn.disabled = false;
       if (error) { if (paths.length) supabaseClient.storage.from("chat").remove(paths); return this.toast(this.errText(error), "err"); }
-      ta.value = ""; ta.style.height = "auto"; files = []; showPrev(); replyTo = null; rbar.hidden = true;
+      ta.value = ""; ta.style.height = "auto"; files = []; tf = []; showPrev(); replyTo = null; rbar.hidden = true;
       reload();
     };
     box.querySelectorAll("[data-mrep]").forEach(b => b.onclick = () => {
