@@ -108,8 +108,37 @@ function clamp() {
 }
 function apply() { clamp(); const s = $("ts"); if (s) { s.style.transform = "translate(" + V.x + "px," + V.y + "px) scale(" + V.s + ")"; s.style.setProperty("--k", 1 / V.s); } }
 function zoomAt(f, cx, cy) {
+  if (SWITCHING) return;
+  // zooming out on a corner photo that's already all on screen → back to the panorama, at that corner
+  if (f < 1 && CUR.kind === "photo" && V.s <= V.fit * 1.001 && backToPano()) return;
   const max = V.fit * (CUR.kind === "pano" ? 2.2 : 3), ns = Math.min(max, Math.max(V.fit, V.s * f));
   V.x = cx - (cx - V.x) * ns / V.s; V.y = cy - (cy - V.y) * ns / V.s; V.s = ns; apply();
+  // zooming into a corner of the panorama → its clear photo takes over by itself
+  if (f > 1 && CUR.kind === "pano" && V.s >= V.fit * 1.7) intoPhoto();
+}
+// ---------- zoom into a corner = its clear photo (like Google Maps) ----------
+let SWITCHING = false, FROM = null;
+function fadeTo(id, then) {
+  SWITCHING = true; const v = $("tv"); if (v) v.classList.add("fading");
+  setTimeout(() => { go(id, () => { fit(); then(); const nv = $("tv"); if (nv) { nv.classList.add("fading"); requestAnimationFrame(() => requestAnimationFrame(() => nv.classList.remove("fading"))); } setTimeout(() => { SWITCHING = false; }, 450); }); }, 180);
+}
+function intoPhoto() {
+  const v = $("tv"), im = $("ti"); if (!v || !im) return;
+  const cx = v.clientWidth / 2, cy = v.clientHeight / 2, W = im.naturalWidth * V.s, H = im.naturalHeight * V.s;
+  let best = null, bd = 1e9;
+  SPOTS.filter(p => p.scene_id === CUR.id && p.target_scene && SCENES.some(s => s.id === p.target_scene)).forEach(p => {
+    const d = Math.hypot(V.x + p.x * W - cx, V.y + p.y * H - cy); if (d < bd) { bd = d; best = p; } });
+  if (!best || bd > Math.max(v.clientWidth, v.clientHeight) * 0.45) return;   // no corner photo near the middle: keep zooming the panorama
+  const from = { scene: CUR.id, spot: best.id };
+  fadeTo(best.target_scene, () => { FROM = from; });   // the photo opens whole; zoom on from there
+}
+function backToPano() {
+  const f = FROM && SCENES.some(s => s.id === FROM.scene) ? FROM : null;
+  const arrow = f ? SPOTS.find(p => p.id === f.spot) : SPOTS.find(p => p.target_scene === CUR.id && SCENES.some(s => s.id === p.scene_id && s.kind === "pano"));
+  if (!arrow) return false;
+  FROM = null;
+  fadeTo(arrow.scene_id, () => centerOn(arrow.x, arrow.y, 1.45));
+  return true;
 }
 // a spot on the screen → a place on the picture (0–1)
 function toImg(cx, cy) { const r = $("tv").getBoundingClientRect(), im = $("ti"); return { x: (cx - r.left - V.x) / (im.naturalWidth * V.s), y: (cy - r.top - V.y) / (im.naturalHeight * V.s) }; }
@@ -182,7 +211,7 @@ function bind() {
   bindAdd();
   if (EDIT) bindEdit();
 }
-function go(id, then) { CUR = SCENES.find(s => s.id === id) || CUR; ADDING = null; gyroOn = false; draw(); history.replaceState(null, "", "#s" + CUR.id); if (then) { const im = $("ti"); if (im.complete && im.naturalWidth) then(); else im.addEventListener("load", then, { once: true }); } }
+function go(id, then) { if (!SWITCHING) FROM = null; CUR = SCENES.find(s => s.id === id) || CUR; ADDING = null; gyroOn = false; draw(); history.replaceState(null, "", "#s" + CUR.id); if (then) { const im = $("ti"); if (im.complete && im.naturalWidth) then(); else im.addEventListener("load", then, { once: true }); } }
 window.addEventListener("resize", () => { if ($("ti")) fit(); });
 window.addEventListener("deviceorientation", onGyro);
 

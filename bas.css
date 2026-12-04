@@ -1059,3 +1059,5 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .tour-pick { display: flex; flex-wrap: wrap; gap: 8px; } .tour-ilist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; max-height: 50vh; overflow: auto; margin-top: 8px; }
 .tour-pop { display: flex; gap: 12px; align-items: flex-start; margin-top: 10px; } .tour-pop img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; } .tour-pop-ic { font-size: 40px; } .tour-pop div { display: flex; flex-direction: column; } .tour-pop small { opacity: .75; }
 .tour-ed { margin-bottom: 8px; }
+
+.tour-v .tour-s { transition: opacity .18s ease; } .tour-v.fading .tour-s { opacity: 0; }
