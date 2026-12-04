@@ -429,7 +429,8 @@ const BAS = {
   },
   errText(e) {
     if (!e) return "Something went wrong.";
-    return (e.message || String(e)).replace(/^.*?ERROR:\s*/, "");
+    const m = (e.message || String(e)).replace(/^.*?ERROR:\s*/, "");
+    return /^PLACE_TAKEN:/.test(m) ? "⚠️ " + (this.tr ? this.tr("This place is taken") : "This place is taken") + ": " + m.replace(/^PLACE_TAKEN:\s*/, "") : m;
   },
 
   // ---------- dates ----------
@@ -1441,6 +1442,46 @@ BAS.varWord = function (x, form) {
   const col = vars.length > 0 && vars.every(v => this.COLOUR_RE.test(String(v.name || "").trim()));
   const W = { one: ["Colour", "Kind"], many: ["colours", "kinds"], Many: ["Colours", "Kinds"], all: ["All colours", "All kinds"] }[form || "one"];
   return W[col ? 0 : 1];
+};
+// ---------- 📍 is the place free? (meeting plans + warehouse requests) ----------
+// o = { date, from, until, place, section, service, plan, res, mixed, end }. The database decides with its own rules;
+// names it can't compare are sent (only the names) to the AI once, and the answer is kept for everyone.
+BAS.placeCheck = async function (o) {
+  const args = { p_date: o.date, p_from: o.from || "", p_until: o.until || null, p_place: o.place || "", p_section: o.section || null, p_service: o.service || null,
+    p_plan: o.plan || null, p_res: o.res || null, p_mixed: o.mixed || [], p_end_date: o.end || null };
+  if (!o.date || !String(o.place || "").trim() || !navigator.onLine) return { clash: [], unsure: false };
+  let { data, error } = await supabaseClient.rpc("place_check", args);
+  if (error || !data) return { clash: [], unsure: false };
+  if (!data.clash.length && data.ask.length) {
+    try {
+      const { data: ss } = await supabaseClient.auth.getSession();
+      const r = await fetch("/api/place", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + (ss.session && ss.session.access_token) }, body: JSON.stringify({ place: o.place, others: data.ask }) });
+      if (r.ok) { const again = await supabaseClient.rpc("place_check", args); if (!again.error && again.data) data = again.data; }
+      else return { clash: data.clash, unsure: true };
+    } catch (e) { return { clash: data.clash, unsure: true }; }
+  }
+  return { clash: data.clash || [], unsure: false };
+};
+BAS.placeMsg = function (c) {
+  const T = x => (this.tr ? this.tr(x) : x), hm = m => { m = Math.min(Number(m), 1439); return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+  return "⚠️ " + T("This place is taken") + ": «" + c.place + "» · " + c.who + " · " + this.fmtDate(c.date, true) + " " + this.time(hm(c.from)) + " – " + this.time(hm(c.to)) + ". " + T("Choose another place or another time.");
+};
+// live check while typing: el = the message box, get() returns the o above; returns a function that re-checks
+BAS.placeWatch = function (el, get) {
+  let tm = null, seq = 0;
+  const run = async () => {
+    const my = ++seq, o = get(); if (!o) { el.hidden = true; el._clash = null; return null; }
+    el.hidden = false; el.className = "msg"; el.textContent = "⏳ " + (this.tr ? this.tr("Checking the place…") : "Checking the place…");
+    const r = await this.placeCheck(o); if (my !== seq) return r;
+    el._clash = r.clash.length ? r.clash[0] : null;
+    if (r.clash.length) { el.className = "msg err"; el.textContent = this.placeMsg(r.clash[0]); }
+    else if (r.unsure) { el.className = "msg warn"; el.textContent = "ℹ️ " + this.tr("Couldn't compare the place with the other bookings right now. It will be checked again when you save."); }
+    else el.hidden = true;
+    return r;
+  };
+  const later = () => { clearTimeout(tm); tm = setTimeout(run, 700); };
+  later.now = run;
+  return later;
 };
 // the warehouse categories in the order the warehouse team chose (new ones go at the end)
 BAS.catSort = function (list) {

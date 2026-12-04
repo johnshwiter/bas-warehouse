@@ -363,7 +363,7 @@ function openCheckout() {
     '<div class="grid2"><div class="field"><label>Meeting date (pickup)</label><input type="date" id="coDate" min="' + BAS.todayISO() + '" value="' + esc(r ? r.meeting_date : "") + '"></div>' +
     '<div class="field"><label>From</label><input type="time" id="coTime" value="' + esc(T0[0]) + '"></div></div>' +
     '<div class="grid2"><div class="field"><label>Until (optional)</label><input type="time" id="coUntil" value="' + esc(T0[1]) + '"></div><div class="field" id="coRetW" hidden><label>' + esc(BAS.tr("Bring them back on")) + '</label><input type="date" id="coRet" min="' + BAS.todayISO() + '"></div></div>' +
-    '<div class="field" id="coPlaceW"><label>Meeting place</label><input id="coPlace" placeholder="Roof, villa, el dor el 5…" value="' + esc(r ? r.place : "") + '"></div>' +
+    '<div class="field" id="coPlaceW"><label>Meeting place</label><input id="coPlace" placeholder="Roof, villa, el dor el 5…" value="' + esc(r ? r.place : "") + '"></div><div class="msg" id="coPlaceMsg" hidden></div>' +
     '<div class="field"><label>Notes</label><textarea id="coNotes">' + esc(r ? r.notes || "" : "") + "</textarea></div>" +
     (r && !BAS.isAdmin() ? '<div class="field"><label>Why the change?</label><input id="coWhy" placeholder="More kids are coming…"></div>' : "") +
     '<div id="coLate" class="msg warn" hidden></div>' +
@@ -401,6 +401,10 @@ function openCheckout() {
     if ($("coWho")) $("coWho").onchange(); lateCheck();
   }
   o.oninput = autoSave; o.onchange = autoSave;
+  // 📍 the place must be free at that time (checked while typing, and again when sending)
+  PLACE = BAS.placeWatch($("coPlaceMsg"), placeGet);
+  ["coDate", "coTime", "coUntil", "coPlace", "coWho", "coKind", "coEnd"].forEach(id => { if ($(id)) { $(id).addEventListener("input", PLACE); $(id).addEventListener("change", PLACE); } });
+  if (placeGet()) PLACE.now();
   if (AIFILL && !r) {
     const d = AIFILL, set = (id, v) => { if ($(id) && v != null && v !== "") $(id).value = v; };
     set("coWho", d.who); set("coDate", d.date && d.date >= BAS.todayISO() ? d.date : ""); set("coTime", d.time); set("coUntil", d.until); set("coPlace", d.place); set("coNotes", d.notes); set("coKind", d.kind);
@@ -418,6 +422,15 @@ function openCheckout() {
 // "18:00" + "20:00" → "6:00 PM – 8:00 PM", and back
 function to12(v) { if (!v) return ""; let [h, m] = v.split(":").map(Number); const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return h + ":" + String(m).padStart(2, "0") + " " + ap; }
 function to24(t) { const m = /(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(t || ""); if (!m) return ""; let h = Number(m[1]); if (m[3]) { const pm = m[3].toUpperCase() === "PM"; if (pm && h < 12) h += 12; if (!pm && h === 12) h = 0; } return String(h).padStart(2, "0") + ":" + m[2]; }
+let PLACE = null;
+function placeGet() {
+  const w = $("coWho") ? $("coWho").value : "", pers = !EDIT && w === "p";
+  if (pers || !$("coDate") || !$("coDate").value || !$("coPlace") || !$("coPlace").value.trim()) return null;
+  const sec = w[0] === "s" ? Number(w.slice(1)) : !w || !$("coWho") ? (EDIT ? EDIT.section_id : BAS.profile.section_id) : null, svc = w[0] === "v" ? Number(w.slice(1)) : EDIT ? EDIT.service_id : null;
+  const kind = $("coKind") ? $("coKind").value : "Meeting";
+  return { date: $("coDate").value, from: $("coTime").value, until: $("coUntil") ? $("coUntil").value : "", place: $("coPlace").value.trim(), section: sec, service: svc,
+    res: EDIT ? EDIT.id : null, end: kind !== "Meeting" && $("coEnd") ? $("coEnd").value || null : null };
+}
 function fmtTimes(a, b) { return a ? to12(a) + (b ? " – " + to12(b) : "") : ""; }
 function parseTimes(s) { const p = String(s || "").split(/\s*[–-]\s*/); return [to24(p[0]), to24(p[1])]; }
 function lateCheck() {
@@ -454,6 +467,7 @@ async function send() {
   if ($("coOk") && !$("coOk").checked) return fail("Tick the box to confirm first.");
   const items = cartLines().map(l => ({ item_id: l.item.id, variant_id: l.variant ? l.variant.id : null, qty: l.qty }));
   const b = $("coSend"); b.disabled = true;
+  if (!pers && PLACE) { const pc = await PLACE.now(); if (pc && pc.clash.length) { b.disabled = false; return fail(BAS.placeMsg(pc.clash[0])); } }
   let res;
   try {
     if (EDIT && BAS.isAdmin()) res = await supabaseClient.rpc("admin_edit_reservation", { p_id: EDIT.id, p_date: date, p_time: time, p_place: place, p_notes: $("coNotes").value, p_items: items });
