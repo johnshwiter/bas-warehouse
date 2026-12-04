@@ -141,6 +141,8 @@ const BAS = {
   // ---------- top bar ----------
   // =================== top bar + side menu ===================
   menuGroups() { const G0 = this.menuGroups0();
+    // 🏚️ the warehouse tour, right after booking (or Stock for the warehouse team)
+    for (const g of G0) { const k = g.items.findIndex(x => x[0] === "book" || x[0] === "stock"); if (k >= 0 && !G0.some(h => h.items.some(x => x[0] === "tour"))) { g.items.splice(k + 1, 0, ["tour", "tour.html", "Warehouse tour"]); break; } }
     if (!this.isStandalone()) { const g = G0[G0.length - 1]; if (g && !g.items.some(x => x[0] === "install")) g.items.push(["install", "help.html#install", "Install the app"]); }
     return G0;
   },
@@ -199,6 +201,7 @@ const BAS = {
     try { let L = JSON.parse(localStorage.getItem("basRecent") || "[]").filter(x => x.h !== h); L.unshift({ t, h }); localStorage.setItem("basRecent", JSON.stringify(L.slice(0, 6))); } catch (e) {}
   },
   ICON_MORE: {
+    tour: '<path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-6h6v6"/><circle cx="12" cy="10.5" r="1.6"/>',
     install: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 7v7M9 11l3 3 3-3"/>',
     personal: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
     home: '<path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',

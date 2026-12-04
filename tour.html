@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Warehouse tour | BAS</title>
+<link rel="icon" href="logo.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#17196A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BAS">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<meta name="color-scheme" content="only light">
+<link rel="stylesheet" href="bas.css">
+<script>(function(){var t="light";try{t=localStorage.getItem("basTheme")==="dark"?"dark":"light"}catch(e){}document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content="only "+t})()</script>
+</head>
+<body>
+<main class="page">
+  <div class="head head-min"><div><p class="eyebrow" data-ar="المخزن">Warehouse</p><h1 id="title" data-ar="جولة في <em>المخزن</em>">Warehouse <em>tour</em></h1></div></div>
+  <div id="view"><div class="empty">Loading…</div></div>
+</main>
+<div class="overlay" id="sheet" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="common.js"></script>
+<script src="i18n.js"></script>
+<script>
+"use strict";
+// 🏚️ The virtual warehouse. A panorama to look around (drag, or move the phone), arrows to the close-up photos,
+// and points on the items: tap one to see what it is, how many are free, and book it. The warehouse team sets it up.
+const $ = id => document.getElementById(id), esc = s => BAS.esc(s), T = x => BAS.tr ? BAS.tr(x) : x;
+let SCENES = [], SPOTS = [], BY = {}, CUR = null, EDIT = false, URLS = {}, ADDING = null;
+const V = { s: 1, x: 0, y: 0, fit: 1 };   // the view: zoom and position
+const item = id => BY[id];
+const iname = i => i ? (BAS.lang === "ar" ? i.name_ar || i.name_en : i.name_en || i.name_ar) : "?";
+
+async function load() {
+  const [sc, sp, st] = await Promise.all([
+    supabaseClient.from("tour_scenes").select("*").order("is_main", { ascending: false }).order("sort").order("id"),
+    supabaseClient.from("tour_spots").select("*"),
+    BAS.loadStock().catch(() => ({ byId: {} }))]);
+  if (sc.error) throw sc.error;
+  SCENES = sc.data || []; SPOTS = sp.data || []; BY = st.byId || {};
+  const need = SCENES.map(s => s.path).filter(p => !URLS[p]);
+  if (need.length) { const r = await supabaseClient.storage.from("tour").createSignedUrls(need, 6 * 3600); (r.data || []).forEach(x => { if (x.signedUrl) URLS[x.path] = x.signedUrl; }); }
+}
+const mainScene = () => SCENES.find(s => s.is_main) || SCENES.find(s => s.kind === "pano") || SCENES[0];
+
+function draw() {
+  if (!SCENES.length) {
+    $("view").innerHTML = '<div class="empty">' + esc(T("The tour isn't set up yet.")) + (BAS.isAdmin() ? "<br><br>" + addBtn() : "") + "</div>";
+    bindAdd(); return;
+  }
+  if (!CUR || !SCENES.find(s => s.id === CUR.id)) CUR = mainScene();
+  const sc = CUR, main = mainScene(), others = SCENES.filter(s => s.id !== sc.id);
+  $("view").innerHTML =
+    '<div class="tour-bar">' + (sc.id !== main.id ? '<button class="btn line sm" id="tBack">← ' + esc(main.title || T("Panorama")) + "</button>" : "") +
+      '<b class="tour-t" dir="auto">' + esc(sc.title || (sc.kind === "pano" ? T("Panorama") : T("Photo"))) + "</b>" +
+      '<input id="tFind" list="tItems" placeholder="🔎 ' + esc(T("Where is…?")) + '"><datalist id="tItems">' + [...new Set(SPOTS.filter(p => p.item_id && item(p.item_id)).map(p => p.item_id))].map(id => '<option value="' + esc(iname(item(id))) + '">').join("") + "</datalist>" +
+      (BAS.isAdmin() ? '<button class="btn ' + (EDIT ? "gold" : "line") + ' sm" id="tEdit">✏️ ' + esc(T(EDIT ? "Done" : "Edit the tour")) + "</button>" : "") + "</div>" +
+    (EDIT ? editBar() : "") +
+    '<div class="tour-v' + (sc.kind === "pano" ? " pano" : "") + (ADDING ? " adding" : "") + '" id="tv"><div class="tour-s" id="ts"><img id="ti" alt="" draggable="false" src="' + esc(URLS[sc.path] || "") + '">' +
+      SPOTS.filter(p => p.scene_id === sc.id).map(spotHTML).join("") + "</div>" +
+      '<div class="tour-zoom"><button type="button" id="zIn" aria-label="Zoom in">＋</button><button type="button" id="zOut" aria-label="Zoom out">－</button>' +
+      (sc.kind === "pano" && window.DeviceOrientationEvent && /Mobi|Android|iPhone/i.test(navigator.userAgent) ? '<button type="button" id="zGyro" title="' + esc(T("Move with the phone")) + '">🧭</button>' : "") +
+      '<button type="button" id="zFull" aria-label="Full screen">⛶</button></div>' +
+      (ADDING ? '<div class="tour-hint">' + esc(T("Tap the spot on the picture.")) + ' <button class="linkbtn" id="addNo">' + esc(T("Cancel")) + "</button></div>" : "") + "</div>" +
+    (others.length ? '<div class="tour-thumbs">' + SCENES.map(s => '<button type="button" class="tour-th' + (s.id === sc.id ? " on" : "") + '" data-sc="' + s.id + '"><img alt="" src="' + esc(URLS[s.path] || "") + '"><span dir="auto">' + esc(s.title || T(s.kind === "pano" ? "Panorama" : "Photo")) + "</span></button>").join("") + "</div>" : "") +
+    '<div id="tPop"></div>';
+  bind();
+}
+function spotHTML(p) {
+  if (p.target_scene) { const t = SCENES.find(s => s.id === p.target_scene); if (!t) return "";
+    return '<button type="button" class="tsp go" data-sp="' + p.id + '" style="left:' + p.x * 100 + "%;top:" + p.y * 100 + '%">🔍 <span dir="auto">' + esc(p.label || t.title || T("Photo")) + "</span></button>"; }
+  const i = item(p.item_id); if (!i) return "";
+  const out = Number(i.available) <= 0;
+  return '<button type="button" class="tsp it' + (out ? " out" : "") + '" data-sp="' + p.id + '" data-iid="' + i.id + '" style="left:' + p.x * 100 + "%;top:" + p.y * 100 + '%" title="' + esc(iname(i)) + '"><i></i></button>';
+}
+function editBar() {
+  const sc = CUR;
+  return '<div class="panel tour-ed"><div class="actions" style="margin:0;flex-wrap:wrap;gap:6px">' + addBtn() +
+    '<button class="btn line sm" id="spAdd">📍 ' + esc(T("Point on an item")) + "</button>" +
+    (SCENES.length > 1 ? '<button class="btn line sm" id="spGo">🔍 ' + esc(T("Arrow to another photo")) + "</button>" : "") +
+    '<button class="btn line sm" id="scRen">✏️ ' + esc(T("Rename")) + "</button>" +
+    (sc.is_main ? "" : '<button class="btn line sm" id="scMain">⭐ ' + esc(T("Make it the start")) + "</button>") +
+    '<button class="btn line sm" id="scSwap">🔄 ' + esc(T("Change the picture")) + '<input type="file" accept="image/*" id="scSwapF" hidden></button>' +
+    '<button class="btn danger sm" id="scDel">🗑 ' + esc(T("Delete this picture")) + "</button></div>" +
+    '<p class="meta" style="margin:6px 0 0">' + esc(T("Tap a point to edit or delete it. Drag a point to move it.")) + "</p></div>";
+}
+const addBtn = () => '<label class="btn gold sm">➕ ' + esc(T("Add pictures")) + '<input type="file" accept="image/*" multiple id="scAddF" hidden></label>';
+
+// ---------- the view: drag, pinch, zoom, phone movement ----------
+function fit() {
+  const v = $("tv"), im = $("ti"); if (!v || !im || !im.naturalWidth) return;
+  const vw = v.clientWidth, vh = v.clientHeight, iw = im.naturalWidth, ih = im.naturalHeight;
+  $("ts").style.width = iw + "px"; $("ts").style.height = ih + "px";
+  V.fit = CUR.kind === "pano" ? vh / ih : Math.min(vw / iw, vh / ih);   // the panorama fills the height and you look around; a photo fits whole
+  V.s = V.fit; V.x = (vw - iw * V.s) / 2; V.y = (vh - ih * V.s) / 2;
+  apply();
+}
+function clamp() {
+  const v = $("tv"), im = $("ti"); if (!v || !im) return;
+  const vw = v.clientWidth, vh = v.clientHeight, w = im.naturalWidth * V.s, h = im.naturalHeight * V.s;
+  V.x = w <= vw ? (vw - w) / 2 : Math.min(0, Math.max(vw - w, V.x));
+  V.y = h <= vh ? (vh - h) / 2 : Math.min(0, Math.max(vh - h, V.y));
+}
+function apply() { clamp(); const s = $("ts"); if (s) { s.style.transform = "translate(" + V.x + "px," + V.y + "px) scale(" + V.s + ")"; s.style.setProperty("--k", 1 / V.s); } }
+function zoomAt(f, cx, cy) {
+  const max = V.fit * (CUR.kind === "pano" ? 2.2 : 3), ns = Math.min(max, Math.max(V.fit, V.s * f));
+  V.x = cx - (cx - V.x) * ns / V.s; V.y = cy - (cy - V.y) * ns / V.s; V.s = ns; apply();
+}
+// a spot on the screen → a place on the picture (0–1)
+function toImg(cx, cy) { const r = $("tv").getBoundingClientRect(), im = $("ti"); return { x: (cx - r.left - V.x) / (im.naturalWidth * V.s), y: (cy - r.top - V.y) / (im.naturalHeight * V.s) }; }
+function centerOn(x, y, zoom) {
+  const v = $("tv"), im = $("ti"); if (zoom) V.s = Math.min(V.fit * zoom, V.fit * 3);
+  V.x = v.clientWidth / 2 - x * im.naturalWidth * V.s; V.y = v.clientHeight / 2 - y * im.naturalHeight * V.s; apply();
+}
+let gyroOn = false, gyro0 = null, gyroX0 = 0;
+function onGyro(e) {
+  if (!gyroOn || e.alpha == null || !$("ti")) return;
+  if (gyro0 == null) { gyro0 = e.alpha; gyroX0 = V.x; }
+  let d = e.alpha - gyro0; if (d > 180) d -= 360; if (d < -180) d += 360;
+  const w = $("ti").naturalWidth * V.s;
+  V.x = gyroX0 + d / 180 * w; apply();   // turning the phone 180° walks across the whole panorama
+}
+
+function bind() {
+  const v = $("tv"), im = $("ti");
+  if (im.complete && im.naturalWidth) fit(); else im.onload = () => { fit(); focusPending(); };
+  // drag (one finger / mouse) and pinch (two fingers)
+  const pts = new Map(); let last = null, pinch = null, moved = false, dragSp = null, downSp = null;
+  v.onpointerdown = e => {
+    if (e.target.closest(".tour-zoom") || e.target.closest(".tour-hint")) return;
+    const sp = e.target.closest(".tsp");
+    if (sp && EDIT && !ADDING) { dragSp = { el: sp, id: Number(sp.dataset.sp), moved: false }; v.setPointerCapture(e.pointerId); return; }
+    downSp = sp;   // remembered here: once the finger is captured, the "up" no longer says which point it was on
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); v.setPointerCapture(e.pointerId); moved = false;
+    if (pts.size === 1) last = { x: e.clientX, y: e.clientY };
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; }
+  };
+  v.onpointermove = e => {
+    if (dragSp) { const p = toImg(e.clientX, e.clientY); dragSp.moved = true; dragSp.el.style.left = Math.min(1, Math.max(0, p.x)) * 100 + "%"; dragSp.el.style.top = Math.min(1, Math.max(0, p.y)) * 100 + "%"; dragSp.p = p; return; }
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), r = v.getBoundingClientRect(); zoomAt(d / pinch.d, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); pinch.d = d; moved = true; return; }
+    if (last) { const dx = e.clientX - last.x, dy = e.clientY - last.y; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; V.x += dx; V.y += dy; last = { x: e.clientX, y: e.clientY }; gyro0 = null; apply(); }
+  };
+  v.onpointerup = v.onpointercancel = async e => {
+    if (dragSp) {
+      const d = dragSp; dragSp = null;
+      if (d.moved && d.p) { const { error } = await supabaseClient.from("tour_spots").update({ x: Math.min(1, Math.max(0, d.p.x)), y: Math.min(1, Math.max(0, d.p.y)) }).eq("id", d.id); if (error) BAS.toast(BAS.errText(error), "err"); else { const s = SPOTS.find(x => x.id === d.id); s.x = d.p.x; s.y = d.p.y; } }
+      else spotTap(d.id);
+      return;
+    }
+    pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) last = null; else last = [...pts.values()][0];
+    if (!moved && pts.size === 0) {
+      const sp = downSp; downSp = null;
+      if (ADDING) { const p = toImg(e.clientX, e.clientY); if (p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) addSpot(p); }
+      else if (sp) spotTap(Number(sp.dataset.sp));
+      else $("tPop").innerHTML = "";
+    }
+  };
+  v.onwheel = e => { e.preventDefault(); const r = v.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); };
+  v.ondblclick = e => { const r = v.getBoundingClientRect(); zoomAt(V.s > V.fit * 1.2 ? V.fit / V.s : 2, e.clientX - r.left, e.clientY - r.top); };
+  $("zIn").onclick = () => zoomAt(1.4, v.clientWidth / 2, v.clientHeight / 2);
+  $("zOut").onclick = () => zoomAt(1 / 1.4, v.clientWidth / 2, v.clientHeight / 2);
+  $("zFull").onclick = () => { const el = $("tv"); if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().then(() => setTimeout(fit, 150)).catch(() => {}); };
+  if ($("zGyro")) $("zGyro").onclick = async () => {
+    if (!gyroOn && window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") {   // iPhone asks first
+      try { if (await DeviceOrientationEvent.requestPermission() !== "granted") return BAS.toast(T("The phone didn't allow it."), "err"); } catch (e) { return; }
+    }
+    gyroOn = !gyroOn; gyro0 = null; $("zGyro").classList.toggle("on", gyroOn);
+    if (gyroOn) BAS.toast(T("Turn the phone to look around."));
+  };
+  if ($("tBack")) $("tBack").onclick = () => go(mainScene().id);
+  $("view").querySelectorAll("[data-sc]").forEach(b => b.onclick = () => go(Number(b.dataset.sc)));
+  $("tFind").onchange = () => { const q = BAS.norm($("tFind").value); const p = SPOTS.find(s => s.item_id && item(s.item_id) && BAS.norm(item(s.item_id).name_ar + " " + item(s.item_id).name_en).indexOf(q) >= 0); if (p) showItem(p.item_id); else if (q) BAS.toast(T("That item has no point in the tour yet."), "err"); };
+  if ($("tEdit")) $("tEdit").onclick = () => { EDIT = !EDIT; ADDING = null; draw(); };
+  if ($("addNo")) $("addNo").onclick = () => { ADDING = null; draw(); };
+  bindAdd();
+  if (EDIT) bindEdit();
+}
+function go(id, then) { CUR = SCENES.find(s => s.id === id) || CUR; ADDING = null; gyroOn = false; draw(); history.replaceState(null, "", "#s" + CUR.id); if (then) { const im = $("ti"); if (im.complete && im.naturalWidth) then(); else im.addEventListener("load", then, { once: true }); } }
+window.addEventListener("resize", () => { if ($("ti")) fit(); });
+window.addEventListener("deviceorientation", onGyro);
+
+// ---------- tapping a point ----------
+function spotTap(id) {
+  const p = SPOTS.find(s => s.id === id); if (!p) return;
+  if (p.target_scene && !EDIT) return go(p.target_scene);
+  const i = p.item_id ? item(p.item_id) : null, t = p.target_scene ? SCENES.find(s => s.id === p.target_scene) : null;
+  $("view").querySelectorAll(".tsp.sel").forEach(x => x.classList.remove("sel")); const el = $("view").querySelector('[data-sp="' + id + '"]'); if (el) el.classList.add("sel");
+  $("tPop").innerHTML = '<div class="panel tour-pop">' + (i ? (i.image_url ? '<img src="' + esc(i.image_url) + '" alt="">' : '<span class="tour-pop-ic">' + BAS.icon(i.category) + "</span>") +
+      '<div><b dir="auto">' + esc(iname(i)) + "</b><small>" + esc(i.category || "") + " · " + esc(T("Available")) + " " + Number(i.available) + " / " + (Number(i.quantity) + Number(i.repaired_found || 0)) + "</small>" +
+      '<div class="actions" style="margin:6px 0 0"><a class="btn gold sm" href="book.html?add=' + i.id + '">＋ ' + esc(T("Book it")) + '</a><a class="btn line sm" href="item.html?id=' + i.id + '">' + esc(T("Details")) + "</a>" +
+      (EDIT ? '<button class="btn danger sm" id="spDel">🗑 ' + esc(T("Delete the point")) + "</button>" : "") + "</div></div>"
+    : '<div><b>🔍 ' + esc(p.label || (t && t.title) || "") + '</b><div class="actions" style="margin:6px 0 0"><button class="btn line sm" id="spOpen">' + esc(T("Open")) + '</button>' + (EDIT ? '<button class="btn danger sm" id="spDel">🗑 ' + esc(T("Delete the point")) + "</button>" : "") + "</div></div>") + "</div>";
+  if ($("spOpen")) $("spOpen").onclick = () => go(p.target_scene);
+  if ($("spDel")) $("spDel").onclick = async () => { const { error } = await supabaseClient.from("tour_spots").delete().eq("id", id); if (error) return BAS.toast(BAS.errText(error), "err"); SPOTS = SPOTS.filter(s => s.id !== id); draw(); };
+}
+// from an item page or the search: open its picture, zoom to it, make it pulse
+function showItem(iid) {
+  const ps = SPOTS.filter(s => s.item_id === iid); if (!ps.length) return false;
+  const p = ps.find(s => SCENES.find(c => c.id === s.scene_id && c.kind === "photo")) || ps[0];
+  go(p.scene_id, () => { fit(); centerOn(p.x, p.y, CUR.kind === "pano" ? 1.6 : 2); spotTap(p.id); const el = $("view").querySelector('[data-sp="' + p.id + '"]'); if (el) { el.classList.add("pulse"); setTimeout(() => el.classList.remove("pulse"), 4000); } });
+  return true;
+}
+let PENDING = null;
+function focusPending() { if (PENDING) { const x = PENDING; PENDING = null; if (!showItem(x)) BAS.toast(T("That item has no point in the tour yet."), "err"); } }
+
+// ---------- setting it up (warehouse team) ----------
+function bindAdd() {
+  if (!$("scAddF")) return;
+  $("scAddF").onchange = async e => {
+    const files = [...e.target.files]; if (!files.length) return;
+    BAS.toast(T("Uploading…"));
+    for (const f of files) {
+      try {
+        const bm = await createImageBitmap(f, { imageOrientation: "from-image" });
+        const pano = bm.width / bm.height > 2.2, max = pano ? 6000 : 2400, k = Math.min(1, max / Math.max(bm.width, bm.height));
+        const c = document.createElement("canvas"); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
+        const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.88));
+        const path = Date.now() + "-" + Math.random().toString(36).slice(2, 7) + ".jpg";
+        const up = await supabaseClient.storage.from("tour").upload(path, blob, { contentType: "image/jpeg" }); if (up.error) throw up.error;
+        const { error } = await supabaseClient.from("tour_scenes").insert({ title: pano ? T("Panorama") : "", kind: pano ? "pano" : "photo", path, w: c.width, h: c.height, is_main: pano && !SCENES.some(s => s.is_main), sort: SCENES.length });
+        if (error) throw error;
+      } catch (err) { BAS.toast(f.name + ": " + BAS.errText(err), "err"); }
+    }
+    await load(); EDIT = true; draw(); BAS.toast(T("Added. Give each picture a name, then put the points."));
+  };
+}
+function bindEdit() {
+  const sc = CUR;
+  $("spAdd").onclick = () => { ADDING = { type: "item" }; draw(); };
+  if ($("spGo")) $("spGo").onclick = () => { ADDING = { type: "scene" }; draw(); };
+  $("scRen").onclick = () => sheet(T("Name of this picture"), '<input id="shIn" dir="auto" value="' + esc(sc.title || "") + '" placeholder="' + esc(T("e.g. The rope and sticks wall")) + '">', async () => {
+    const t = $("shIn").value.trim(); const { error } = await supabaseClient.from("tour_scenes").update({ title: t }).eq("id", sc.id); if (error) throw error; sc.title = t; draw(); });
+  if ($("scMain")) $("scMain").onclick = async () => { const { error } = await supabaseClient.rpc("tour_set_main", { p_id: sc.id }); if (error) return BAS.toast(BAS.errText(error), "err"); await load(); draw(); };
+  $("scSwap").onclick = e => { if (e.target.id !== "scSwapF") $("scSwapF").click(); };
+  $("scSwapF").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const bm = await createImageBitmap(f, { imageOrientation: "from-image" }), pano = sc.kind === "pano", k = Math.min(1, (pano ? 6000 : 2400) / Math.max(bm.width, bm.height));
+      const c = document.createElement("canvas"); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
+      const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.88)), path = Date.now() + "-" + Math.random().toString(36).slice(2, 7) + ".jpg";
+      const up = await supabaseClient.storage.from("tour").upload(path, blob, { contentType: "image/jpeg" }); if (up.error) throw up.error;
+      const old = sc.path, { error } = await supabaseClient.from("tour_scenes").update({ path, w: c.width, h: c.height }).eq("id", sc.id); if (error) throw error;
+      supabaseClient.storage.from("tour").remove([old]);
+      BAS.toast(T("Picture changed. Check the points are still in the right places.")); await load(); draw();
+    } catch (err) { BAS.toast(BAS.errText(err), "err"); }
+  };
+  $("scDel").onclick = async () => {
+    if (!await BAS.ask(T("Delete this picture and its points?"))) return;
+    const { error } = await supabaseClient.from("tour_scenes").delete().eq("id", sc.id); if (error) return BAS.toast(BAS.errText(error), "err");
+    supabaseClient.storage.from("tour").remove([sc.path]); CUR = null; await load(); draw();
+  };
+}
+async function addSpot(p) {
+  const kind = ADDING.type; ADDING = null;
+  if (kind === "scene") {
+    const list = SCENES.filter(s => s.id !== CUR.id);
+    return sheet(T("Which picture does this arrow open?"), '<div class="tour-pick">' + list.map(s => '<label class="tour-th"><input type="radio" name="shSc" value="' + s.id + '"><img alt="" src="' + esc(URLS[s.path] || "") + '"><span dir="auto">' + esc(s.title || "#" + s.id) + "</span></label>").join("") + "</div>" +
+      '<input id="shLbl" dir="auto" placeholder="' + esc(T("Label on the arrow (optional)")) + '" style="margin-top:8px">', async () => {
+        const r = document.querySelector('[name="shSc"]:checked'); if (!r) throw new Error(T("Choose a picture."));
+        const { data, error } = await supabaseClient.from("tour_spots").insert({ scene_id: CUR.id, x: p.x, y: p.y, target_scene: Number(r.value), label: $("shLbl").value.trim() || null }).select().single(); if (error) throw error;
+        SPOTS.push(data); draw(); });
+  }
+  const L = Object.values(BY).filter(i => i.is_active !== false && !i.archived);
+  sheet(T("Which item is here?"), '<input id="shQ" placeholder="🔎 ' + esc(T("Search the item…")) + '"><div class="tour-ilist" id="shL"></div>', null);
+  const paint = q => {
+    const n = BAS.norm(q || ""), R = L.filter(i => !n || BAS.norm((i.name_ar || "") + " " + i.name_en + " " + (i.category || "")).indexOf(n) >= 0).slice(0, 80);
+    $("shL").innerHTML = R.map(i => '<button type="button" class="qp-it" data-pi="' + i.id + '"><b dir="auto">' + esc(i.name_ar || i.name_en) + "</b><small>" + esc(i.name_en) + (SPOTS.some(s => s.item_id === i.id) ? " · 📍" : "") + "</small></button>").join("");
+    $("shL").querySelectorAll("[data-pi]").forEach(b => b.onclick = async () => {
+      const { data, error } = await supabaseClient.from("tour_spots").insert({ scene_id: CUR.id, x: p.x, y: p.y, item_id: Number(b.dataset.pi) }).select().single();
+      if (error) return BAS.toast(BAS.errText(error), "err");
+      SPOTS.push(data); $("sheet").hidden = true; draw(); BAS.toast(T("Point added ✓"));
+    });
+  };
+  paint(""); $("shQ").oninput = e => paint(e.target.value); $("shQ").focus();
+}
+function sheet(title, body, onOk) {
+  const o = $("sheet");
+  o.innerHTML = '<div class="sheet" style="max-width:520px"><h2>' + esc(title) + "</h2>" + body + '<div class="msg err" id="shErr" hidden></div><div class="actions">' +
+    (onOk ? '<button class="btn gold" id="shOk">' + esc(T("Save")) + "</button>" : "") + '<button class="btn line" id="shNo">' + esc(T("Cancel")) + "</button></div></div>";
+  o.hidden = false;
+  $("shNo").onclick = () => { o.hidden = true; };
+  if (onOk) $("shOk").onclick = async () => { try { await onOk(); o.hidden = true; } catch (e) { $("shErr").textContent = BAS.errText(e); $("shErr").hidden = false; } };
+}
+
+(async function () {
+  await BAS.init("tour");
+  try { await load(); } catch (e) { $("view").innerHTML = '<div class="msg err">' + esc(BAS.errText(e)) + "</div>"; return; }
+  const h = location.hash, mi = h.match(/^#item=(\d+)/), ms = h.match(/^#s(\d+)/);
+  if (ms) CUR = SCENES.find(s => s.id === Number(ms[1])) || null;
+  draw();
+  if (mi) { PENDING = Number(mi[1]); const im = $("ti"); if (im && im.complete && im.naturalWidth) focusPending(); }
+})();
+</script>
+</body>
+</html>

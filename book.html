@@ -115,6 +115,8 @@ let MOST = { stage: [], all: [] }, STOCK = [], CART = {}, CAT = "All", EDIT = nu
       }
     }
     if (!EDIT && !AIFILL) autoRestore();
+    // from the warehouse tour (book.html?add=12): show that item straight away
+    { const ad = Number(new URLSearchParams(location.search).get("add")); const it = ad && STOCK.find(x => x.id === ad); if (it && $("search")) { $("search").value = it.name_ar || it.name_en; CAT = "All"; } }
     chips(); draw(); waitAlerts();
     if (AIFILL && Object.keys(CART).length) openCheckout();
   } catch (e) { $("grid").innerHTML = '<div class="msg err">' + esc(BAS.errText(e)) + "</div>"; }
