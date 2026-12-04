@@ -1061,3 +1061,6 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .tour-ed { margin-bottom: 8px; }
 
 .tour-v .tour-s { transition: opacity .18s ease; } .tour-v.fading .tour-s { opacity: 0; }
+
+.att-name .pav { width: 34px; height: 34px; font-size: 14px; flex: 0 0 34px; margin-inline-end: 8px; vertical-align: middle; cursor: zoom-in; }
+.att-name { display: flex; align-items: center; flex-wrap: wrap; }

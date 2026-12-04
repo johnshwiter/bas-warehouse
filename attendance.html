@@ -203,7 +203,7 @@ function takeView() {
       : CUR.status === "done" ? '<button class="btn gold" id="aSaveCh">💾 ' + esc(T("Save changes")) + '</button><button class="btn line" id="aCancel">' + esc(T("Cancel")) + "</button>"
       : '<button class="btn gold" id="aFin">✅ Finish</button><button class="btn line" id="aDraft">💾 Save draft</button>') + "</div></div>";
   $("view").innerHTML = h;
-  bindTake(); counts(); filter();
+  bindTake(); counts(); filter(); BAS.fillAvatars($("view"));
 }
 const isHere = s => s.status === "present" || s.status === "late" || s.status === "half";
 // a finished meeting opens locked; Edit unlocks it until Save changes or Cancel
@@ -212,7 +212,7 @@ const locked = () => !!CUR && CUR.status === "done" && EDITING !== CUR.id;
 function rowHTML(p) {
   const s = STATE[p.id], half = s.status === "half", late = s.status === "late", here = isHere(s), off = here ? "" : " disabled";
   const noF = p.owns_foulard === false, lk = locked() ? " disabled" : "";
-  return '<div class="att-row ' + (lk ? "locked " : "") + (half ? "half" : late ? "late" : s.status || "unmarked") + '" data-row="' + p.id + '" data-nm="' + esc(BAS.norm(p.name + " " + (p.name_ar || ""))) + '"><div class="att-name">' + gTag(p.gender) + " " + esc(p.name) + chk(p) + star(p) + cake(p) +
+  return '<div class="att-row ' + (lk ? "locked " : "") + (half ? "half" : late ? "late" : s.status || "unmarked") + '" data-row="' + p.id + '" data-nm="' + esc(BAS.norm(p.name + " " + (p.name_ar || ""))) + '"><div class="att-name">' + BAS.avatar(p) + gTag(p.gender) + " " + esc(p.name) + chk(p) + star(p) + cake(p) +
     (half ? ' <span class="pill warn">½ ' + esc(T("HALF ABSENT")) + "</span>" : late ? ' <span class="pill warn">' + esc(T("LATE")) + "</span>" : "") + "</div>" +
     '<div class="att-ctl"><span class="seg">' + [["present", "✓"], ["late", "Late"], ["half", "½"], ["absent", "Absent"], ["excused", "Excused"]].map(x => '<button type="button" data-st="' + x[0] + '"' + (x[0] === "half" ? ' title="' + esc(T("Half absent")) + '"' : "") + ' class="' + (s.status === x[0] ? "on" : "") + '"' + lk + ">" + esc(T(x[1])) + "</button>").join("") + "</span>" +
     '<label class="uni' + (here ? "" : " off") + '"><input type="checkbox" data-uni="' + p.id + '"' + (here && s.uniform ? " checked" : "") + (off || lk) + "> 👕 " + esc(T("Uniform")) + "</label>" +
@@ -224,7 +224,7 @@ function rowHTML(p) {
 function redrawRow(id) {
   const el = document.querySelector('[data-row="' + id + '"]'); if (!el) return;
   const tmp = document.createElement("div"); tmp.innerHTML = rowHTML(ROSTER.find(p => p.id === id)); el.replaceWith(tmp.firstChild);
-  bindRows(); counts(); filter();
+  bindRows(); counts(); filter(); BAS.fillAvatars(document.querySelector('[data-row="' + id + '"]'));
 }
 function counts() {
   const L = ROSTER.map(p => STATE[p.id]), n = x => L.filter((s, i) => x(s, i)).length;
@@ -232,6 +232,8 @@ function counts() {
 }
 function filter() { const q = BAS.norm(Q); document.querySelectorAll(".att-row[data-nm]").forEach(r => { r.hidden = !!q && !r.dataset.nm.includes(q); }); }
 function bindRows() {
+  // tap the face to see it bigger (to be sure who it is)
+  document.querySelectorAll(".att-name .pav").forEach(v => v.onclick = e => { const im = v.querySelector("img"); if (im) { e.stopPropagation(); BAS.lightbox(im.src); } });
   document.querySelectorAll(".att-row").forEach(r => {
     const id = Number(r.dataset.row);
     r.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { const s = STATE[id], p = ROSTER.find(x => x.id === id);
