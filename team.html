@@ -225,7 +225,7 @@ function card(r) {
   if (FORM && FORM.id === r.id && FORM.kind === "return") return h + returnForm(r) + "</div>";
   if (pre) {
     h += '<div class="tscroll"><table class="ltable"><tr><th>Item</th><th class="num">Asked</th><th>Prepared</th><th>Note if short</th><th></th></tr>' +
-      r.items.map(i => '<tr><td><a class="lnk" href="item.html?id=' + i.item_id + '">' + esc(BAS.lineName(i)) + "</a>" + (i.kind === "Consumable" ? ' <small class="mut">(used up)</small>' : "") + '</td><td class="num">' + i.quantity + "</td>" +
+      r.items.map(i => '<tr><td><a class="lnk" href="item.html?id=' + i.item_id + '">' + esc(BAS.lineName(i)) + "</a>" + (i.kind === "Consumable" ? ' <small class="mut">(used up)</small>' : i.kind === "Supply" ? ' <small class="mut">(over time)</small>' : "") + '</td><td class="num">' + i.quantity + "</td>" +
         '<td><input type="number" min="0" max="' + i.quantity + '" value="' + (i.prepared_qty || (i.prep_note ? 0 : i.quantity)) + '" data-pq="' + i.id + '"></td>' +
         '<td><input class="wide" value="' + esc(i.prep_note || "") + '" data-pn="' + i.id + '" placeholder="e.g. only 8 clean"></td>' +
         '<td><button class="btn line sm" data-act="prep" data-line="' + i.id + '">Save</button></td></tr>').join("") + "</table></div>" +
@@ -626,7 +626,7 @@ function itemForm(i) {
     '<div class="grid2"><div class="field"><label>Name (English / Franco)</label><input id="fName" value="' + esc(i.name_en) + '"></div><div class="field"><label>Name (Arabic)</label><input id="fAr" dir="rtl" value="' + esc(i.name_ar || "") + '"></div></div>' +
     '<div class="field"><label>Description</label><input id="fDesc" value="' + esc(i.description || "") + '"></div>' +
     '<div class="grid2"><div class="field"><label>Category</label><select id="fCat">' + opt(cats().concat(["+ New category"]), i.category) + '</select><input id="fCatNew" class="inline-in" placeholder="New category name" style="margin-top:8px" hidden></div>' +
-    '<div class="field"><label>Type</label><select id="fKind">' + opt(["Returnable", "Consumable"], i.kind) + "</select></div></div>" +
+    '<div class="field"><label>Type</label><select id="fKind">' + [["Returnable", "Returnable"], ["Supply", "Used up over time"], ["Consumable", "Consumable"]].map(k => '<option value="' + k[0] + '"' + (k[0] === i.kind ? " selected" : "") + ">" + esc(BAS.tr ? BAS.tr(k[1]) : k[1]) + "</option>").join("") + "</select></div></div>" +
     '<div class="grid2"><div class="field"><label>Minimum stock (warn below)</label><input id="fMin" type="number" min="0" value="' + (i.min_stock == null ? "" : i.min_stock) + '" placeholder="No minimum"></div>' +
     '<div class="field"><label>Weight (for camps)</label><select id="fW">' + [["light", "Light"], ["medium", "Medium"], ["heavy", "Heavy"]].map(w => '<option value="' + w[0] + '"' + ((i.weight || "light") === w[0] ? " selected" : "") + ">" + w[1] + "</option>").join("") + "</select></div></div>" +
     '<div class="grid2"><div class="field"><label>Pieces per person in camps</label><input id="fMax" type="number" min="1" value="' + (i.max_per_person || "") + '" placeholder="Automatic"></div>' +

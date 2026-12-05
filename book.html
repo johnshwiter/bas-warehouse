@@ -253,7 +253,7 @@ function card(i) {
   return '<div class="icard' + (inCart ? " sel" : "") + '"><div class="img' + (i.image_url ? " zoomable" : "") + '"' + (i.image_url ? ' data-zoom="' + esc(i.image_url) + '" title="' + esc(BAS.tr ? BAS.tr("Tap to see it bigger") : "Tap to see it bigger") + '" style="background-image:url(\'' + esc(i.image_url) + '\')"' : "") + ">" +
     (i.image_url ? "" : BAS.icon(i.category)) + '<span class="cat">' + esc(i.category || "Other") + "</span></div>" +
     '<div class="bd"><h3>' + esc(i.name_en) + "</h3>" + (i.name_ar ? '<div class="arname">' + esc(i.name_ar) + "</div>" : "") +
-    (i.kind === "Consumable" ? '<small class="mut">Used up (not returned)</small>' : "") +
+    (i.kind === "Consumable" ? '<small class="mut">Used up (not returned)</small>' : i.kind === "Supply" ? '<small class="mut">Comes back · used up over time</small>' : "") +
     '<div class="av"><span>' + label + "</span>" + (BAS.isAdmin() ? '<a class="lnk" href="item.html?id=' + i.id + '" style="font-size:11px">History</a>' : "") + "</div>" +
     (i.counted ? '<div class="bar"><i class="' + lvl + '" style="width:' + pct + '%"></i></div>' : "") + pick + "</div></div>";
 }

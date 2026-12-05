@@ -581,7 +581,7 @@
     "PAID": ["اتدفع", "PAYÉ"], "NO PRICE": ["من غير سعر", "SANS PRIX"], "APPROVED": ["متوافق عليه", "APPROUVÉ"], "PENDING": ["مستني", "EN ATTENTE"], "REJECTED": ["مرفوض", "REFUSÉ"],
     "CANCELLED": ["اتلغى", "ANNULÉ"], "HIDDEN": ["مخفي", "MASQUÉ"], "FIXED": ["اتصلّح", "RÉPARÉ"], "WRITTEN OFF": ["اتشطب", "MIS AU REBUT"], "ON YOUR WAITLIST": ["في قايمة انتظارك", "SUR VOTRE LISTE"],
     "CHANGE ASKED": ["مطلوب تعديل", "MODIF. DEMANDÉE"], "MEETING": ["اجتماع", "RÉUNION"], "TRIP": ["رحلة", "SORTIE"], "CAMP": ["معسكر", "CAMP"], "OTHER": ["تاني", "AUTRE"],
-    "Returnable": ["بترجع", "À rendre"], "Consumable": ["بتستهلك", "Consommable"], "Clash": ["تعارض", "Conflit"],
+    "Returnable": ["بترجع", "À rendre"], "Used up over time": ["بيخلص مع الوقت", "S'use avec le temps"], "Finished": ["خلص", "Terminé"], "One ran out?": ["واحدة خلصت؟", "Un est fini ?"], "None left to finish.": ["مفيش حاجة فاضلة.", "Il n'en reste plus."], "(over time)": ["(بيخلص مع الوقت)", "(s'use avec le temps)"], "Comes back · used up over time": ["بترجع · بتخلص مع الوقت", "Revient · s'use avec le temps"], "Consumable": ["بتستهلك", "Consommable"], "Clash": ["تعارض", "Conflit"],
 
     // book page
     "Book equipment": ["احجز أدوات", "Réserver du matériel"], "What do you": ["إنت محتاج", "De quoi avez-vous"], "need?": ["إيه؟", "besoin ?"],
