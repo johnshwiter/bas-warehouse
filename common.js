@@ -142,7 +142,6 @@ const BAS = {
   // =================== top bar + side menu ===================
   menuGroups() { const G0 = this.menuGroups0();
     // 🏚️ the warehouse tour, right after booking (or Stock for the warehouse team)
-    for (const g of G0) { const k = g.items.findIndex(x => x[0] === "book" || x[0] === "stock"); if (k >= 0 && !G0.some(h => h.items.some(x => x[0] === "tour"))) { g.items.splice(k + 1, 0, ["tour", "tour.html", "Warehouse tour"]); break; } }
     if (!this.isStandalone()) { const g = G0[G0.length - 1]; if (g && !g.items.some(x => x[0] === "install")) g.items.push(["install", "help.html#install", "Install the app"]); }
     return G0;
   },
