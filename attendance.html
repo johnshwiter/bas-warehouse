@@ -515,8 +515,12 @@ async function tali3aSheet(t) {
         '<p class="meta">' + esc(T("✓✓ = already was both this round.")) + " " + esc(T("When the time is up, the leaders of this tali3a get a reminder every week until you pick someone new.")) + '</p><button class="btn gold sm" id="aSet">' + esc(T("Save")) + "</button>") +
     "</div>" +
     '<div class="panel"><h3>' + esc(T("Scouts in this tali3a")) + " (" + mem.length + ")</h3>" +
-    (mem.length ? mem.map(p => '<div class="person prow" data-tp="' + p.id + '"><div class="pwho">' + BAS.avatar(p) + "<div><b>" + gTag(p.gender) + " " + esc(p.name) + "</b>" + chk(p) + star(p) + cake(p) + '</div></div><button class="btn line sm" data-trm="' + p.id + '" title="' + esc(T("Take out of the tali3a")) + '">✕</button></div>').join("") : '<div class="empty">—</div>') +
-    (others.length ? '<div class="field" style="margin:10px 0 0"><input id="tAddQ" type="search" autocomplete="off" placeholder="🔍 ' + esc(T("Search a name to add…")) + '"><div id="tAddL" class="tadd-l"></div></div>' : "") +
+    (mem.length > 1 ? '<p class="meta"><button type="button" class="linkbtn" id="tSelAll">☑ ' + esc(T("Select all")) + "</button> · " + esc(T("tick several to take them out together")) + "</p>" : "") +
+    (mem.length ? mem.map(p => '<div class="person prow" data-tp="' + p.id + '"><div class="pwho"><input type="checkbox" class="tsel" data-tsel="' + p.id + '" aria-label="' + esc(T("Select")) + '">' + BAS.avatar(p) + "<div><b>" + gTag(p.gender) + " " + esc(p.name) + "</b>" + chk(p) + star(p) + cake(p) + '</div></div><button class="btn line sm" data-trm="' + p.id + '" title="' + esc(T("Take out of the tali3a")) + '">✕</button></div>').join("") : '<div class="empty">—</div>') +
+    '<div class="actions" id="tRmBar" hidden><button class="btn line sm" id="tRmGo"></button></div>' +
+    (others.length ? '<div class="field" style="margin:10px 0 0"><input id="tAddQ" type="search" autocomplete="off" placeholder="🔍 ' + esc(T("Search a name to add…")) + '">' +
+      '<p class="meta" style="margin:6px 0 0"><button type="button" class="linkbtn" id="tAddNone">👥 ' + esc(T("Show everyone with no tali3a")) + "</button> · " + esc(T("tap names to pick several")) + "</p>" +
+      '<div id="tAddL" class="tadd-l"></div><div class="actions" id="tAddBar" hidden><button class="btn gold" id="tAddGo"></button></div></div>' : "") +
     '</div><div class="actions"><button class="btn line" id="tBk">Back</button></div></div>';
   o.hidden = false; BAS.fillAvatars(o);
   o.onclick = e => { if (e.target === o) o.hidden = true; };
@@ -539,27 +543,52 @@ async function tali3aSheet(t) {
   if ($("aOrdGo")) $("aOrdGo").onclick = () => call("set_arif_order", { p_tali3a: t.id, p_order: ORD }, "Saved");
   if ($("aNow")) $("aNow").onclick = async () => { if (await BAS.ask(T("Pick a new 3arif and mosa3ed now?"))) call("rotate_arif", { p_tali3a: t.id }, "Saved"); };
   if ($("aSet")) $("aSet").onclick = () => { const a = $("aA").value, m = $("aM").value; if (!a) return BAS.toast("Choose the 3arif.", "err"); call("set_arif", { p_tali3a: t.id, p_arif: Number(a), p_mosa3ed: m ? Number(m) : null }, "Saved"); };
-  o.querySelectorAll("[data-tp]").forEach(el => el.onclick = e => { if (e.target.closest("[data-trm]")) return; personSheet(ROSTER.find(x => x.id === Number(el.dataset.tp))); });
+  o.querySelectorAll("[data-tp]").forEach(el => el.onclick = e => { if (e.target.closest("[data-trm],[data-tsel]")) return; personSheet(ROSTER.find(x => x.id === Number(el.dataset.tp))); });
   o.querySelectorAll("[data-trm]").forEach(b => b.onclick = async () => {
     const p = ROSTER.find(x => x.id === Number(b.dataset.trm));
     if (!await BAS.ask(T("Take") + " " + p.name + " " + T("out of") + " " + t.name + "?")) return;
     const { error } = await supabaseClient.from("roster").update({ tali3a_id: null }).eq("id", p.id);
     if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast("Saved"); again();
   });
-  // search box: type part of a name, tap the scout to add him to this tali3a
+  // take several out at once: tick them, then one button
+  const rmBar = () => {
+    const ids = [...o.querySelectorAll("[data-tsel]:checked")].map(x => Number(x.dataset.tsel));
+    $("tRmBar").hidden = !ids.length; $("tRmGo").textContent = "✕ " + T("Take out") + " " + ids.length + " " + T("from the tali3a");
+    return ids;
+  };
+  o.querySelectorAll("[data-tsel]").forEach(x => x.onchange = rmBar);
+  if ($("tSelAll")) $("tSelAll").onclick = () => { const all = [...o.querySelectorAll("[data-tsel]")], on = all.some(x => !x.checked); all.forEach(x => x.checked = on); rmBar(); };
+  $("tRmGo").onclick = async () => {
+    const ids = rmBar(); if (!ids.length) return;
+    if (!await BAS.ask(T("Take") + " " + ids.length + " " + T("out of") + " " + t.name + "?")) return;
+    const { error } = await supabaseClient.from("roster").update({ tali3a_id: null }).in("id", ids);
+    if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast("Saved"); again();
+  };
+  // add: search (or show everyone with no tali3a), tap names to pick several, then add them together
   if ($("tAddQ")) {
+    const PICK = new Set(); let NONE = false;
+    const bar = () => { $("tAddBar").hidden = !PICK.size; $("tAddGo").textContent = "+ " + T("Add") + " " + PICK.size + " " + T("to") + " " + t.name; };
     const show = () => {
       const q = BAS.norm($("tAddQ").value).replace(/\s+/g, " ");
-      const hit = q ? others.filter(p => BAS.norm(p.name + " " + (p.name_ar || "")).replace(/\s+/g, " ").includes(q)).slice(0, 12) : [];
-      $("tAddL").innerHTML = !q ? "" : hit.length ? hit.map(p => '<button type="button" class="tadd-i" data-tadd="' + p.id + '"><b>+ ' + esc(p.name) + "</b>" + (p.tali3a_id ? ' <small class="mut">' + esc(T("now in")) + " " + esc(tName(p.tali3a_id)) + "</small>" : ' <small class="mut">' + esc(T("no tali3a")) + "</small>") + "</button>").join("") : '<p class="meta">' + esc(T("No one with this name.")) + "</p>";
-      $("tAddL").querySelectorAll("[data-tadd]").forEach(btn => btn.onclick = async () => {
-        btn.disabled = true;
-        const { error } = await supabaseClient.from("roster").update({ tali3a_id: t.id }).eq("id", Number(btn.dataset.tadd));
-        if (error) { btn.disabled = false; return BAS.toast(BAS.errText(error), "err"); }
-        BAS.toast("Saved"); again();
+      const hit = q ? others.filter(p => BAS.norm(p.name + " " + (p.name_ar || "")).replace(/\s+/g, " ").includes(q)).slice(0, 25)
+                : NONE ? others.filter(p => !p.tali3a_id) : [];
+      const list = [...others.filter(p => PICK.has(p.id) && !hit.includes(p)), ...hit];   // picked ones stay visible
+      $("tAddL").innerHTML = !list.length ? (q || NONE ? '<p class="meta">' + esc(T(q ? "No one with this name." : "Everyone is already in a tali3a.")) + "</p>" : "")
+        : list.map(p => '<button type="button" class="tadd-i' + (PICK.has(p.id) ? " on" : "") + '" data-tadd="' + p.id + '"><span class="tadd-c">' + (PICK.has(p.id) ? "✓" : "") + "</span><b>" + esc(p.name) + "</b> " +
+          (p.tali3a_id ? '<small class="mut">' + esc(T("now in")) + " " + esc(tName(p.tali3a_id)) + "</small>" : '<small class="mut">' + esc(T("no tali3a")) + "</small>") + "</button>").join("");
+      $("tAddL").querySelectorAll("[data-tadd]").forEach(btn => btn.onclick = () => {
+        const id = Number(btn.dataset.tadd); PICK.has(id) ? PICK.delete(id) : PICK.add(id); show();
       });
+      bar();
     };
-    $("tAddQ").oninput = show;
+    $("tAddQ").oninput = () => { NONE = false; show(); };
+    $("tAddNone").onclick = () => { $("tAddQ").value = ""; NONE = true; show(); };
+    $("tAddGo").onclick = async () => {
+      if (!PICK.size) return; $("tAddGo").disabled = true;
+      const { error } = await supabaseClient.from("roster").update({ tali3a_id: t.id }).in("id", [...PICK]);
+      $("tAddGo").disabled = false;
+      if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast("Saved"); again();
+    };
   }
 }
 

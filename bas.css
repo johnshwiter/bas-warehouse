@@ -1065,3 +1065,7 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .att-name .pav { width: 34px; height: 34px; font-size: 14px; flex: 0 0 34px; margin-inline-end: 8px; vertical-align: middle; cursor: zoom-in; }
 .att-name { display: flex; align-items: center; flex-wrap: wrap; }
 .tadd-l{display:flex;flex-direction:column;gap:6px;margin-top:8px;max-height:300px;overflow:auto}.tadd-i{display:block;width:100%;text-align:start;padding:10px 12px;border:1px solid var(--line,#e3e0d8);border-radius:12px;background:var(--card,#fff);color:inherit;cursor:pointer;font:inherit}.tadd-i:hover{border-color:#f2c200}
+.tadd-i{display:flex;align-items:center;gap:10px}.tadd-i.on{border-color:#f2c200;background:rgba(242,194,0,.12)}
+.tadd-c{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid #c9c4b6;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#151a55}
+.tadd-i.on .tadd-c{background:#f2c200;border-color:#f2c200}
+.tsel{width:20px;height:20px;flex:none;accent-color:#f2c200;margin-inline-end:4px}
