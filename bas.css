@@ -1064,3 +1064,4 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 
 .att-name .pav { width: 34px; height: 34px; font-size: 14px; flex: 0 0 34px; margin-inline-end: 8px; vertical-align: middle; cursor: zoom-in; }
 .att-name { display: flex; align-items: center; flex-wrap: wrap; }
+.tadd-l{display:flex;flex-direction:column;gap:6px;margin-top:8px;max-height:300px;overflow:auto}.tadd-i{display:block;width:100%;text-align:start;padding:10px 12px;border:1px solid var(--line,#e3e0d8);border-radius:12px;background:var(--card,#fff);color:inherit;cursor:pointer;font:inherit}.tadd-i:hover{border-color:#f2c200}

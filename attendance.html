@@ -516,7 +516,7 @@ async function tali3aSheet(t) {
     "</div>" +
     '<div class="panel"><h3>' + esc(T("Scouts in this tali3a")) + " (" + mem.length + ")</h3>" +
     (mem.length ? mem.map(p => '<div class="person prow" data-tp="' + p.id + '"><div class="pwho">' + BAS.avatar(p) + "<div><b>" + gTag(p.gender) + " " + esc(p.name) + "</b>" + chk(p) + star(p) + cake(p) + '</div></div><button class="btn line sm" data-trm="' + p.id + '" title="' + esc(T("Take out of the tali3a")) + '">✕</button></div>').join("") : '<div class="empty">—</div>') +
-    (others.length ? '<div class="actions"><div class="field" style="flex:1;margin:0"><select id="tAddSel"><option value="">' + esc(T("Add a scout…")) + "</option>" + others.map(p => '<option value="' + p.id + '">' + esc(p.name) + (p.tali3a_id ? " · " + esc(tName(p.tali3a_id)) : "") + "</option>").join("") + '</select></div><button class="btn gold sm" id="tAddGo">+ ' + esc(T("Add")) + "</button></div>" : "") +
+    (others.length ? '<div class="field" style="margin:10px 0 0"><input id="tAddQ" type="search" autocomplete="off" placeholder="🔍 ' + esc(T("Search a name to add…")) + '"><div id="tAddL" class="tadd-l"></div></div>' : "") +
     '</div><div class="actions"><button class="btn line" id="tBk">Back</button></div></div>';
   o.hidden = false; BAS.fillAvatars(o);
   o.onclick = e => { if (e.target === o) o.hidden = true; };
@@ -546,11 +546,21 @@ async function tali3aSheet(t) {
     const { error } = await supabaseClient.from("roster").update({ tali3a_id: null }).eq("id", p.id);
     if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast("Saved"); again();
   });
-  if ($("tAddGo")) $("tAddGo").onclick = async () => {
-    const id = Number($("tAddSel").value); if (!id) return;
-    const { error } = await supabaseClient.from("roster").update({ tali3a_id: t.id }).eq("id", id);
-    if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast("Saved"); again();
-  };
+  // search box: type part of a name, tap the scout to add him to this tali3a
+  if ($("tAddQ")) {
+    const show = () => {
+      const q = BAS.norm($("tAddQ").value).replace(/\s+/g, " ");
+      const hit = q ? others.filter(p => BAS.norm(p.name + " " + (p.name_ar || "")).replace(/\s+/g, " ").includes(q)).slice(0, 12) : [];
+      $("tAddL").innerHTML = !q ? "" : hit.length ? hit.map(p => '<button type="button" class="tadd-i" data-tadd="' + p.id + '"><b>+ ' + esc(p.name) + "</b>" + (p.tali3a_id ? ' <small class="mut">' + esc(T("now in")) + " " + esc(tName(p.tali3a_id)) + "</small>" : ' <small class="mut">' + esc(T("no tali3a")) + "</small>") + "</button>").join("") : '<p class="meta">' + esc(T("No one with this name.")) + "</p>";
+      $("tAddL").querySelectorAll("[data-tadd]").forEach(btn => btn.onclick = async () => {
+        btn.disabled = true;
+        const { error } = await supabaseClient.from("roster").update({ tali3a_id: t.id }).eq("id", Number(btn.dataset.tadd));
+        if (error) { btn.disabled = false; return BAS.toast(BAS.errText(error), "err"); }
+        BAS.toast("Saved"); again();
+      });
+    };
+    $("tAddQ").oninput = show;
+  }
 }
 
 // ---------- scouts with no tali3a: put each one in a tali3a ----------
