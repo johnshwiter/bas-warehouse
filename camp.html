@@ -117,6 +117,8 @@ function printPDF() {
     "<h2>" + esc(T("3ohda: who carries what")) + "</h2>" +
     (PEOPLE.length && CUST.length ? "<table><tr><th>" + esc(T("Person")) + "</th><th>" + esc(T("Has")) + '</th><th style="width:22%">' + esc(T("Signature")) + "</th></tr>" +
       PEOPLE.map(p => { const has = cols.filter(l => Number(g[p.id][l.item_id + ":" + (l.variant_id || "")]) > 0).map(l => esc(BAS.lineName(l)) + " ×" + g[p.id][l.item_id + ":" + (l.variant_id || "")]);
+        CUST.filter(c => c.person_id === p.id && c.carried_by).forEach(c => has.push("(🩹 " + esc(T("carried by")) + " " + esc(pName(c.carried_by)) + ")"));
+        CUST.filter(c => c.carried_by === p.id).forEach(c => has.push("🩹 " + esc(BAS.lineName(R.items.find(l => l.item_id === c.item_id) || { item_id: c.item_id, name: (BY[c.item_id] || {}).name || "" })) + " ×" + c.qty + " (" + esc(T("for")) + " " + esc(pName(c.person_id)) + ")"));
         return "<tr><td>" + esc(p.name) + ' <span class="mut">(' + esc(T(roleName(p.role))) + ")</span></td><td>" + (has.join(" · ") || "—") + "</td><td></td></tr>"; }).join("") + "</table>" : '<p class="mut">' + esc(T("Not distributed yet.")) + "</p>") +
     '<div class="sig"><div>' + esc(T("Warehouse team")) + "</div><div>" + esc(T("Leader")) + '</div></div><p class="mut" style="margin-top:18px;font-size:10px">' + esc(new Date().toLocaleString(BAS.loc())) + "</p>" +
     "<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>");
@@ -323,10 +325,30 @@ function ohdaView() {
       }).join("") + "</tr>").join("") +
       '<tr><td><b>Total</b></td>' + cols.map(l => { const k = l.item_id + ":" + (l.variant_id || ""); const ok = tot[k] === qtyOf(l); return '<td class="num"><b class="' + (ok ? "" : "bad") + '">' + tot[k] + " / " + qtyOf(l) + "</b></td>"; }).join("") + "</tr></table></div>" +
       (admin && issued && CUST.length && !GRID ? '<p class="meta">Tap ↩ to mark what each person gave back. <button class="linkbtn" id="ohEdit">Edit the numbers</button></p>' : ""));
-  return h;
+  return h + faPanel();
 }
 
+// 🩹 the first-aid box: the medical leader stays responsible, and can choose someone else to carry it
+const pName = id => (PEOPLE.find(p => p.id === id) || {}).name || "?";
+const myPerson = c => { const tp = PEOPLE.find(p => p.id === c.person_id); const r = tp && ROSTER.find(x => x.id === tp.roster_id); return !!(r && BAS.user && r.profile_id === BAS.user.id); };
+function faPanel() {
+  const rows = CUST.filter(c => c.qty > 0 && isFA(R.items.find(l => l.item_id === c.item_id && (l.variant_id || null) === (c.variant_id || null)) || { item_id: c.item_id, name: (BY[c.item_id] || {}).name || "" }));
+  if (!rows.length || GRID) return "";
+  return '<div class="panel"><h3>🩹 ' + esc(BAS.tr("First aid")) + '</h3><p class="meta">' + esc(BAS.tr("The medical leader is responsible for the box and opens it. They can choose someone else to carry it.")) + "</p>" +
+    rows.map(c => {
+      const can = BAS.isAdmin() || myPerson(c);
+      return '<div class="person"><div><b>' + esc(BAS.lineName(R.items.find(l => l.item_id === c.item_id) || { item_id: c.item_id, name: (BY[c.item_id] || {}).name || "" })) + " ×" + c.qty + '</b><div class="meta">' + esc(BAS.tr("Responsible")) + ": " + esc(pName(c.person_id)) + "</div></div>" +
+        (can ? '<div class="field" style="margin:0;min-width:180px"><label>' + esc(BAS.tr("Carried by")) + '</label><select data-fac="' + c.id + '"><option value="">' + esc(pName(c.person_id)) + " (" + esc(BAS.tr("themself")) + ")</option>" +
+          PEOPLE.filter(p => p.id !== c.person_id).map(p => '<option value="' + p.id + '"' + (c.carried_by === p.id ? " selected" : "") + ">" + esc(p.name) + "</option>").join("") + "</select></div>"
+          : '<div class="meta">' + esc(BAS.tr("Carried by")) + ": <b>" + esc(pName(c.carried_by || c.person_id)) + "</b></div>") + "</div>";
+    }).join("") + "</div>";
+}
 function bind() {
+  $("view").querySelectorAll("[data-fac]").forEach(sel => sel.onchange = async () => {
+    const { error } = await supabaseClient.rpc("set_fa_carrier", { p_custody: Number(sel.dataset.fac), p_carrier: sel.value ? Number(sel.value) : null });
+    if (error) return BAS.toast(BAS.errText(error), "err");
+    const c = CUST.find(x => x.id === Number(sel.dataset.fac)); if (c) c.carried_by = sel.value ? Number(sel.value) : null; BAS.toast("Saved");
+  });
   const on = (id, fn) => { if ($(id)) $(id).onclick = fn; };
   on("p2Edit", () => { EDITP2 = true; render(); });
   on("p2Cancel", () => { EDITP2 = false; render(); });

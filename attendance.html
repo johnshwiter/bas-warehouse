@@ -939,8 +939,9 @@ function setView() {
     "<li>" + esc(T("A scout whose Final % is the alert level or less (after 4 meetings): the leaders of his tali3a.")) + "</li>" +
     "<li>" + esc(T("Anyone without the foulard 2 times this year (and every time after): the 4 kada and the leaders of their tali3a.")) + "</li>" +
     "<li>" + esc(T("A reminder before each meeting: every leader chooses how many minutes before in their profile.")) + "</li>" +
-    "<li>" + esc(T("Birthdays: every leader of the stage at 9 AM on the day.")) + "</li>" +
+    "<li>" + esc(T("Birthdays: every leader of the stage on the day, at the time below.")) + "</li>" +
     "<li>" + esc(T("Yearly subscription: a month after the scout year starts, and every month after, the stage's leaders and the warehouse team get how many haven't paid.")) + "</li></ul>" +
+    '<div class="field" style="max-width:320px"><label>🎂 ' + esc(T("Birthday message time")) + '</label><div style="display:flex;gap:8px"><input type="time" id="sBday" step="300" value="' + esc(String(SEC.bday_time || "09:00").slice(0, 5)) + '"><button class="btn ok sm" id="sBdaySave">' + esc(T("Save")) + "</button></div></div>" +
     '<p class="meta">' + esc(T("The stage roles (قائد المرحلة, نائب, مساعدين) are set by the warehouse team.")) + (BAS.isAdmin() ? ' <a class="lnk" href="team.html#people">' + esc(T("Set them in Accounts")) + "</a>" : "") + "</p>" +
     (roles.length ? '<div class="meta">' + roles.map(p => esc(p.full_name) + ": " + esc({ head: "قائد المرحلة", deputy: "نائب قائد المرحلة", assistant: "مساعد قائد المرحلة" }[p.stage_role])).join(" · ") + "</div>" : "") + "</div>" +
     '<div class="panel" style="max-width:600px"><h3>📝 ' + esc(T("Meeting plans (تحضير)")) + '</h3><label class="pick' + (SEC.att_plan_only ? " on" : "") + '"><input type="checkbox" id="sPO"' + (SEC.att_plan_only ? " checked" : "") + (CANSET ? "" : " disabled") + "> " +
@@ -955,6 +956,11 @@ function setView() {
     Object.keys(W).forEach(k => { SEC["att_w_" + k] = W[k]; }); SEC.att_alert_pct = al; SEC.att_excused_came = ex; BAS.toast("Saved");
   };
   $("sMove").onclick = () => moveSheet();
+  if ($("sBdaySave") && CANSET) $("sBdaySave").onclick = async () => {
+    const v = $("sBday").value; if (!v) return BAS.toast(T("Choose a time."), "err");
+    const { error } = await supabaseClient.rpc("set_bday_time", { p_section: SECID, p_time: v });
+    if (error) return BAS.toast(BAS.errText(error), "err"); SEC.bday_time = v; BAS.toast("Saved");
+  };
   if ($("sPO") && CANSET) $("sPO").onchange = async () => {
     const on = $("sPO").checked;
     const { error } = await supabaseClient.rpc("set_plan_only", { p_section: SECID, p_on: on });
