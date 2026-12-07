@@ -631,12 +631,16 @@ function moveSheet(only, to) {
     '<div class="field"><label>' + esc(T("New stage")) + '</label><select id="mvTo"><option value="">—</option>' + others.map(x => '<option value="' + x.id + '"' + (to === x.id ? " selected" : "") + ">" + esc(x.name_ar) + "</option>").join("") + "</select></div>" +
     '<div class="actions" style="margin:0 0 6px"><select id="mvPick"><option value="">' + esc(T("Tick a group…")) + '</option><option value="p75">⬆ ' + esc(T("End of the year: scouts at 75% or more")) + '</option><option value="all">' + esc(T("Everyone")) + "</option>" +
       TAL.map(t => '<option value="t' + t.id + '">' + esc(t.name) + "</option>").join("") + years.map(y => '<option value="y' + esc(y) + '">' + esc(y) + "</option>").join("") + '<option value="none">' + esc(T("Nobody")) + "</option></select></div>" +
+    '<input type="search" class="psearch" id="mvQ" placeholder="🔍 ' + esc(T("Search a name…")) + '" autocomplete="off" style="margin:0 0 6px">' +
     '<div class="mvlist">' + L.map(p => '<label class="pick' + (pre.indexOf(p.id) >= 0 ? " on" : "") + '"><input type="checkbox" data-mv="' + p.id + '"' + (pre.indexOf(p.id) >= 0 ? " checked" : "") + "> " + esc(p.name) + ' <small class="mut">' + esc(p.role === "kada" ? T("Kada") : [p.tali3a_id ? tName(p.tali3a_id) : "", p.school_year || ""].filter(Boolean).join(" · ")) + "</small>" + mvBand(p) + "</label>").join("") + "</div>" +
     '<div id="mvErr" class="msg err" hidden></div><div class="actions"><button class="btn gold" id="mvGo">' + esc(T("Move")) + ' <span id="mvN"></span></button><button class="btn line" id="mvBk">Back</button></div></div>';
   o.hidden = false; $("mvBk").onclick = () => { o.hidden = true; };
   if (pre.length) { const f = o.querySelector('[data-mv="' + pre[0] + '"]'); if (f) f.scrollIntoView({ block: "center" }); }
   const cnt = () => { const n = o.querySelectorAll("[data-mv]:checked").length; $("mvN").textContent = n ? "(" + n + ")" : ""; o.querySelectorAll("[data-mv]").forEach(c => c.closest(".pick").classList.toggle("on", c.checked)); };
   o.querySelectorAll("[data-mv]").forEach(c => c.onchange = cnt); cnt();
+  // search: show only the matching names (the ticked ones stay visible)
+  $("mvQ").oninput = () => { const q = BAS.norm($("mvQ").value);
+    o.querySelectorAll("[data-mv]").forEach(c => { const lb = c.closest(".pick"); lb.hidden = !!q && !c.checked && !BAS.norm(lb.textContent).includes(q); }); };
   $("mvPick").onchange = () => { const v = $("mvPick").value; o.querySelectorAll("[data-mv]").forEach(c => { const p = ROSTER.find(x => x.id === Number(c.dataset.mv));
     if (v === "p75") { const st = p.role === "kada" ? null : stats(p); c.checked = !!st && (!st.total || st.pct >= 75); } else if (v === "all") c.checked = true; else if (v === "none") c.checked = false; else if (v[0] === "t" && p.tali3a_id === Number(v.slice(1))) c.checked = true; else if (v[0] === "y" && p.school_year === v.slice(1)) c.checked = true; }); cnt(); };
   $("mvGo").onclick = async () => {
