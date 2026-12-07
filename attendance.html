@@ -230,7 +230,18 @@ function counts() {
   const L = ROSTER.map(p => STATE[p.id]), n = x => L.filter((s, i) => x(s, i)).length;
   if ($("aCount")) $("aCount").textContent = (n(s => !s.status) ? T("Not marked") + " " + n(s => !s.status) + " · " : "") + T("Present") + " " + n(s => s.status === "present") + " · " + T("Late") + " " + n(s => s.status === "late") + " · " + T("Half absent") + " " + n(s => s.status === "half") + " · " + T("Absent") + " " + n(s => s.status === "absent") + " · " + T("Excused") + " " + n(s => s.status === "excused") + " · " + T("No uniform") + " " + n(s => isHere(s) && !s.uniform) + " · " + T("No foulard") + " " + n((s, i) => isHere(s) && !s.foulard && ROSTER[i].owns_foulard !== false);
 }
-function filter() { const q = BAS.norm(Q); document.querySelectorAll(".att-row[data-nm]").forEach(r => { r.hidden = !!q && !r.dataset.nm.includes(q); }); }
+// while searching, hide a group's title when nobody under it matches
+function groupHide(root) {
+  (root || document).querySelectorAll(".group-title").forEach(t => {
+    let n = t.nextElementSibling, any = false;
+    while (n && !n.classList.contains("group-title")) {
+      if (((n.matches(".person, .att-row") && !n.hidden)) || n.querySelector(".person:not([hidden]), .att-row:not([hidden])")) any = true;
+      n = n.nextElementSibling;
+    }
+    t.hidden = !any;
+  });
+}
+function filter() { const q = BAS.norm(Q); document.querySelectorAll(".att-row[data-nm]").forEach(r => { r.hidden = !!q && !r.dataset.nm.includes(q); }); groupHide($("view")); }
 function bindRows() {
   // tap the face to see it bigger (to be sure who it is)
   document.querySelectorAll(".att-name .pav").forEach(v => v.onclick = e => { const im = v.querySelector("img"); if (im) { e.stopPropagation(); BAS.lightbox(im.src); } });
@@ -457,7 +468,7 @@ function peopleView() {
     BAS.toast("🗑 " + data + " " + T("deleted")); load(CUR && CUR.id);
   };
   document.querySelectorAll("[data-panel]").forEach(b => b.onclick = () => { PANEL = PANEL === b.dataset.panel ? "" : b.dataset.panel; peopleView(); });
-  $("pq").oninput = () => { const q = BAS.norm($("pq").value); document.querySelectorAll(".person[data-p]").forEach(el => { el.hidden = !!q && !BAS.norm(el.querySelector("b").textContent).includes(q); }); };
+  $("pq").oninput = () => { const q = BAS.norm($("pq").value); document.querySelectorAll(".person[data-p]").forEach(el => { el.hidden = !!q && !BAS.norm(el.querySelector("b").textContent).includes(q); }); groupHide($("view")); };
   document.querySelectorAll(".person[data-p]").forEach(el => { el.onclick = () => personSheet(ROSTER.find(x => x.id === Number(el.dataset.p))); });
   $("pRole").onchange = () => { $("pTal").disabled = $("pRole").value === "kada"; };
   document.querySelectorAll("[data-tal-open]").forEach(el => el.onclick = () => tali3aSheet(TAL.find(t => t.id === Number(el.dataset.talOpen))));
@@ -660,7 +671,7 @@ async function personSheet(p) {
     '<label class="pick' + (p.owns_foulard !== false ? " on" : "") + '" style="margin:0 0 10px"><input type="checkbox" id="dOF"' + (p.owns_foulard !== false ? " checked" : "") + "> 🧣 " + esc(T("Has a foulard")) + ' <small class="mut">' + esc(T("(untick = not counted as \"no foulard\" until they get one)")) + "</small></label>" +
     (kada ? "" : '<div class="field"><label>' + esc(T("Joined the scouts on")) + '</label><input type="date" id="dJ" value="' + esc(p.joined_on || "") + '"></div>') +
     (kada ? "" : '<div class="field"><label>Tali3a</label><select id="dT"><option value="">No tali3a</option>' + TAL.map(t => '<option value="' + t.id + '"' + (t.id === p.tali3a_id ? " selected" : "") + ">" + esc(t.name) + "</option>").join("") + "</select></div>") +
-    (kada ? ph("dPhone", "Phone", p.phone)
+    (kada ? ph("dPhone", "Phone", p.phone) + '<div class="grid2"><div class="field"><label>' + esc(T("College (studying or graduated from)")) + '</label><input id="dCol" dir="auto" value="' + esc(p.school || "") + '"></div><div class="field"><label>' + esc(T("Job (if working)")) + '</label><input id="dJob" dir="auto" value="' + esc(p.job || "") + '"></div></div>'
       : (p.school ? '<p class="meta">🏫 ' + esc(p.school) + "</p>" : "") + (p.phone ? ph("dPhone", esc(T("Scout's phone")), p.phone) : "") +
         '<div class="grid2"><div class="field"><label>Father\'s name</label><input id="dFn" value="' + esc(p.father_name || "") + '"></div>' + (p.father_call_ok === false ? '<div class="field"><label>Father\'s phone</label><p class="meta">📵 ' + esc(T("The parents asked not to call the father.")) + "</p></div>" : ph("dFp", "Father\'s phone", p.father_phone)) + "</div>" +
         (BAS.callNote(p) ? '<p class="meta">' + esc(BAS.callNote(p)) + "</p>" : "") +
@@ -675,7 +686,7 @@ async function personSheet(p) {
     (p.role !== "kada" && !p.profile_id && BAS.isAdmin() ? '<button class="btn danger" id="dDelS">🗑 ' + esc(T("Delete forever")) + "</button>" : "") + '<button class="btn line" id="dBack">Back</button></div></div>';
   o.hidden = false;
   if (!kada) BAS.notesBox($("dNotes"), p.id);
-  if (!kada) BAS.siblingsBox($("dSib"), p.id, { edit: true, open: id => { const x = ROSTER.find(q => q.id === id); if (!x) return false; personSheet(x); } });
+  BAS.siblingsBox($("dSib"), p.id, { edit: true, open: id => { const x = ROSTER.find(q => q.id === id); if (!x) return false; personSheet(x); } });
   // a scout's details are changed only by the people chosen for Group records
   if (!kada && !BAS.can("records_edit")) {
     ["dN", "dB", "dY", "dJ", "dFn", "dFp", "dMn", "dMp"].forEach(id => { if ($(id)) $(id).disabled = true; });
@@ -700,6 +711,7 @@ async function personSheet(p) {
     const g = id => $(id) ? $(id).value : undefined;
     const d = { name: g("dN"), gender: g("dG"), birthday: g("dB"), school_year: g("dY"), phone: g("dPhone"), father_name: g("dFn"), father_phone: g("dFp"), mother_name: g("dMn"), mother_phone: g("dMp"), owns_foulard: $("dOF").checked };
     if ($("dJ")) d.joined_on = g("dJ");
+    if ($("dCol")) { d.school = g("dCol"); d.job = g("dJob"); }
     if ($("dT")) d.tali3a_id = g("dT");
     Object.assign(d, extra || {});
     const { error } = await supabaseClient.rpc("save_person", { p_id: p.id, p: d });
@@ -812,7 +824,7 @@ function subsView() {
     (myT.length ? '<div class="group-title">⭐ ' + esc(T("Your tali3a: not paid yet")) + " (" + myT.length + ")</div>" + myT.map(row).join("") : "") +
     '<div class="group-title">' + esc(T(myT.length ? "Not paid yet: the rest" : "Not paid yet")) + " (" + (all.length - done - myT.length) + ")</div>" + (all.filter(p => paidOf(p.id) < amt && myT.indexOf(p) < 0).map(row).join("") || '<div class="empty">👌</div>') +
     '<div class="group-title">' + esc(T("Paid")) + " (" + done + ")</div>" + (all.filter(p => paidOf(p.id) >= amt).map(row).join("") || '<div class="empty">—</div>');
-  $("sq").oninput = () => { const q = BAS.norm($("sq").value); document.querySelectorAll("#view .person").forEach(el => { el.hidden = !!q && !BAS.norm(el.querySelector("b").textContent).includes(q); }); };
+  $("sq").oninput = () => { const q = BAS.norm($("sq").value); document.querySelectorAll("#view .person").forEach(el => { el.hidden = !!q && !BAS.norm(el.querySelector("b").textContent).includes(q); }); groupHide($("view")); };
   const pay = async (id, a, note) => { const { error } = await supabaseClient.rpc("record_sub", { p_roster: id, p_amount: a, p_note: note || null }); if (error) return BAS.toast(BAS.errText(error), "err"); BAS.toast("Saved"); load(CUR && CUR.id); };
   document.querySelectorAll("[data-spay]").forEach(b => b.onclick = () => pay(Number(b.dataset.spay), Number(b.dataset.amt)));
   if ($("apGo")) $("apGo").onclick = () => { const a = PAYASK; PAYASK = null; pay(a.id, askAmt); };
