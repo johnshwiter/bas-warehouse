@@ -670,7 +670,11 @@ function download() {
 (async function () {
   await BAS.init("records");
   if (!BAS.requireApproved()) return;
-  if (!BAS.canRecords()) { $("view").innerHTML = '<div class="msg err">' + esc(T("Group records are only for the warehouse team and the accounts it chooses.")) + "</div>"; $("count").textContent = ""; return; }
+  if (!BAS.canRecords()) {   // no access: just the message and a way back, no search or filters
+    document.querySelector(".toolbar").hidden = true; $("count").textContent = "";
+    $("view").innerHTML = '<div class="msg err">' + esc(T("Group records are only for the warehouse team and the accounts it chooses.")) + '</div><p class="meta">' + esc(T("To change a scout's details, ask your stage leader or the warehouse team.")) + '</p><a class="btn line" href="attendance.html#people">← ' + esc(T("Back to my stage")) + "</a>";
+    return;
+  }
   CAN_EDIT = BAS.can("records_edit");
   if (CAN_EDIT) $("fDup").hidden = false;
   if (BAS.allStages()) {

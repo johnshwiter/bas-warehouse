@@ -695,7 +695,7 @@ async function personSheet(p) {
   if (!kada && !BAS.can("records_edit")) {
     ["dN", "dB", "dY", "dJ", "dFn", "dFp", "dMn", "dMp"].forEach(id => { if ($(id)) $(id).disabled = true; });
     const lb = $("dPf") && $("dPf").closest("label"); if (lb) lb.hidden = true; if ($("dPx")) $("dPx").hidden = true;
-    const n = document.createElement("p"); n.className = "msg info"; n.innerHTML = "🔒 " + esc(T("Details are changed in Group records by the people chosen for it.")) + ' <a class="lnk" href="records.html?p=' + p.id + '">' + esc(T("Open in Group records")) + "</a>";
+    const n = document.createElement("p"); n.className = "msg info"; n.innerHTML = "🔒 " + esc(T("Details are changed in Group records by the people chosen for it.")) + (BAS.canRecords() ? ' <a class="lnk" href="records.html?p=' + p.id + '">' + esc(T("Open in Group records")) + "</a>" : " " + esc(T("To change a scout's details, ask your stage leader or the warehouse team.")));
     o.querySelector(".sheet .panel").prepend(n);
   } else if (!kada) {
     const n = document.createElement("p"); n.className = "meta"; n.innerHTML = '<a class="lnk" href="records.html?p=' + p.id + '">' + esc(T("More details in Group records")) + " →</a>";
