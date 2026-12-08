@@ -1812,3 +1812,14 @@ BAS.fillAvatars = async function (root) {
   }
   els.forEach(e => { const a = this._av[e.dataset.ph]; if (a && !e.querySelector("img")) e.innerHTML = '<img src="' + this.esc(a.u) + '" alt="" loading="lazy">'; });
 };
+
+// guided tours ("▶ Show me"): a tour in progress carries on on the next page
+(function () {
+  let s = null; try { s = sessionStorage.getItem("bas-tour"); } catch (e) {}
+  if (!s) return;
+  const go = () => {
+    if (window.BAS_TOUR) return window.BAS_TOUR.run();
+    const sc = document.createElement("script"); sc.src = "tours.js"; sc.onload = () => window.BAS_TOUR && window.BAS_TOUR.run(); document.head.appendChild(sc);
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
+})();

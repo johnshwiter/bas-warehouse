@@ -1,8 +1,8 @@
 // BAS: shows phone notifications and opens the right page when tapped
-const CACHE = "bas-v7";
+const CACHE = "bas-v8";
 // every page and file of the site, saved the first time BAS opens, so any page opens with no internet
 // (the big face and scanner files are left out: they're saved the first time they're used)
-const ALL = ["home.html", "attendance.html", "plan.html", "records.html", "profile.html", "section.html", "book.html", "calendar.html", "camp.html", "ohda.html", "history.html", "help.html", "kada.html", "service.html", "report.html", "team.html", "mizania.html", "news.html", "reservations.html", "item.html", "index.html", "auth.html", "common.js", "i18n.js", "kada.js", "svcq.js", "facescan.js", "photo.js", "scan.js", "supabase-config.js", "bas.css", "logo.png", "logo-gold.png", "badge-72.png", "icon-192.png", "manifest.json", "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"];
+const ALL = ["home.html", "attendance.html", "plan.html", "records.html", "profile.html", "section.html", "book.html", "calendar.html", "camp.html", "ohda.html", "history.html", "help.html", "kada.html", "service.html", "report.html", "team.html", "mizania.html", "news.html", "reservations.html", "item.html", "index.html", "auth.html", "common.js", "i18n.js", "kada.js", "svcq.js", "tours.js", "facescan.js", "photo.js", "scan.js", "supabase-config.js", "bas.css", "logo.png", "logo-gold.png", "badge-72.png", "icon-192.png", "manifest.json", "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"];
 // Cloudflare shows pages without ".html" (home.html → /home, index.html → /), so every page is kept under one name: /home, /, …
 const pageKey = u => { const x = new URL(u, self.location.href); if (x.origin !== self.location.origin) return x.href; let p = x.pathname.replace(/\.html$/, "").replace(/\/index$/, "/"); return x.origin + p; };
 const isPage = u => { const x = new URL(u, self.location.href); return x.origin === self.location.origin && (/\.html$/.test(x.pathname) || !/\.[a-z0-9]+$/i.test(x.pathname)); };

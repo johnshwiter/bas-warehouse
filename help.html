@@ -37,52 +37,20 @@
 <script src="supabase-config.js"></script>
 <script src="common.js"></script>
 <script src="i18n.js"></script>
+<script src="tours.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id), esc = s => BAS.esc(s), T = x => BAS.tr ? BAS.tr(x) : x;
 let HIST = [], BUSY = false;
 const D = {};   // data loaded on first use: roster, tali3as, subs, stock, attendance
 
-// ---------- written guides (work even when the assistant is busy) ----------
-const GUIDES = [
-  { t: ["Book items", "حجز حاجات"], s: [
-    ["Open Book items from the menu ☰.", "افتح «حجز حاجات» من القائمة ☰."],
-    ["Tap + on each item. ★ shows what your stage uses most.", "دوس + على كل حاجة. ★ هي اللي مرحلتك بتستخدمها أكتر."],
-    ["Press the cart bar at the bottom → Review.", "دوس على شريط العربية تحت ← مراجعة."],
-    ["Write the date, time and place, tick \"We are responsible\", then Send request.", "اكتب التاريخ والوقت والمكان، علّم على «إحنا مسؤولين»، وبعدين «إرسال الطلب»."],
-    ["For a trip or camp, choose Trip or Camp in \"What is it for?\".", "لو رحلة أو معسكر اختار رحلة أو معسكر في «ده لإيه؟»."]] },
-  { t: ["Change or cancel a request", "تعديل أو إلغاء طلب"], s: [
-    ["Open your stage → Requests.", "افتح مرحلتك ← الطلبات."],
-    ["Tap the request. Edit sends a change for the warehouse team to approve.", "دوس على الطلب. «تعديل» بيبعت التغيير لفريق المخزن يوافق عليه."],
-    ["Cancel request removes it if it wasn't issued yet.", "«إلغاء الطلب» بيشيله لو لسه ما اتسلمش."]] },
-  { t: ["Meeting plan (تحضير)", "تحضير الاجتماع"], s: [
-    ["Open Meeting plans from the menu and press + New plan.", "افتح «تحضير الاجتماعات» من القائمة ودوس «+ تحضير جديد»."],
-    ["Fill the date, time, place and the meeting leader, and tick the kada coming.", "اكتب التاريخ والوقت والمكان وقائد الاجتماع، وعلّم على القادة اللي جايين."],
-    ["Write at least 3 paragraphs: type, who is responsible, the preparation, and files if you have them.", "اكتب ٣ فقرات على الأقل: النوع، المسئولين، التحضير، وملفات لو عندك."],
-    ["Press Send the plan. The attendance meeting is made by itself.", "دوس «إرسال التحضير». اجتماع الحضور بيتعمل لوحده."],
-    ["Open the plan and press Book items for this meeting to book what you need.", "افتح التحضير ودوس «احجز حاجات للاجتماع ده» عشان تحجز اللي محتاجه."]] },
-  { t: ["Take attendance", "تسجيل الحضور"], s: [
-    ["Open Attendance → Take attendance and pick the meeting at the top.", "افتح الحضور ← تسجيل الحضور واختار الاجتماع من فوق."],
-    ["For each person tap ✓, Late, ½, Absent or Excused, and tick 👕 and 🧣.", "لكل واحد دوس ✓ أو متأخر أو ½ أو غايب أو بعذر، وعلّم 👕 و🧣."],
-    ["Press ✅ Finish. Anyone not marked counts as absent.", "دوس ✅ إنهاء. اللي ما اتعلّمش عليه بيتحسب غايب."],
-    ["A finished meeting is locked. To fix it press ✏️ Edit, change, then 💾 Save changes.", "الاجتماع اللي خلص بيتقفل. عشان تعدّل دوس ✏️ تعديل، غيّر، وبعدين 💾 حفظ التغييرات."]] },
-  { t: ["A scout's details and parents' numbers", "بيانات ولد وأرقام أهله"], s: [
-    ["Attendance → People & tali3as.", "الحضور ← الأفراد والطلائع."],
-    ["Tap the name → Details: photo, birthday, school year, phones, parents, notes.", "دوس على الاسم ← التفاصيل: الصورة، عيد الميلاد، السنة الدراسية، الأرقام، الأهل، الملاحظات."]] },
-  { t: ["3arif and mosa3ed", "العريف والمساعد"], s: [
-    ["Attendance → People & tali3as → tap the tali3a.", "الحضور ← الأفراد والطلائع ← دوس على الطليعة."],
-    ["Automatic picks at random; Chosen by hand lets you pick them.", "«تلقائي» بيختار عشوائي، و«بالاختيار» إنت اللي بتختار."],
-    ["The period (weeks, months or meetings) is in Attendance → Settings.", "المدة (أسابيع أو شهور أو اجتماعات) في الحضور ← الإعدادات."]] },
-  { t: ["Subscription", "الاشتراك"], s: [
-    ["Attendance → Subscription.", "الحضور ← الاشتراك."],
-    ["Press Paid next to the name, or Part… for part of it.", "دوس «دفع» جنب الاسم، أو «جزء…» لو دفع جزء."]] },
-  { t: ["Phone notifications", "إشعارات الموبايل"], s: [
-    ["Open Profile from the menu.", "افتح الملف الشخصي من القائمة."],
-    ["Turn on Phone notifications once on each phone.", "شغّل إشعارات الموبايل مرة على كل موبايل."]] }
-];
+// ---------- guides: the same steps as the "▶ Show me" tours (tours.js), so they never disagree ----------
 const L = () => BAS.lang === "ar" ? 1 : 0;
 function drawGuides() {
-  $("guides").innerHTML = GUIDES.map(g => '<details class="guide"><summary>' + esc(g.t[L()]) + '</summary><ol data-noi18n dir="auto">' + g.s.map(x => "<li>" + esc(x[L()]) + "</li>").join("") + "</ol></details>").join("");
+  const list = (window.BAS_TOURS || []).filter(t => !window.BAS_TOUR || BAS_TOUR.ok(t));
+  $("guides").innerHTML = list.map(g => '<details class="guide"><summary>' + esc(g.t[L()]) + '</summary><button type="button" class="btn gold tour-btn" data-tour="' + esc(g.id) + '">▶ ' + esc(L() ? "وريني على الشاشة" : "Show me on the screen") + '</button>' +
+    '<ol data-noi18n dir="auto">' + g.s.map(x => "<li>" + esc(BAS_TOUR.txt(x)) + "</li>").join("") + "</ol></details>").join("");
+  $("guides").querySelectorAll("[data-tour]").forEach(b => b.onclick = () => BAS_TOUR.start(b.dataset.tour));
 }
 
 // ---------- helpers ----------
