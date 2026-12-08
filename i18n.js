@@ -28,7 +28,7 @@
     "The stage's 4 leaders only": ["قادة المرحلة الأربعة بس", "Les 4 chefs d'étape seulement"], "قائد المرحلة only": ["قائد المرحلة بس", "Le chef d'étape seulement"],
     "القائد العام and المساعدين only": ["القائد العام والمساعدين بس", "Le chef général et ses adjoints seulement"], "Who can see it": ["مين يشوفها", "Qui peut la voir"],
     "From the parents": ["من الأهل", "Des parents"], "Add a note": ["ضيف ملاحظة", "Ajouter une note"], "What should the kada know about them?": ["القادة محتاجين يعرفوا إيه عنه؟", "Que doivent savoir les chefs ?"],
-    "Delete this note?": ["تمسح الملاحظة دي؟", "Supprimer cette note ?"], "Who can see the parents' note": ["مين يشوف ملاحظة الأهل", "Qui voit la note des parents"],
+    "Delete this note?": ["تمسح الملاحظة دي؟", "Supprimer cette note ?"], "A kad": ["قائد", "Chef"], "Was in B A S:": ["كان مكتوب في B A S:", "Était dans B A S :"], "Who can see the parents' note": ["مين يشوف ملاحظة الأهل", "Qui voit la note des parents"],
     "Only who wrote it, the warehouse team, القائد العام or المساعدين can change it.": ["اللي كتبها أو فريق المخزن أو القائد العام أو المساعدين بس اللي يقدروا يغيروها.", "Seul l'auteur, l'équipe du dépôt ou le chef général peuvent la modifier."],
     // v51
     "Save for use without internet": ["احفظه للاستخدام من غير نت", "Enregistrer pour sans internet"], "Last saved": ["آخر حفظ", "Dernier enregistrement"],

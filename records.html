@@ -441,7 +441,11 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
     let n = 0, mark = el => { el.style.outline = "2px solid var(--gold, #e3b31c)"; n++; };
     for (const k in got) {
       if (k === "mother_works") continue;
-      if (k === "name") { if (!/[A-Za-z]/.test(p.name || "") && $("g_name")) { $("g_name").value = got[k]; mark($("g_name")); } continue; }
+      // the English name the parents wrote wins over ours (they know how it's spelled); ours stays visible under the box
+      if (k === "name") { const nm = String(got[k] || "").trim(), el = $("g_name");
+        if (el && /[A-Za-z]/.test(nm) && nm !== el.value.trim()) { const old = el.value.trim(); el.value = nm; mark(el);
+          if (old && !$("gOldN")) el.insertAdjacentHTML("afterend", '<div class="meta" id="gOldN">' + esc(T("Was in B A S:")) + ' <bdi dir="ltr">' + esc(old) + "</bdi></div>"); }
+        continue; }
       const el = $("g_" + k); if (!el) continue;
       if (k === "confession_father") { const sel = $("g_" + k + "S"), hit = BAS.fathers().indexOf(got[k]) >= 0; if (sel) sel.value = hit ? got[k] : "__o"; el.hidden = hit; el.value = got[k]; mark(sel || el); continue; }
       if (el.tagName === "SELECT" && ![...el.options].some(x => x.value === String(got[k]))) continue;
@@ -462,7 +466,6 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
   { const gn = $("g_notes"); if (gn && !$("gNL")) gn.closest(".field").insertAdjacentHTML("beforeend", '<label class="mt" style="display:block">' + esc(T("Who can see the parents' note")) + "</label>" + BAS.noteLevelSel("gNL", 3)); }
   if (sub) {
     const d = Object.assign({}, sub.data); if (d.confession_father) d.confession_father = BAS.ppFather(d.confession_father);
-    if (d.name && /[A-Za-z]/.test(p.name || "") && p.name !== d.name) d.name = undefined;
     const n = fill(Object.fromEntries(Object.entries(d).filter(x => x[1] != null && x[1] !== "")));
     $("gPm").textContent = (sub.draft ? "💾 " + T("Draft from") + " " + BAS.fmtDate(sub.updated_at || sub.created_at) : "📥 " + T("From the parents' form")) + ": " + n + " " + T("boxes filled. Check them, then press Save.");
     $("gPaste").closest(".panel").querySelector("textarea").hidden = true; $("gParse").hidden = true;

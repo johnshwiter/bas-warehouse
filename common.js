@@ -1320,7 +1320,7 @@ BAS.siblingsBox = async function (el, id, o) {
     const ar = s.name_ar || (isAr(s.name) ? s.name : ""), en = s.name && !isAr(s.name) && s.name !== ar ? s.name : "";
     return '<div class="sib-k' + (s.same || s.twin ? " same" : "") + '">' + BAS.avatar({ name: ar || en, photo_path: s.photo_path }) +
       '<div class="sib-i"><button type="button" class="linkbtn sib-n" data-sopen="' + s.id + '"><b dir="auto">' + esc(ar || en) + "</b></button>" + (ar && en ? '<small dir="ltr">' + esc(en) + "</small>" : "") +
-      '<div class="sib-m"><span class="chip">' + esc(s.stage) + "</span>" + (age(s.birthday) ? '<span class="chip">🎂 ' + esc(age(s.birthday)) + "</span>" : "") + '<span class="mut">' + esc(WHY[s.why] || "") + "</span></div>" +
+      '<div class="sib-m"><span class="chip">' + esc(s.stage) + "</span>" + (s.role === "kada" ? '<span class="chip">' + esc(T("A kad")) + "</span>" : "") + (age(s.birthday) ? '<span class="chip">🎂 ' + esc(age(s.birthday)) + "</span>" : "") + '<span class="mut">' + esc(WHY[s.why] || "") + "</span></div>" +
       (s.same ? '<div class="sib-w">⚠️ ' + esc(T("Same birthday in another stage: is this the same child entered twice?")) + "</div>" :
         s.twin ? '<div class="sib-w">⚠️ ' + esc(T("Same birthday as")) + ' <bdi dir="auto">' + esc(s.twin) + "</bdi> " + esc(T("in another stage: the same child entered twice?")) + "</div>" : "") + "</div>" +
       (o.edit ? '<button type="button" class="linkbtn sib-x" data-sun="' + s.id + '" title="' + esc(T("Not a sibling")) + '">✕</button>' : "") + "</div>";
@@ -1339,7 +1339,7 @@ BAS.siblingsBox = async function (el, id, o) {
   add.onclick = () => { box.hidden = !box.hidden; if (!box.hidden) inp.focus(); };
   let t; inp.oninput = () => { clearTimeout(t); t = setTimeout(async () => {
     const r = await supabaseClient.rpc("find_scout", { p_q: inp.value }); const F = (r.data || []).filter(x => x.id !== id && !L.some(s => s.id === x.id));
-    res.innerHTML = F.map(x => '<button type="button" class="btn line sm" data-spick="' + x.id + '">' + esc(x.name_ar || x.name) + ' <small class="mut">' + esc(x.stage) + "</small></button>").join("") || (inp.value.trim().length > 1 ? '<span class="mut">' + esc(T("No one found")) + "</span>" : "");
+    res.innerHTML = F.map(x => '<button type="button" class="btn line sm" data-spick="' + x.id + '">' + esc(x.name_ar || x.name) + ' <small class="mut">' + esc(x.stage) + (x.role === "kada" ? " · " + esc(T("A kad")) : "") + "</small></button>").join("") || (inp.value.trim().length > 1 ? '<span class="mut">' + esc(T("No one found")) + "</span>" : "");
     res.querySelectorAll("[data-spick]").forEach(b => b.onclick = () => set(Number(b.dataset.spick), true));
   }, 300); };
 };
