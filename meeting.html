@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meetings | BAS</title>
+<link rel="icon" href="logo.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#17196A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BAS">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<meta name="color-scheme" content="only light">
+<link rel="stylesheet" href="bas.css">
+<script>(function(){var t="light";try{t=localStorage.getItem("basTheme")==="dark"?"dark":"light"}catch(e){}document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content="only "+t})()</script>
+</head>
+<body>
+<main class="page narrow">
+    <div id="view"><div class="empty">Loading…</div></div>
+</main>
+<div class="overlay" id="sheet" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="common.js"></script>
+<script src="i18n.js"></script>
+<script>
+"use strict";
+// 📋 Meetings ("New meeting"): one place for a meeting.
+// A scout meeting: before it, the تحضير, the booking from the warehouse and the افتقاد (anyone in the stage can do any part, each part is sent on its own);
+// during it, the attendance. A leader meeting: the kada attendance, then (optional) notes and decisions and the تحضير of the coming weeks.
+// The warehouse team turns all of it on or off.
+const $ = id => document.getElementById(id), esc = s => BAS.esc(s), T = x => BAS.tr ? BAS.tr(x) : x;
+const QS = new URLSearchParams(location.search);
+const fmtT = t => { if (!t) return ""; let [h, m] = t.slice(0, 5).split(":").map(Number); const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return h + ":" + String(m).padStart(2, "0") + " " + ap; };
+const days = d => Math.round((new Date(d + "T00:00:00") - new Date(BAS.todayISO() + "T00:00:00")) / 864e5);
+const dateIfNeeded = d => Math.abs(days(d)) <= 1 ? BAS.fmtDate(d, true) : "";
+const when = d => { const k = days(d); return k === 0 ? T("Today") : k === 1 ? T("Tomorrow") : k === -1 ? T("Yesterday") : BAS.fmtDate(d, true); };
+const ARW = () => (BAS.lang === "ar" ? " ←" : " →");
+let SEC = null;
+
+// the warehouse team's switch (also on the home page)
+function switchHtml(on) {
+  return BAS.isAdmin() ? '<label class="pick hub-sw' + (on ? " on" : "") + '"><input type="checkbox" id="hubSw"' + (on ? " checked" : "") + "> 📋 " + esc(T("“New meeting” for every stage")) +
+    ' <small class="mut">(' + esc(T(on ? "on" : "off")) + ")</small></label>" : "";
+}
+function bindSwitch(after) {
+  if (!$("hubSw")) return;
+  $("hubSw").onchange = async () => {
+    const on = $("hubSw").checked, { error } = await supabaseClient.rpc("set_meeting_hub", { p_on: on });
+    if (error) { $("hubSw").checked = !on; return BAS.toast(BAS.errText(error), "err"); }
+    BAS.settings.meeting_hub = on; BAS.toast(T(on ? "“New meeting” is on for every stage" : "“New meeting” is off")); if (after) after();
+  };
+}
+
+// ---------- the list: ＋ New meeting and the coming meetings ----------
+const chip = (ok, txt, warn) => '<span class="hub-chip ' + (ok ? "ok" : warn ? "mid" : "no") + '">' + txt + "</span>";
+function scoutChips(m) {
+  const past = days(m.date) < 0, today = days(m.date) === 0;
+  return chip(m.plan_ok, "📝 " + esc(T("تحضير")) + (m.plan_ok ? " ✓" : " ✗")) +
+    chip(m.book_ok, "📦 " + esc(T("Warehouse")) + (m.book_ok ? " ✓" : " ✗")) +
+    (m.eft_since ? chip(m.eft_ok, "📞 " + esc(T("افتقاد")) + " " + m.eft_done + "/" + m.eft_total, m.eft_done > 0) : "") +
+    (past || today ? chip(m.att === "done", "✅ " + esc(T("Attendance")) + (m.att === "done" ? " ✓" : m.att === "draft" ? " 📝" : " ✗"), m.att === "draft") : "");
+}
+function leaderChips(k) {
+  return (days(k.date) > 0 ? "" : chip(k.att === "done", "✅ " + esc(T("Kada attendance")) + (k.att === "done" ? " ✓" : k.att === "draft" ? " 📝" : " ✗"), k.att === "draft")) +
+    (k.notes ? chip(true, "🗒 " + esc(T("Notes")) + " ✓") : "");
+}
+function cardHtml(x) {
+  const sc = x.type === "scout", href = sc ? "meeting.html?m=" + x.id : "meeting.html?k=" + x.id;
+  return '<a class="hub-card ' + (sc ? "sc" : "ld") + '" href="' + href + '"><div class="hub-when"><b>' + esc(when(x.date)) + "</b><small>" + [dateIfNeeded(x.date), x.time ? fmtT(x.time) : ""].filter(Boolean).map(esc).join(" · ") + "</small></div>" +
+    '<div class="hub-mid"><b>' + (sc ? "👦 " + esc(T("Scout meeting")) : "🧭 " + esc(T("Leader meeting"))) + (x.title ? ' <small dir="auto">· ' + esc(x.title) + "</small>" : "") + "</b>" +
+    (x.place ? '<small dir="auto">📍 ' + esc(x.place) + "</small>" : "") + '<div class="hub-chips">' + (sc ? scoutChips(x) : leaderChips(x)) + "</div></div></a>";
+}
+async function listView() {
+  const r = await supabaseClient.rpc("hub_list", { p_section: SEC });
+  if (r.error) { $("view").innerHTML = '<div class="msg err">' + esc(BAS.errText(r.error)) + "</div>"; return; }
+  const D = r.data, on = D.on;
+  let h = switchHtml(on) + '<h2 style="margin:6px 0 4px">📋 ' + esc(T("Meetings")) + '</h2><p class="meta"><bdi>' + esc(BAS.sectionName(SEC)) + "</bdi></p>";
+  if (!on) { $("view").innerHTML = h + '<div class="empty">' + esc(T("“New meeting” is turned off by the warehouse team. Use Meeting plans, Book items and Attendance from the menu.")) + "</div>"; bindSwitch(listView); return; }
+  h += '<button class="btn gold hub-new" id="hubNew">＋ ' + esc(T("New meeting")) + "</button>";
+  const L = (D.scout || []).map(x => Object.assign({ type: "scout" }, x)).concat((D.leader || []).map(x => Object.assign({ type: "leader" }, x)))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.type === "leader" ? -1 : 1));
+  h += L.length ? L.map(cardHtml).join("") : '<div class="empty">' + esc(T("No coming meetings yet. Tap ＋ New meeting.")) + "</div>";
+  $("view").innerHTML = h;
+  bindSwitch(listView);
+  $("hubNew").onclick = newSheet;
+  if (QS.get("new")) { history.replaceState(null, "", "meeting.html"); newSheet(); }
+}
+function newSheet() {
+  const o = $("sheet");
+  o.innerHTML = '<div class="sheet" style="max-width:460px"><h2>＋ ' + esc(T("New meeting")) + '</h2><p class="meta">' + esc(T("What kind of meeting?")) + "</p>" +
+    '<div class="hub-kinds"><button type="button" class="hub-kind" data-nk="scout"><span>👦</span><b>' + esc(T("Scout meeting")) + "</b><small>" + esc(T("تحضير, warehouse, افتقاد, then attendance")) + "</small></button>" +
+    '<button type="button" class="hub-kind" data-nk="leader"><span>🧭</span><b>' + esc(T("Leader meeting")) + "</b><small>" + esc(T("Kada attendance, notes, تحضير of the coming weeks")) + "</small></button></div>" +
+    '<div id="nkF"></div><div class="actions"><button class="btn line" id="nkBack">' + esc(T("Back")) + "</button></div></div>";
+  o.hidden = false;
+  $("nkBack").onclick = () => { o.hidden = true; };
+  o.querySelectorAll("[data-nk]").forEach(b => b.onclick = () => {
+    const k = b.dataset.nk; o.querySelectorAll("[data-nk]").forEach(x => x.classList.toggle("on", x === b));
+    $("nkF").innerHTML = '<div class="grid2"><div class="field"><label>' + esc(T("Date")) + ' *</label><input type="date" id="nkD" min="' + BAS.todayISO() + '"></div>' +
+      '<div class="field"><label>' + esc(T("Time")) + '</label><input type="time" id="nkT"></div></div>' +
+      (k === "leader" ? '<div class="field"><label>' + esc(T("Title (optional)")) + '</label><input id="nkN" dir="auto" placeholder="' + esc(T("e.g. اجتماع تحضير الشهر")) + '"></div>' +
+        '<div class="field"><label>📍 ' + esc(T("Place (optional)")) + '</label><select id="nkP"><option value="">—</option>' + BAS.PLACES.map(x => "<option>" + esc(x) + "</option>").join("") + "</select></div>"
+        : '<p class="meta">📍 ' + esc(T("The place goes in the تحضير.")) + "</p>") +
+      '<div id="nkErr" class="msg err" hidden></div><button class="btn gold" id="nkGo">' + esc(T("Make the meeting")) + ARW() + "</button>";
+    $("nkD").focus();
+    $("nkGo").onclick = async () => {
+      const d = $("nkD").value, t = $("nkT").value;
+      if (!d) { $("nkErr").textContent = T("Choose the date."); $("nkErr").hidden = false; return; }
+      $("nkGo").disabled = true;
+      const r = k === "scout" ? await supabaseClient.rpc("hub_new_meeting", { p_section: SEC, p_date: d, p_time: t })
+        : await supabaseClient.rpc("add_kada_meeting", { p_section: SEC, p_kind: "prep", p_date: d, p_time: t, p_title: $("nkN").value, p_place: $("nkP").value });
+      $("nkGo").disabled = false;
+      if (r.error) { $("nkErr").textContent = BAS.errText(r.error); $("nkErr").hidden = false; return; }
+      location.href = "meeting.html?" + (k === "scout" ? "m=" : "k=") + r.data;
+    };
+  });
+}
+
+// ---------- one meeting ----------
+const step = (n, ok, icon, title, status, body, btns, opt) => '<div class="hub-step' + (ok ? " ok" : "") + '"><div class="hub-n">' + (ok ? "✓" : n) + "</div><div class=\"hub-sb\"><h3>" + icon + " " + esc(T(title)) + (opt ? ' <small class="mut">(' + esc(T("optional")) + ")</small>" : "") + "</h3>" +
+  '<div class="hub-st">' + status + "</div>" + (body || "") + (btns ? '<div class="actions" style="margin:8px 0 0">' + btns + "</div>" : "") + "</div></div>";
+const BSTAT = { Pending: "Waiting", Preparing: "Preparing", Ready: "Ready to collect", Issued: "Issued", "Partially Returned": "Partially returned", Returned: "Returned", Completed: "Completed" };
+async function scoutView(id) {
+  const r = await supabaseClient.rpc("hub_get", { p_meeting: id, p_kind: "scout" });
+  if (r.error) { $("view").innerHTML = '<div class="msg err">' + esc(BAS.errText(r.error)) + '</div><a class="btn line" href="meeting.html">' + esc(T("Back")) + "</a>"; return; }
+  const m = r.data, k = days(m.date), back = encodeURIComponent("meeting.html?m=" + m.id), time = m.time ? m.time.slice(0, 5) : "";
+  let h = '<a class="lnk" href="meeting.html">' + (BAS.lang === "ar" ? "→ " : "← ") + esc(T("Meetings")) + "</a>" +
+    '<div class="hub-head sc"><small>👦 ' + esc(T("Scout meeting")) + " · <bdi>" + esc(BAS.sectionName(m.section_id)) + "</bdi></small><h2>" + esc(when(m.date)) + "</h2><span>" + [dateIfNeeded(m.date), m.time ? fmtT(m.time) : ""].filter(Boolean).map(esc).join(" · ") + (m.place ? ' · 📍 <bdi>' + esc(m.place) + "</bdi>" : "") + "</span></div>";
+  const done = [m.plan_ok, m.book_ok, m.eft_ok].filter(Boolean).length;
+  h += '<div class="group-title">' + esc(T("Before the meeting")) + ' <small class="mut">' + done + "/3</small></div>";
+  h += step(1, m.plan_ok, "📝", "التحضير", m.plan_ok ? "✓ " + esc(T("Sent")) : esc(T("Not written yet")), "",
+    m.plan_ok ? '<a class="btn line sm" href="plan.html?id=' + m.plan_id + '">' + esc(T("Open the تحضير")) + "</a>"
+      : '<a class="btn gold sm" href="plan.html?new=1&d=' + m.date + (time ? "&t=" + time : "") + "&back=" + back + '">' + esc(T("Write the تحضير")) + ARW() + "</a>");
+  h += step(2, m.book_ok, "📦", "Warehouse", m.book_ok ? "✓ " + esc(T("Booked")) + " · " + esc(T(BSTAT[m.book_status] || m.book_status || "")) : esc(T("Nothing booked yet")),
+    m.book_ok ? "" : '<p class="meta">' + esc(T("The day, time and place are filled in for you.")) + (m.plan_ok ? "" : " " + esc(T("Write the تحضير first if you want the place filled in too."))) + "</p>",
+    m.book_ok ? '<a class="btn line sm" href="section.html#requests">' + esc(T("Open the request")) + "</a>" : '<button class="btn gold sm" id="hubBook">' + esc(T("Book items")) + ARW() + "</button>");
+  h += step(3, m.eft_ok, "📞", "افتقاد", m.eft_since ? "<b>" + m.eft_done + " / " + m.eft_total + "</b> " + esc(T("reached")) + " · " + esc(T("since the meeting of")) + " " + esc(BAS.fmtDate(m.eft_since, true))
+      : esc(T("No meeting before this one, so no افتقاد yet.")),
+    m.eft_since && m.eft_total ? '<div class="hm-bar' + (m.eft_ok ? " g" : "") + '" style="margin-top:6px"><i style="width:' + Math.round(100 * m.eft_done / m.eft_total) + '%"></i></div>' : "",
+    m.eft_since ? '<a class="btn ' + (m.eft_ok ? "line" : "gold") + ' sm" href="attendance.html?s=' + m.section_id + '#eft">' + esc(T(m.eft_ok ? "Open the افتقاد" : "Do the افتقاد")) + ARW() + "</a>" : "");
+  h += '<div class="group-title">' + esc(T("During the meeting")) + "</div>";
+  h += step(4, m.att === "done", "✅", "Attendance", m.att === "done" ? "✓ " + esc(T("Taken")) : m.att === "draft" ? "📝 " + esc(T("Draft saved")) : k > 0 ? esc(T("Opens on the day of the meeting")) : esc(T("Not taken yet")), "",
+    k > 0 ? "" : '<a class="btn ' + (m.att === "done" ? "line" : "gold") + ' sm" href="attendance.html?s=' + m.section_id + "&m=" + m.id + '#take">' + esc(T(m.att === "done" ? "Open the attendance" : "Take attendance")) + ARW() + "</a>");
+  $("view").innerHTML = h;
+  if ($("hubBook")) $("hubBook").onclick = () => {
+    try { sessionStorage.setItem("basAiFill", JSON.stringify({ from: "plan", cart: {}, date: m.date, time, place: m.place || "", kind: "Meeting", who: "s" + m.section_id })); } catch (e) {}
+    location.href = "book.html?ai=1";
+  };
+}
+async function leaderView(id) {
+  const r = await supabaseClient.rpc("hub_get", { p_meeting: id, p_kind: "leader" });
+  if (r.error) { $("view").innerHTML = '<div class="msg err">' + esc(BAS.errText(r.error)) + '</div><a class="btn line" href="meeting.html">' + esc(T("Back")) + "</a>"; return; }
+  const m = r.data, k = days(m.date), back = encodeURIComponent("meeting.html?k=" + m.id);
+  let h = '<a class="lnk" href="meeting.html">' + (BAS.lang === "ar" ? "→ " : "← ") + esc(T("Meetings")) + "</a>" +
+    '<div class="hub-head ld"><small>🧭 ' + esc(T("Leader meeting")) + " · <bdi>" + esc(BAS.sectionName(m.section_id)) + "</bdi></small><h2>" + esc(when(m.date)) + (m.title ? ' <small dir="auto">· ' + esc(m.title) + "</small>" : "") + "</h2><span>" + [dateIfNeeded(m.date), m.time ? fmtT(m.time) : ""].filter(Boolean).map(esc).join(" · ") + (m.place ? ' · 📍 <bdi>' + esc(m.place) + "</bdi>" : "") + "</span></div>";
+  h += step(1, m.att === "done", "✅", "Kada attendance", m.att === "done" ? "✓ " + esc(T("Taken")) : m.att === "draft" ? "📝 " + esc(T("Draft saved")) : k > 0 ? esc(T("Opens on the day of the meeting")) : esc(T("Not taken yet")), "",
+    k > 0 ? "" : '<a class="btn ' + (m.att === "done" ? "line" : "gold") + ' sm" href="attendance.html?s=' + m.section_id + "&km=" + m.id + '#kada">' + esc(T(m.att === "done" ? "Open the attendance" : "Take attendance")) + ARW() + "</a>");
+  h += step(2, !!m.notes, "🗒", "Notes and decisions", m.notes ? "✓ " + esc(T("Written")) : esc(T("Nothing written yet")),
+    '<textarea id="hubNotes" rows="5" dir="auto" placeholder="' + esc(T("What did you decide? Who does what?")) + '">' + esc(m.notes || "") + "</textarea>",
+    '<button class="btn gold sm" id="hubNotesGo">' + esc(T("Save")) + "</button>", true);
+  // the تحضير of the coming weeks
+  const P = m.plans || [], C = (m.coming || []).filter(c => !P.some(p => p.date === c.date && p.kind === "Meeting"));
+  const rows = P.map(p => '<div class="hub-wk ok"><span>✓ <b>' + esc(when(p.date)) + "</b>" + (dateIfNeeded(p.date) ? " · " + esc(dateIfNeeded(p.date)) : "") + (p.place ? " · 📍 <bdi>" + esc(p.place) + "</bdi>" : "") + '</span><a class="btn line sm" href="plan.html?id=' + p.id + '">' + esc(T("Open")) + "</a></div>")
+    .concat(C.map(c => '<div class="hub-wk"><span>✗ <b>' + esc(when(c.date)) + "</b>" + (dateIfNeeded(c.date) ? " · " + esc(dateIfNeeded(c.date)) : "") + '</span><a class="btn gold sm" href="plan.html?new=1&d=' + c.date + (c.time ? "&t=" + c.time.slice(0, 5) : "") + "&back=" + back + '">' + esc(T("Write the تحضير")) + "</a></div>"));
+  h += step(3, P.length > 0 && !C.length, "📝", "تحضير of the coming weeks", P.length ? esc(BAS.plural(P.length, "تحضير written", "تحضير written")) : esc(T("None written yet")),
+    rows.length ? '<div class="hub-wks">' + rows.join("") + "</div>" : "",
+    '<a class="btn line sm" href="plan.html?new=1&back=' + back + '">＋ ' + esc(T("تحضير for another day")) + "</a>", true);
+  $("view").innerHTML = h;
+  $("hubNotesGo").onclick = async () => {
+    const { error } = await supabaseClient.rpc("set_kada_notes", { p_meeting: m.id, p_notes: $("hubNotes").value });
+    if (error) return BAS.toast(BAS.errText(error), "err");
+    BAS.toast(T("Saved ✓")); leaderView(m.id);
+  };
+}
+
+(async function () {
+  await BAS.init("meeting");
+  if (!BAS.requireApproved()) return;
+  SEC = (BAS.isAdmin() || (BAS.allStages && BAS.allStages()) ? Number(QS.get("s")) : 0) || BAS.profile.section_id;
+  const m = Number(QS.get("m")), k = Number(QS.get("k"));
+  if (m) return scoutView(m);
+  if (k) return leaderView(k);
+  if (!SEC) { $("view").innerHTML = switchHtml(BAS.hubOn()) + '<div class="empty">' + esc(T("You're not in a stage yet. Ask the warehouse team.")) + "</div>"; bindSwitch(() => location.reload()); return; }
+  listView();
+})();
+</script>
+</body>
+</html>

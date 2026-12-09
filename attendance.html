@@ -337,7 +337,7 @@ function meetingSheet(m) {
 
 // ---------- kada: kada meetings and تحضير (group kada meetings are on kada.html) ----------
 function kadaView() {
-  KADAV.mount({ el: $("view"), sec: SECID, kada: kadaSorted(), sheet: $("sheet") });
+  KADAV.mount({ el: $("view"), sec: SECID, kada: kadaSorted(), sheet: $("sheet"), pick: Number(QS.get("km")) || null });
 }
 
 // ---------- summary ----------

@@ -110,8 +110,9 @@ let MOST = { stage: [], all: [] }, STOCK = [], CART = {}, CAT = "All", EDIT = nu
       if (AIFILL) {
         Object.keys(AIFILL.cart || {}).forEach(k => { const n = Math.min(Number(AIFILL.cart[k]) || 0, availFor(k)); if (n > 0) CART[k] = n; });
         history.replaceState(null, "", "book.html");
-        const nt = AIFILL.from === "plan" ? "📝 For the meeting plan of " + BAS.fmtDate(AIFILL.date, true) + ". Add the items, then press Review: the date, time and place are filled in." : "Filled in by the assistant. Check everything, then press Send request.";
-        $("editNote").innerHTML = '<div class="msg info">' + (AIFILL.from === "plan" ? "" : "🤖 ") + esc(BAS.tr ? BAS.tr(nt) : nt) + "</div>";
+        const tr = x => BAS.tr ? BAS.tr(x) : x;
+        const nt = AIFILL.from === "plan" ? "📝 " + tr("For the meeting of") + " " + BAS.fmtDate(AIFILL.date, true) + ". " + tr("Add the items, then press Review: the date, time and place are filled in.") : tr("Filled in by the assistant. Check everything, then press Send request.");
+        $("editNote").innerHTML = '<div class="msg info">' + (AIFILL.from === "plan" ? "" : "🤖 ") + esc(nt) + "</div>";
       }
     }
     if (!EDIT && !AIFILL) autoRestore();

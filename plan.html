@@ -33,6 +33,7 @@
 "use strict";
 const $ = id => document.getElementById(id), esc = s => BAS.esc(s), T = x => BAS.tr ? BAS.tr(x) : x;
 const QS = new URLSearchParams(location.search);
+const BACK = /^meeting\.html(\?[\w=&]*)?$/.test(QS.get("back") || "") ? QS.get("back") : null;   // came from a meeting page: go back to it after sending
 const KINDS = [["Meeting", "👥 Meeting"], ["Trip", "🚌 Trip"], ["Camp", "⛺ Camp"]];
 const MAX = 20 * 1024 * 1024;
 let PLANS = [], SEC = null, SHOW = "next", KADA = [], ROLES = {};
@@ -220,7 +221,7 @@ async function stageKada(sec) {
 }
 const isHead = k => k.profile_id && ["head", "deputy", "assistant"].indexOf(ROLES[k.profile_id]) >= 0;
 
-const PLACES = ["الدور السابع", "الدور الخامس", "الروف", "الفيلا", "ملعب الفيلا"];
+const PLACES = BAS.PLACES;
 
 async function form(p) {
   const o = $("sheet"), editing = !!p;
@@ -250,7 +251,7 @@ async function form(p) {
       (BAS.isAdmin() && !editing ? '<div class="field"><label>' + esc(T("Stage")) + '</label><select id="fS">' + BAS.sections.map(s => '<option value="' + s.id + '"' + (s.id === sec ? " selected" : "") + ">" + esc(s.name_ar) + "</option>").join("") + "</select></div>" : '<p class="meta"><bdi>' + esc(BAS.sectionName(sec)) + "</bdi></p>") +
       '<div class="tabs" id="fK" style="margin:0 0 10px">' + KINDS.map(k => '<button type="button" class="tab' + ((p ? p.kind : (QS.get("k") || "Meeting")) === k[0] ? " on" : "") + '" data-k="' + k[0] + '">' + esc(T(k[1])) + "</button>").join("") + "</div>" +
       '<div class="grid2"><div class="field"><label>' + esc(T("Date")) + ' *</label><input type="date" id="fD" value="' + esc(p ? p.meet_date : (QS.get("d") || "")) + '"></div>' +
-      '<div class="field"><label>' + esc(T("Time")) + ' *</label><input type="time" id="fT" value="' + esc(p ? hm(p.meet_time) : "") + '"></div></div>' +
+      '<div class="field"><label>' + esc(T("Time")) + ' *</label><input type="time" id="fT" value="' + esc(p ? hm(p.meet_time) : (QS.get("t") || "")) + '"></div></div>' +
       '<div class="grid2"><div class="field"><label>' + esc(T("Place")) + ' *</label><select id="fPs"><option value="">' + esc(T("Choose the place")) + "</option>" + PLACES.map(x => '<option>' + esc(x) + "</option>").join("") + '<option value="__o">' + esc(T("Other…")) + "</option></select>" +
         '<input id="fP" dir="auto" class="mt" value="' + esc(p ? p.place : "") + '" placeholder="' + esc(T("Write the place")) + '"></div>' +
       '<div class="field"><label>' + esc(T("Until (optional)")) + ' <small class="mut">' + esc(T("(3 hours if empty)")) + '</small></label><input type="time" id="fU" value="' + esc(p && p.meet_until ? hm(p.meet_until) : "") + '"></div></div>' +
@@ -304,7 +305,7 @@ async function form(p) {
     o.querySelectorAll(".pick input").forEach(c => c.closest(".pick").classList.toggle("on", c.checked)); placeSync(); };
   const redraw = () => { grab(); draw(); restore(); };
   const bind = () => {
-    $("fBack").onclick = () => { if (!sent && dRead()) { grab(); try { localStorage.setItem(DKEY, JSON.stringify({ at: Date.now(), sec, kind: p._kind, v: p._v, paras })); } catch (e) {} BAS.toast("💾 " + T("Kept as a draft on this phone.")); } o.hidden = true; };
+    $("fBack").onclick = () => { if (BACK) setTimeout(() => { location.href = BACK; }, 300); if (!sent && dRead()) { grab(); try { localStorage.setItem(DKEY, JSON.stringify({ at: Date.now(), sec, kind: p._kind, v: p._v, paras })); } catch (e) {} BAS.toast("💾 " + T("Kept as a draft on this phone.")); } o.hidden = true; };
     $("aiIdeas").onclick = () => { grab(); ideasSheet(sec, p && p._kind || "Meeting", p && p._v ? p._v.d : "", async idea => {
       const had = paras.some(x => (x.type || "").trim() || (x.prep || "").trim());
       if (had && !await BAS.ask(T("Replace the paragraphs you wrote with this idea?"))) return false;
@@ -351,6 +352,7 @@ async function form(p) {
       $("fGo").disabled = false;
       if (error) { $("fErr").textContent = BAS.errText(error); $("fErr").hidden = false; $("fErr").scrollIntoView({ block: "center" }); return; }
       sent = true; clearTimeout(dTimer); dDrop();
+      if (BACK) { BAS.toast(T(editing ? "Saved" : "Plan sent ✓")); location.href = BACK; return; }
       o.hidden = true; BAS.toast(T(editing ? "Saved" : "Plan sent ✓")); await loadList(); openPlan(data);
     };
     placeBind();

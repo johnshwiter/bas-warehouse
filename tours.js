@@ -18,6 +18,14 @@
   const TAB = t => "#tabs [data-t=" + t + "]";
 
   window.BAS_TOURS = [
+    { id: "meeting", t: ["New meeting: everything in one place", "اجتماع جديد: كل حاجة في مكان واحد"], s: [
+      ...M("meeting.html", "Meetings"),
+      S("#hubNew", "Tap ＋ New meeting.", "دوس «＋ اجتماع جديد»."),
+      S('[data-nk="scout"]', "Choose Scout meeting (or Leader meeting).", "اختار «اجتماع كشافة» (أو «اجتماع قادة»)."),
+      N("#nkD", "Pick the day and the time, then tap Make the meeting.", "اختار اليوم والساعة، وبعدين «اعمل الاجتماع»."),
+      N(null, "The meeting page shows what's left before it: the تحضير, the warehouse booking and the افتقاد. Anyone in the stage can do any part, and each part is sent on its own.", "صفحة الاجتماع بتوريك الناقص قبله: التحضير، حجز المخزن، والافتقاد. أي حد في المرحلة يقدر يعمل أي جزء، وكل جزء بيتبعت لوحده."),
+      N(null, "On the day, from 30 minutes after it starts until an hour after it ends, opening the app takes you straight to the attendance.", "يوم الاجتماع، من بعد ما يبدأ بنص ساعة لحد ساعة بعد ما يخلص، أول ما تفتح الأبليكيشن هيوديك على الحضور على طول.")] },
+
     { id: "book", t: ["Book items for a meeting", "احجز حاجات لاجتماع"], s: [
       ...M("book.html", "New booking"),
       N("#search", "Search by name here, or pick a section from the row below it.", "دوّر بالاسم هنا، أو اختار قسم من الصف اللي تحته."),

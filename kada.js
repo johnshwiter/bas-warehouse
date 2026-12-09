@@ -172,7 +172,7 @@ window.KADAV = (function () {
       if (g("kFin")) g("kFin").onclick = () => save(true);
       if (g("kDraft")) g("kDraft").onclick = () => save(false);
     }
-    await load();
+    await load(o.pick || null);
     return { reload: load, dirty: () => S.dirty };
   }
   return { mount };

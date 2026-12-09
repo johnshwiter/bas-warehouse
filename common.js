@@ -140,7 +140,12 @@ const BAS = {
 
   // ---------- top bar ----------
   // =================== top bar + side menu ===================
+  PLACES: ["الدور السابع", "الدور الخامس", "الروف", "الفيلا", "ملعب الفيلا"],   // the usual places (Meeting plans, New meeting)
+  hubOn() { return !!(this.settings && this.settings.meeting_hub); },
   menuGroups() { const G0 = this.menuGroups0();
+    // 📋 "Meetings" (the New meeting flow) above Meeting plans, while the warehouse team has it on
+    if (this.hubOn() && this.profile && this.profile.section_id) { const g = G0.find(g => g.items.some(x => x[0] === "plan")) || G0.find(g => g.t === "My stage");
+      if (g) { const i = g.items.findIndex(x => x[0] === "plan"); g.items.splice(i < 0 ? 0 : i, 0, ["meeting", "meeting.html", "Meetings"]); } }
     // 🏚️ the warehouse tour, right after booking (or Stock for the warehouse team)
     if (!this.isStandalone()) { const g = G0[G0.length - 1]; if (g && !g.items.some(x => x[0] === "install")) g.items.push(["install", "help.html#install", "Install the app"]); }
     return G0;
@@ -297,6 +302,7 @@ const BAS = {
   ICONS: (function () {
     const i = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>";
     return {
+      meeting: i('<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m9 15 2 2 4-4"/>'),
       overview: i('<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
       requests: i('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M8.5 10h7M8.5 14h7M8.5 18h4"/>'),
       book: i('<path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>'),

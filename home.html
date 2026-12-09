@@ -56,6 +56,7 @@ function render(D, X) {
     } else h += '<div class="hm-next"><div class="hm-when"><small>' + esc(T("My next meeting")) + "</small><b>—</b><span>" + esc(T("No meeting planned yet.")) + '</span></div><a class="btn gold" href="plan.html?new=1">' + esc(T("Plan one")) + ARW() + "</a></div>";
   }
   h += "</section>";
+  h += '<div id="hubBox"></div>';   // 📋 New meeting and the coming meetings (when the warehouse team has it on)
   if (D.section_id) {
     // shortcuts
     h += '<nav class="hm-scs">' + SC("attendance.html#take", "✅", "Attendance") + SC("plan.html", "📝", "Meeting plans") + SC("book.html", "📦", "Book") + SC("section.html#chat", "💬", "Messages") + (BAS.canRecords && BAS.canRecords() ? SC("records.html", "🗂️", "Records") : SC("attendance.html#eft", "📞", "افتقاد")) + "</nav>";
@@ -102,6 +103,50 @@ function render(D, X) {
   }
   $("view").innerHTML = h;
 }
+// 📋 "New meeting": the button, the coming meetings, and on meeting day straight to the attendance
+const SCOUT_LEN = 3 * 60, LEAD_LEN = 2 * 60;   // minutes, when the end time isn't written
+function hubGoNow(L) {
+  // from 30 minutes after it starts until 1 hour after it ends, unless the attendance is already finished. Once per opening of the app.
+  const now = Date.now(), at = (d, t) => new Date(d + "T" + t.slice(0, 5) + ":00").getTime();
+  for (const x of L) {
+    if (!x.time || x.att === "done" || x.date !== BAS.todayISO()) continue;
+    const st = at(x.date, x.time), en = x.until ? at(x.date, x.until) : st + (x.type === "scout" ? SCOUT_LEN : LEAD_LEN) * 6e4;
+    if (now < st + 30 * 6e4 || now > en + 60 * 6e4) continue;
+    const key = "bas-hubgo-" + x.type + x.id; let seen = false; try { seen = !!sessionStorage.getItem(key); sessionStorage.setItem(key, "1"); } catch (e) { seen = true; }
+    if (seen) continue;
+    location.replace(x.type === "scout" ? "attendance.html?s=" + x.section + "&m=" + x.id + "#take" : "attendance.html?s=" + x.section + "&km=" + x.id + "#kada");
+    return true;
+  }
+  return false;
+}
+async function hubHome(D) {
+  const box = $("hubBox"); if (!box) return;
+  const on = BAS.hubOn(), sw = BAS.isAdmin() ? '<label class="pick hub-sw' + (on ? " on" : "") + '"><input type="checkbox" id="hubSw"' + (on ? " checked" : "") + "> 📋 " + esc(T("“New meeting” for every stage")) + ' <small class="mut">(' + esc(T(on ? "on" : "off")) + ")</small></label>" : "";
+  let h = sw;
+  if (on && D.section_id && !BAS.offline) {
+    const r = await supabaseClient.rpc("hub_list", { p_section: D.section_id });
+    if (!r.error && r.data) {
+      const L = (r.data.scout || []).map(x => Object.assign({ type: "scout", section: D.section_id }, x)).concat((r.data.leader || []).map(x => Object.assign({ type: "leader", section: D.section_id }, x)))
+        .sort((a, b) => a.date.localeCompare(b.date) || (a.type === "leader" ? -1 : 1));
+      if (hubGoNow(L)) return;
+      const chip = (ok, txt, mid) => '<span class="hub-chip ' + (ok ? "ok" : mid ? "mid" : "no") + '">' + txt + "</span>";
+      const up = L.filter(x => days(x.date) >= 0).slice(0, 3);
+      h += '<section class="hm-card hub-home"><div class="hm-ch"><h3>📋 ' + esc(T("Meetings")) + '</h3><a class="lnk" href="meeting.html">' + esc(T("All")) + " ›</a></div>" +
+        '<a class="btn gold hub-new" href="meeting.html?new=1">＋ ' + esc(T("New meeting")) + "</a>" +
+        up.map(x => '<a class="hub-card ' + (x.type === "scout" ? "sc" : "ld") + '" href="meeting.html?' + (x.type === "scout" ? "m=" : "k=") + x.id + '"><div class="hub-when"><b>' + esc(when(x.date)) + "</b><small>" + (x.time ? esc(fmtT(x.time)) : "") + "</small></div>" +
+          '<div class="hub-mid"><b>' + (x.type === "scout" ? "👦 " + esc(T("Scout meeting")) : "🧭 " + esc(T("Leader meeting"))) + '</b><div class="hub-chips">' +
+          (x.type === "scout" ? chip(x.plan_ok, "📝 " + (x.plan_ok ? "✓" : "✗")) + chip(x.book_ok, "📦 " + (x.book_ok ? "✓" : "✗")) + (x.eft_since ? chip(x.eft_ok, "📞 " + x.eft_done + "/" + x.eft_total, x.eft_done > 0) : "")
+            : (days(x.date) > 0 ? "" : chip(x.att === "done", "✅ " + (x.att === "done" ? "✓" : "✗"))) + (x.notes ? chip(true, "🗒 ✓") : "")) + "</div></div></a>").join("") + "</section>";
+    }
+  }
+  box.innerHTML = h;
+  if ($("hubSw")) $("hubSw").onchange = async () => {
+    const v = $("hubSw").checked, { error } = await supabaseClient.rpc("set_meeting_hub", { p_on: v });
+    if (error) { $("hubSw").checked = !v; return BAS.toast(BAS.errText(error), "err"); }
+    BAS.settings.meeting_hub = v; BAS.toast(T(v ? "“New meeting” is on for every stage" : "“New meeting” is off")); hubHome(D);
+  };
+}
+
 (async function () {
   await BAS.init("home");
   if (!BAS.requireApproved()) return;
@@ -112,6 +157,7 @@ function render(D, X) {
     $("view").innerHTML = '<div class="msg err">' + esc(BAS.errText(r1.error)) + "</div>"; return;
   }
   render(r1.data || {}, r2.error ? {} : r2.data);
+  hubHome(r1.data || {});
   try { localStorage.setItem("bas-home", JSON.stringify({ at: Date.now(), D: r1.data || {}, X: r2.error ? {} : r2.data })); } catch (e) {}
   const sv = await supabaseClient.rpc("svc_form");
   if (!sv.error && sv.data && sv.data.open && !sv.data.mine) $("view").insertAdjacentHTML("afterbegin", '<div class="msg info">📝 <b>' + esc("رغبات الخدمة " + sv.data.year) + "</b> " + esc(T("is open")) + ' <a class="btn gold sm" href="service.html">' + esc(T("Fill it")) + "</a></div>");
