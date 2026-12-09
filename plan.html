@@ -220,6 +220,8 @@ async function stageKada(sec) {
 }
 const isHead = k => k.profile_id && ["head", "deputy", "assistant"].indexOf(ROLES[k.profile_id]) >= 0;
 
+const PLACES = ["الدور السابع", "الدور الخامس", "الروف", "الفيلا", "ملعب الفيلا"];
+
 async function form(p) {
   const o = $("sheet"), editing = !!p;
   let sec = p ? p.section_id : (BAS.isAdmin() ? (Number(QS.get("s")) || BAS.profile.section_id || (BAS.sections[0] || {}).id) : BAS.profile.section_id);
@@ -229,6 +231,18 @@ async function form(p) {
   while (paras.length < Math.max(minP, 1)) paras.push({ type: "", people: [], prep: "", files: [] });
   const chk = (name, ids) => '<div class="pick-wrap">' + KADA.filter(k => name === "kada" ? isHead(k) : !isHead(k)).map(k => '<label class="pick' + (ids.indexOf(k.id) >= 0 ? " on" : "") + '"><input type="checkbox" data-' + name + '="' + k.id + '"' + (ids.indexOf(k.id) >= 0 ? " checked" : "") + "> " + esc(k.name) + "</label>").join("") + "</div>";
   const P0 = p;
+  // 💾 what's typed is kept on this phone as a draft until it's sent, so closing the form by mistake loses nothing
+  const DKEY = "bas-plan-draft-" + (editing ? p.id : "new");
+  let dTimer = null, sent = false;
+  const dRead = () => { try { return JSON.parse(localStorage.getItem(DKEY) || "null"); } catch (e) { return null; } };
+  const dDrop = () => { try { localStorage.removeItem(DKEY); } catch (e) {} };
+  const dSave = () => { clearTimeout(dTimer); dTimer = setTimeout(() => { if (sent || o.hidden || !$("fD")) return; try { grab(); if (!(p._v.d || p._v.t || p._v.pl.trim() || paras.some(x => (x.type || "").trim() || (x.prep || "").trim() || (x.files || []).length))) return; localStorage.setItem(DKEY, JSON.stringify({ at: Date.now(), sec, kind: p._kind, v: p._v, paras })); } catch (e) {} }, 600); };
+  let D = dRead();
+  if (D && Date.now() - D.at > 60 * 864e5) { dDrop(); D = null; }
+  if (D) {
+    const go = await BAS.ask(T("You have a plan you didn't send yet") + " (" + BAS.fmtDateTime(new Date(D.at).toISOString()) + "). " + T("Continue it?"), { yes: "Continue it", no: "Start a new one", danger: false });
+    if (go === false) { dDrop(); D = null; }
+  }
   const head = () => KADA.filter(isHead), gaw = () => KADA.filter(k => !isHead(k));
   const draw = () => {
     const p = P0;   // the saved plan (null for a new one); what was typed is put back by restore()
@@ -237,7 +251,8 @@ async function form(p) {
       '<div class="tabs" id="fK" style="margin:0 0 10px">' + KINDS.map(k => '<button type="button" class="tab' + ((p ? p.kind : (QS.get("k") || "Meeting")) === k[0] ? " on" : "") + '" data-k="' + k[0] + '">' + esc(T(k[1])) + "</button>").join("") + "</div>" +
       '<div class="grid2"><div class="field"><label>' + esc(T("Date")) + ' *</label><input type="date" id="fD" value="' + esc(p ? p.meet_date : (QS.get("d") || "")) + '"></div>' +
       '<div class="field"><label>' + esc(T("Time")) + ' *</label><input type="time" id="fT" value="' + esc(p ? hm(p.meet_time) : "") + '"></div></div>' +
-      '<div class="grid2"><div class="field"><label>' + esc(T("Place")) + ' *</label><input id="fP" dir="auto" value="' + esc(p ? p.place : "") + '" placeholder="' + esc(T("e.g. الدور الخامس أوضة ٢")) + '"></div>' +
+      '<div class="grid2"><div class="field"><label>' + esc(T("Place")) + ' *</label><select id="fPs"><option value="">' + esc(T("Choose the place")) + "</option>" + PLACES.map(x => '<option>' + esc(x) + "</option>").join("") + '<option value="__o">' + esc(T("Other…")) + "</option></select>" +
+        '<input id="fP" dir="auto" class="mt" value="' + esc(p ? p.place : "") + '" placeholder="' + esc(T("Write the place")) + '"></div>' +
       '<div class="field"><label>' + esc(T("Until (optional)")) + ' <small class="mut">' + esc(T("(3 hours if empty)")) + '</small></label><input type="time" id="fU" value="' + esc(p && p.meet_until ? hm(p.meet_until) : "") + '"></div></div>' +
       '<div class="msg" id="fPlaceMsg" hidden></div>' +
       (S().mixed_meetings ? '<details class="panel" style="margin:0 0 10px"' + (p && (p.mixed_with || []).length ? " open" : "") + '><summary>🤝 ' + esc(T("Mixed meeting with…")) + '</summary><div class="pick-wrap">' +
@@ -273,16 +288,23 @@ async function form(p) {
   const placeGet = () => $("fD") && $("fD").value && $("fT").value && $("fP").value.trim() ? { date: $("fD").value, from: $("fT").value, until: $("fU").value, place: $("fP").value.trim(), section: sec,
     plan: editing ? p.id : null, mixed: [...o.querySelectorAll("[data-mix]:checked")].map(c => Number(c.dataset.mix)) } : null;
   let placeLive = null; const placeNow = () => placeLive ? placeLive.now() : null;
-  const placeBind = () => { if (!$("fPlaceMsg")) return; placeLive = BAS.placeWatch($("fPlaceMsg"), placeGet); ["fD", "fT", "fU", "fP"].forEach(id => { $(id).addEventListener("input", placeLive); $(id).addEventListener("change", placeLive); });
+  // the usual places are in a list; "Other…" opens the box to write one
+  const placeSync = () => { const v = $("fP").value.trim(), sel = $("fPs"); if (!sel) return;
+    if (!v) { sel.value = ""; $("fP").hidden = true; } else if (PLACES.indexOf(v) >= 0) { sel.value = v; $("fP").hidden = true; } else { sel.value = "__o"; $("fP").hidden = false; } };
+  const placePick = () => { const sel = $("fPs"); if (!sel) return; sel.onchange = () => {
+    if (sel.value === "__o") { $("fP").value = PLACES.indexOf($("fP").value.trim()) >= 0 ? "" : $("fP").value; $("fP").hidden = false; $("fP").focus(); }
+    else { $("fP").value = sel.value; $("fP").hidden = true; }
+    $("fP").dispatchEvent(new Event("input")); }; placeSync(); };
+  const placeBind = () => { placePick(); if (!$("fPlaceMsg")) return; placeLive = BAS.placeWatch($("fPlaceMsg"), placeGet); ["fD", "fT", "fU", "fP"].forEach(id => { $(id).addEventListener("input", placeLive); $(id).addEventListener("change", placeLive); });
     o.querySelectorAll("[data-mix]").forEach(c => c.addEventListener("change", () => { c.closest(".pick").classList.toggle("on", c.checked); placeLive(); })); if (placeGet()) placeLive.now(); };
   const restore = () => { if (!p || !p._v) return; $("fD").value = p._v.d; $("fT").value = p._v.t; $("fU").value = p._v.u || ""; $("fP").value = p._v.pl; o.querySelectorAll("[data-mix]").forEach(c => { c.checked = (p._v.mx || []).indexOf(Number(c.dataset.mix)) >= 0; }); o.querySelectorAll("[data-lead]").forEach(c => { c.checked = (p._v.l || []).indexOf(Number(c.dataset.lead)) >= 0; }); $("fSt").value = p._v.st || "";
     o.querySelectorAll("[data-kada]").forEach(c => { c.checked = p._v.k.indexOf(Number(c.dataset.kada)) >= 0; }); o.querySelectorAll("[data-gaw]").forEach(c => { c.checked = p._v.g.indexOf(Number(c.dataset.gaw)) >= 0; });
     FORM().forEach(q => { if ($("q_" + q.id)) $("q_" + q.id).value = p._v.a[q.id] || ""; });
     o.querySelectorAll("#fK .tab").forEach(b => b.classList.toggle("on", b.dataset.k === p._kind));
-    o.querySelectorAll(".pick input").forEach(c => c.closest(".pick").classList.toggle("on", c.checked)); };
+    o.querySelectorAll(".pick input").forEach(c => c.closest(".pick").classList.toggle("on", c.checked)); placeSync(); };
   const redraw = () => { grab(); draw(); restore(); };
   const bind = () => {
-    $("fBack").onclick = () => { o.hidden = true; };
+    $("fBack").onclick = () => { if (!sent && dRead()) { grab(); try { localStorage.setItem(DKEY, JSON.stringify({ at: Date.now(), sec, kind: p._kind, v: p._v, paras })); } catch (e) {} BAS.toast("💾 " + T("Kept as a draft on this phone.")); } o.hidden = true; };
     $("aiIdeas").onclick = () => { grab(); ideasSheet(sec, p && p._kind || "Meeting", p && p._v ? p._v.d : "", async idea => {
       const had = paras.some(x => (x.type || "").trim() || (x.prep || "").trim());
       if (had && !await BAS.ask(T("Replace the paragraphs you wrote with this idea?"))) return false;
@@ -328,11 +350,21 @@ async function form(p) {
       const { data, error } = await supabaseClient.rpc("save_plan", { p_id: editing ? p.id : null, p: d });
       $("fGo").disabled = false;
       if (error) { $("fErr").textContent = BAS.errText(error); $("fErr").hidden = false; $("fErr").scrollIntoView({ block: "center" }); return; }
+      sent = true; clearTimeout(dTimer); dDrop();
       o.hidden = true; BAS.toast(T(editing ? "Saved" : "Plan sent ✓")); await loadList(); openPlan(data);
     };
     placeBind();
+    o.querySelectorAll("input, textarea, select").forEach(el => { el.addEventListener("input", dSave); el.addEventListener("change", dSave); });
+    o.querySelectorAll("#fK .tab, .pick").forEach(el => el.addEventListener("click", dSave));
+    dSave();   // after a redraw (a file added, ideas used…)
   };
-  draw();
+  if (D && D.v) {
+    if (D.sec && D.sec !== sec && BAS.isAdmin() && !editing) { sec = D.sec; await stageKada(sec); }
+    p = Object.assign(p || { _new: true }, { _kind: D.kind || "Meeting", _v: D.v });
+    paras.length = 0; (D.paras || []).forEach(x => paras.push(x));
+    while (paras.length < Math.max(minP, 1)) paras.push({ type: "", people: [], prep: "", files: [] });
+    draw(); restore(); BAS.toast("💾 " + T("Your draft is back."));
+  } else draw();
 }
 
 async function api(body) {
