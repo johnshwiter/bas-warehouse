@@ -1125,3 +1125,14 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .hub-wk { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line, #eee); font-size: 14px; }
 [data-theme="dark"] .hub-card, [data-theme="dark"] .hub-step, [data-theme="dark"] .hub-kind { background: #1d1f45; border-color: #33366e; }
 [data-theme="dark"] .hub-kind.on { background: #2a2c5a; }
+
+/* 📋 paste a list (attendance) */
+.lp-rows { max-height: 55vh; overflow: auto; margin: 8px 0; border: 1px solid var(--line, #e6e6ef); border-radius: 12px; }
+.lp-row { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line, #eee); border-inline-start: 4px solid #2e9e52; }
+.lp-row.chk { border-inline-start-color: var(--gold, #E5B53C); background: #fffaeb; }
+.lp-row.no { border-inline-start-color: #d64545; background: #fdf0f0; }
+.lp-l { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lp-l small { color: var(--muted, #666); font-size: 12px; }
+.lp-l .lp-f { color: #8a6200; }
+.lp-row select { flex: 0 0 52%; max-width: 52%; }
+[data-theme="dark"] .lp-row.chk { background: #2c2a1a; } [data-theme="dark"] .lp-row.no { background: #2e1c1c; }

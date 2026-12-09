@@ -80,6 +80,7 @@
       N(".meets", "Pick the meeting here. Meetings come by themselves from your bookings and plans.", "اختار الاجتماع من هنا. الاجتماعات بتيجي لوحدها من الحجوزات والتحضير."),
       N(".att-row", "For each one tap ✓, Late, ½, Absent or Excused, and tick the uniform and the foulard.", "لكل واحد دوس ✓ أو متأخر أو ½ أو غايب أو بعذر، وعلّم على الزي والفولار.", { opt: 1 }),
       N("#allP", "Or mark everyone present in one tap, then fix the few who didn't come.", "أو علّم الكل حاضر بدوسة، وصلّح اللي ماجاش.", { opt: 1 }),
+      N("#lpBtn", "Got the names in a WhatsApp message? Paste a list marks them, with (no zey) and (late) notes.", "معاك الأسامي في رسالة واتساب؟ «الزق ليستة» بتعلّم عليهم، ومعاها ملاحظات (no zey) و(late).", { opt: 1 }),
       N("#fsBtn", "Or take a photo of the group and B A S marks who's in it.", "أو صوّر المجموعة وB A S يعلّم على اللي في الصورة.", { opt: 1 }),
       N("#aFin", "Tap Finish when you're done. No internet? It sends itself when you're back online.", "دوس «إنهاء» لما تخلص. مفيش نت؟ هيتبعت لوحده أول ما النت يرجع.", { opt: 1 }),
       N(null, "A finished meeting is locked. To fix it tap ✏️ Edit, change it, then 💾 Save changes.", "الاجتماع اللي خلص بيتقفل. عشان تعدّل دوس ✏️ تعديل، غيّر، وبعدين 💾 حفظ التغييرات.")] },

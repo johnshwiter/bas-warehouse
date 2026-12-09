@@ -178,6 +178,28 @@ const sortSel = () => '<select class="sortsel" data-sort aria-label="Sort">' + [
 function bindSort(redraw) { document.querySelectorAll("[data-sort]").forEach(x => x.onchange = () => { SORT = x.value; try { localStorage.setItem("basSort", SORT); } catch (e) {} redraw(); }); }
 
 // ---------- take attendance ----------
+async function openList(text) {
+  if (!window.BASList) await new Promise((ok, bad) => { const sc = document.createElement("script"); sc.src = "listpaste.js"; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc); });
+  const o = { sheet: $("sheet"), roster: ROSTER, meeting: CUR, meetings: MEET,
+    onApply: (rows, absent) => {
+      let n = 0;
+      if (CUR.status === "done") EDITING = CUR.id;   // a finished meeting: the list opens it for editing (Save changes)
+      rows.forEach(r => { const st = STATE[r.pick], p = ROSTER.find(x => x.id === r.pick); if (!st || !p) return; const f = r.flags || {};
+        st.status = f.absent ? "absent" : f.excused ? "excused" : f.late ? "late" : f.half ? "half" : "present";
+        if (isHere(st)) { st.uniform = !f.nouni; st.uniEx = !!(f.nouni && f.uex); st.foulard = p.owns_foulard !== false && !f.nofoul; n++; } else st.arrived = ""; });
+      absent.forEach(id => { const st = STATE[id]; if (st && !isHere(st) && st.status !== "excused") { st.status = "absent"; st.arrived = ""; } });
+      DIRTY = true; keepDraft(); takeView();
+      BAS.toast("📋 " + n + " " + T("marked present. Check the list, then Finish."));
+    },
+    onSwitch: async (id, t) => { if (DIRTY && !await BAS.ask(T("You have changes that aren't saved. Leave them?"))) return; DIRTY = false; await load(id); openList(t); },
+    onNewMeeting: async (d, t) => {
+      let r = await supabaseClient.rpc("hub_new_meeting", { p_section: SECID, p_date: d, p_time: "" });
+      if (r.error && /function|does not exist|schema cache/i.test(r.error.message || "")) r = await supabaseClient.rpc("add_meeting", { p_section: SECID, p_date: d, p_time: "", p_title: "" });
+      if (r.error) return BAS.toast(BAS.errText(r.error), "err");
+      if (DIRTY && !await BAS.ask(T("You have changes that aren't saved. Leave them?"))) return; DIRTY = false; await load(r.data); openList(t);
+    } };
+  if (text) BASList.review(o, text); else BASList.open(o);
+}
 function takeView() {
   const today = BAS.todayISO();
   let h = '<div class="actions" style="margin:0 0 8px">' + (SEC.att_plan_only ? '<a class="btn line sm" href="plan.html?new=1">📝 ' + esc(T("New meeting plan")) + "</a>" : '<button class="btn line sm" id="mAdd">+ Meeting without items</button><a class="btn line sm" href="plan.html">📝 ' + esc(T("Meeting plans")) + "</a>") + (CUR && (BAS.isAdmin() || !RECS.some(r => r.meeting_id === CUR.id)) ? '<button class="btn danger sm" id="mDel">Delete this meeting</button>' : "") + "</div>";
@@ -194,7 +216,7 @@ function takeView() {
   if (!ROSTER.length) { $("view").innerHTML = h + '<div class="empty">Nobody in the stage\'s list yet. <a class="lnk" href="#people" data-go="people">Add names</a></div>'; bindTake(); return; }
   if (RESTORED) h += '<div class="msg info restored">♻️ ' + esc(T("Your marks that weren't saved were brought back from this phone. Press Save draft or Finish.")) + ' <button class="linkbtn" id="aDropD">' + esc(T("Drop them")) + "</button></div>";
   h += '<input type="search" class="psearch" id="aq" placeholder="Search a name…" value="' + esc(Q) + '" autocomplete="off">' +
-    '<div class="actions" style="margin:0 0 8px">' + myTalBtn() + sortSel() + (locked() ? "" : '<button class="btn gold sm" id="fsBtn">📷 ' + esc(T("From a photo")) + '</button><button class="btn line sm" id="allP">✓ Everyone present</button><button class="btn line sm" id="allU">👕🧣 Everyone in uniform + foulard</button>') + "</div>";
+    '<div class="actions" style="margin:0 0 8px">' + myTalBtn() + sortSel() + (locked() ? "" : '<button class="btn gold sm" id="fsBtn">📷 ' + esc(T("From a photo")) + '</button><button class="btn gold sm" id="lpBtn">📋 ' + esc(T("Paste a list")) + '</button><button class="btn line sm" id="allP">✓ Everyone present</button><button class="btn line sm" id="allU">👕🧣 Everyone in uniform + foulard</button>') + "</div>";
   ordered().forEach(g => {
     h += gTitle(g) + '<div class="att-list">' + g.list.map(rowHTML).join("") + "</div>";
   });
@@ -284,6 +306,8 @@ function bindTake() {
       let n = 0; ids.forEach(id => { const st = STATE[id]; if (st && !isHere(st)) { st.status = "present"; n++; } });
       DIRTY = true; keepDraft(); takeView(); BAS.toast("📷 " + n + " " + T("marked present. Check the list, then Finish.")); } });
   };
+  // 📋 a list pasted from WhatsApp: names, notes in brackets, a date and a Kada part (listpaste.js)
+  if ($("lpBtn")) $("lpBtn").onclick = () => openList();
   if ($("allP")) $("allP").onclick = () => { ROSTER.forEach(p => { STATE[p.id].status = "present"; }); DIRTY = true; keepDraft(); takeView(); };
   if ($("allU")) $("allU").onclick = () => { ROSTER.forEach(p => { STATE[p.id].uniform = true; STATE[p.id].foulard = true; }); DIRTY = true; keepDraft(); takeView(); };
   if ($("aFin")) $("aFin").onclick = () => save(true);
