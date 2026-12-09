@@ -401,13 +401,13 @@ async function ideasSheet(sec, kind, date, use) {
     try {
       const { data: { session } } = await supabaseClient.auth.getSession();
       const r = await fetch("/api/ideas", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + session.access_token }, body: JSON.stringify({ section_id: sec, kind, date, web: $("idW").checked }) });
-      const d = await r.json().catch(() => ({}));
+      const d = await r.json().catch(() => ({ error: r.status >= 500 ? "busy" : "Something went wrong. (" + r.status + ")" }));
       if (!r.ok) { out.innerHTML = '<div class="msg ' + (d.error === "no_manhag" ? "warn" : "err") + '">' + esc(T(d.error === "no_manhag" ? "No منهج for this stage yet." : d.error === "limit" ? "You've used today's AI questions. Try again tomorrow." : d.error === "busy" ? "The AI is busy. Try again in a minute." : (d.error || "Something went wrong."))) + "</div>"; return; }
       out.innerHTML = d.ideas.map((x, i) => '<div class="panel idea"><h3 dir="auto">' + (i + 1) + ". " + esc(x.title) + "</h3>" + (x.manhag ? '<div class="meta" dir="auto">📚 ' + esc(x.manhag) + "</div>" : "") + (x.why ? '<div class="meta" dir="auto">💡 ' + esc(x.why) + "</div>" : "") +
         '<ol class="idea-p" dir="auto">' + x.paras.map(p => "<li><b>" + esc(p.type) + "</b>: " + esc(p.prep) + "</li>").join("") + '</ol><button class="btn gold sm" data-use="' + i + '">✓ ' + esc(T("Use this idea")) + "</button></div>").join("") +
         '<p class="meta">' + esc(T("AI questions left today")) + ": " + d.left + (d.web ? " · 🌐 " + esc(T("with the web")) : "") + "</p>";
       out.querySelectorAll("[data-use]").forEach(b => b.onclick = async () => { if (await use(d.ideas[Number(b.dataset.use)]) !== false) o.hidden = true; });
-    } catch (e) { out.innerHTML = '<div class="msg err">' + esc(T("Something went wrong.")) + "</div>"; }
+    } catch (e) { out.innerHTML = '<div class="msg err">' + esc(T("Something went wrong.")) + " " + esc(String(e && e.message || "")) + "</div>"; }
     finally { $("idGo").disabled = false; }
   };
 }

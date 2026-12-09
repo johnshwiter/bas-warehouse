@@ -56,6 +56,15 @@
       N("#aiIdeas", "Out of ideas? Ideas suggests parts from your stage's manhag.", "مفيش أفكار؟ «أفكار» بيقترح فقرات من منهج مرحلتك."),
       N("#fGo", "Tap Send the plan when you're done. The attendance meeting is made by itself.", "دوس «إرسال التحضير» لما تخلص. اجتماع الحضور بيتعمل لوحده.")] },
 
+    { id: "manhag", t: ["Upload your stage's منهج", "ارفع منهج مرحلتك"], s: [
+      ...M("plan.html", "Meeting plans"),
+      S("#newBtn", "Tap + New plan.", "دوس «+ تحضير جديد»."),
+      S("#aiIdeas", "Tap Ideas from the منهج.", "دوس «أفكار من المنهج»."),
+      S("#idMn", "Tap 📚 المنهج.", "دوس «📚 المنهج»."),
+      N("#mnB", "Upload the file with 📎 (PDF, Word or text), or paste the text in this box.", "ارفع الملف من 📎 (PDF أو Word أو نص)، أو الزق الكلام في المربع ده."),
+      N("#mnO", "Choose how the ideas use it: in order, or what fits best now.", "اختار الأفكار تمشي عليه إزاي: بالترتيب، ولا الأنسب دلوقتي.", { opt: 1 }),
+      N("#mnGo", "Tap Save. From now on the ideas are built on your منهج.", "دوس «حفظ». من دلوقتي الأفكار هتتبني على منهجكم.")] },
+
     { id: "take", t: ["Take attendance", "خد الحضور"], s: [
       ...M("attendance.html", "Attendance"), STAGE,
       S(TAB("take"), "Open Take attendance.", "افتح «سجّل الحضور»."),
