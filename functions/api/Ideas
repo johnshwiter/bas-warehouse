@@ -19,19 +19,29 @@ function parseJSON(t) {
   return null;
 }
 
-async function groq(env, model, messages, jsonMode) {
+// each try gets at most `ms`: a slow model is dropped instead of making the whole answer time out
+async function groq(env, model, messages, jsonMode, ms) {
   const body = { model, messages, temperature: 0.8, max_completion_tokens: 3500 };
   if (jsonMode) body.response_format = { type: "json_object" };
-  if (/gpt-oss/.test(model)) body.reasoning_effort = "medium";
-  const r = await fetch("https://api.groq.com/openai/v1/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + env.GROQ_API_KEY }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error("groq " + r.status);
-  const d = await r.json();
-  return d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
+  if (/gpt-oss/.test(model)) body.reasoning_effort = "low";
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try {
+    const r = await fetch("https://api.groq.com/openai/v1/chat/completions", { method: "POST", signal: ac.signal, headers: { "content-type": "application/json", authorization: "Bearer " + env.GROQ_API_KEY }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error("groq " + r.status);
+    const d = await r.json();
+    return d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
+  } finally { clearTimeout(t); }
 }
 
 const AGES = { "براعم": "kids about 4 to 8 years old", "أشبال و زهرات": "children about 8 to 11", "كشاف و مرشدات": "boys and girls about 11 to 14", "متقدم و رائدات": "teenagers about 14 to 17", "مرشح جوالة": "young people about 17 to 20", "جوالة": "young adults" };
 
-export async function onRequestPost({ request, env }) {
+// v91: always answer with JSON (a crash or a time-out used to show only "Something went wrong")
+export async function onRequestPost(ctx) {
+  try { return await ideas(ctx); }
+  catch (e) { return json({ error: "busy", detail: String(e && e.message || e).slice(0, 200) }, 503); }
+}
+
+async function ideas({ request, env }) {
   const auth = request.headers.get("authorization") || "";
   if (!/^Bearer\s+\S+/.test(auth)) return json({ error: "Sign in first." }, 401);
   let inp; try { inp = await request.json(); } catch (e) { return json({ error: "Bad request." }, 400); }
@@ -71,9 +81,11 @@ Reply with ONE JSON object only:
   if (env.GROQ_API_KEY) {
     const tries = (web ? String(env.GROQ_WEB_MODEL || DEFAULT_WEB).split(",").map(m => [m.trim(), false]) : [])
       .concat(String(env.GROQ_MODELS || DEFAULT_GROQ).split(",").map(m => [m.trim(), true]));
+    const end = Date.now() + 75000;   // the whole answer in under 75 seconds (Cloudflare gives up at 100)
     for (const [m, j] of tries) {
-      if (!m) continue;
-      try { out = parseJSON(await groq(env, m, messages, j)); if (out && Array.isArray(out.ideas) && out.ideas.length) { used = m; break; } out = null; } catch (e) { /* busy: try the next */ }
+      const left = end - Date.now(); if (!m || left < 8000) continue;
+      const web1 = !j;   // the web models search first, so they get longer, but never all the time that's left
+      try { out = parseJSON(await groq(env, m, messages, j, Math.min(left, web1 ? 35000 : 45000))); if (out && Array.isArray(out.ideas) && out.ideas.length) { used = m; break; } out = null; } catch (e) { /* busy or slow: try the next */ }
     }
   }
   if (!out) {
