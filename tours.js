@@ -100,6 +100,13 @@
       S("[data-p]", "Tap the scout.", "دوس على الولد."),
       N("#dNotes", "Here are his details, his parents' numbers, his siblings and the leaders' notes.", "هنا بياناته وأرقام أهله وإخواته وملاحظات القادة.")] },
 
+    { id: "notes", t: ["All the notes on your scouts", "كل الملاحظات على ولادك"], s: [
+      ...M("attendance.html", "Attendance"), STAGE,
+      S(TAB("people"), "Open People & tali3as.", "افتح «الأسماء والطلائع»."),
+      S("#pNotes", "Tap 📝 Notes.", "دوس «📝 ملاحظات»."),
+      N("#nfQ", "Every note from the parents' forms and from the kada, by scout. Search, or filter by who wrote it, the kind of note or the tali3a.", "كل ملاحظة من فورم الأهالي ومن القادة، لكل ولد. دوّر، أو اختار مين كاتبها، نوع الملاحظة أو الطليعة."),
+      N(".sn-name", "Tap a name to open the scout and add or change a note.", "دوس على الاسم عشان تفتح الولد وتضيف أو تعدّل ملاحظة.", { opt: 1 })] },
+
     { id: "details", t: ["Fill in your own details", "كمّل بياناتك"], s: [
       ...M("profile.html", "Profile"),
       N("#details", "Fill in your phone, birthday, college, job, address, national ID and confession father.", "اكتب رقمك، عيد ميلادك، كليتك، شغلك، عنوانك، رقمك القومي وأب اعترافك."),

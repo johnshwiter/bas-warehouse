@@ -1,5 +1,5 @@
 // BAS: shows phone notifications and opens the right page when tapped
-const CACHE = "bas-v10";
+const CACHE = "bas-v11";
 // every page and file of the site, saved the first time BAS opens, so any page opens with no internet
 // (the big face and scanner files are left out: they're saved the first time they're used)
 const ALL = ["home.html", "attendance.html", "plan.html", "records.html", "profile.html", "section.html", "book.html", "calendar.html", "camp.html", "ohda.html", "history.html", "help.html", "kada.html", "service.html", "report.html", "team.html", "mizania.html", "news.html", "reservations.html", "item.html", "index.html", "auth.html", "common.js", "i18n.js", "kada.js", "svcq.js", "tours.js", "meeting.html", "listpaste.js", "facescan.js", "photo.js", "scan.js", "supabase-config.js", "bas.css", "logo.png", "logo-gold.png", "badge-72.png", "icon-192.png", "manifest.json", "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"];

@@ -1136,3 +1136,12 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .lp-l .lp-f { color: #8a6200; }
 .lp-row select { flex: 0 0 52%; max-width: 52%; }
 [data-theme="dark"] .lp-row.chk { background: #2c2a1a; } [data-theme="dark"] .lp-row.no { background: #2e1c1c; }
+
+/* 📝 all the stage's notes (attendance › People) */
+.sn-p { border: 1px solid var(--line, #e6e6ef); border-radius: 14px; padding: 10px 12px; margin: 0 0 10px; background: var(--card, #fff); }
+.sn-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.sn-name { font-size: 16px; text-align: start; }
+.sn-tal { border: 0; cursor: pointer; font: inherit; font-size: 12px; }
+.sn-p .nb-n { margin: 6px 0 0; }
+[data-theme="dark"] .sn-p { background: #1d1f45; border-color: #33366e; }
+#nfQ { display: block; width: 100%; margin: 6px 0 4px; }
