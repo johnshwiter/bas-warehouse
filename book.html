@@ -345,19 +345,22 @@ function openCheckout() {
   let who;
   if (r) who = '<div class="field"><label>For</label><div class="inline-in">' + BAS.borrowerHTML(r) + "</div></div>";
   else if (!BAS.isAdmin() && BAS.can("book_any")) who = '<div class="field"><label>For which stage?</label><select id="coWho">' +
-      BAS.sections.map(s => '<option value="s' + s.id + '"' + (s.id === BAS.profile.section_id ? " selected" : "") + ">" + esc(s.name_ar) + (BAS.lang === "ar" ? "" : " · " + esc(s.name_en)) + "</option>").join("") + '<option value="p">🙋 ' + esc(BAS.tr("Personal reasons (for me)")) + "</option>" + "</select></div>";
+      BAS.sections.map(s => '<option value="s' + s.id + '"' + (s.id === BAS.profile.section_id ? " selected" : "") + ">" + esc(s.name_ar) + (BAS.lang === "ar" ? "" : " · " + esc(s.name_en)) + "</option>").join("") + '<option value="p">🙋 ' + esc(BAS.tr("Personal reasons (for me)")) + "</option>" + '<option value="e">🎉 ' + esc(BAS.tr("An event I'm responsible for")) + "</option>" + "</select></div>";
   else if (BAS.isAdmin()) who = '<div class="field"><label>For which stage or church service?</label><select id="coWho">' +
       '<optgroup label="Scout stages">' + BAS.sections.map(s => '<option value="s' + s.id + '">' + esc(s.name_ar) + (BAS.lang === "ar" ? "" : " · " + esc(s.name_en)) + "</option>").join("") + "</optgroup>" +
       '<optgroup label="Other church services">' + BAS.services.filter(v => v.is_active).map(v => '<option value="v' + v.id + '">' + esc(v.name_ar) + (v.name_en && v.name_en !== v.name_ar ? " · " + esc(v.name_en) : "") + "</option>").join("") +
-      '<option value="new">Others: type a service or church…</option></optgroup><optgroup label="' + esc(BAS.tr("For me")) + '">' + '<option value="p">🙋 ' + esc(BAS.tr("Personal reasons (for me)")) + "</option></optgroup></select>" +
+      '<option value="new">Others: type a service or church…</option></optgroup><optgroup label="' + esc(BAS.tr("For me")) + '">' + '<option value="p">🙋 ' + esc(BAS.tr("Personal reasons (for me)")) + "</option>" + '<option value="e">🎉 ' + esc(BAS.tr("An event I'm responsible for")) + "</option>" + "</optgroup></select>" +
       '<input id="coNew" class="inline-in" placeholder="Service or church name" style="margin-top:8px" hidden></div>';
-  else who = '<div class="field"><label>For</label><select id="coWho">' + (BAS.profile.section_id ? '<option value="s' + BAS.profile.section_id + '">' + esc(BAS.sectionName(BAS.profile.section_id)) + "</option>" : "") + '<option value="p">🙋 ' + esc(BAS.tr("Personal reasons (for me)")) + "</option>" + "</select></div>";
+  else who = '<div class="field"><label>For</label><select id="coWho">' + (BAS.profile.section_id ? '<option value="s' + BAS.profile.section_id + '">' + esc(BAS.sectionName(BAS.profile.section_id)) + "</option>" : "") + '<option value="p">🙋 ' + esc(BAS.tr("Personal reasons (for me)")) + "</option>" + '<option value="e">🎉 ' + esc(BAS.tr("An event I'm responsible for")) + "</option>" + "</select></div>";
   const T0 = r ? parseTimes(r.meeting_time) : ["", ""];
   o.innerHTML = '<div class="sheet" role="dialog" aria-label="Review">' +
     "<h2>" + (r ? (BAS.isAdmin() ? "Save changes to #" + r.id : "Ask to change #" + r.id) : "Review your request") + '</h2><p class="sub">' + esc(BAS.profile.full_name) + "</p>" +
     '<div class="panel">' + (lines.length ? '<ul class="lines">' + lines.map(l => "<li><span>" + BAS.icon(l.item.category) + " " + esc(l.item.name_en) + (l.variant ? " (" + esc(l.variant.name) + ")" : "") +
       (r && (OWN[l.key] || 0) !== l.qty ? ' <small class="mut">was ' + (OWN[l.key] || 0) + "</small>" : "") + "</span><b>" + l.qty + "</b></li>").join("") + "</ul>" : '<p class="mut">No items chosen. Add items, or cancel the request from your stage page instead.</p>') + "</div>" +
     '<div class="panel">' + who +
+    (r ? "" : '<div id="coEvt" hidden><div class="field"><label>🎉 ' + esc(BAS.tr("Which event?")) + ' *</label><input id="coEvN" maxlength="200" dir="auto" placeholder="' + esc(BAS.tr("e.g. حفلة عيد الميلاد، يوم رياضي")) + '"></div>' +
+      '<div class="field"><label>👥 ' + esc(BAS.tr("Leaders responsible with you (optional)")) + '</label><div id="coEvP" class="ev-ppl"></div><input id="coEvQ" placeholder="' + esc(BAS.tr("Search a leader…")) + '"><div id="coEvR" class="ev-res"></div></div>' +
+      '<div class="msg info">' + esc(BAS.tr("It goes to the warehouse team to approve, like any request. You and the leaders you add are responsible for the items until they're back.")) + "</div></div>") +
     (r ? "" : '<div id="coPers" hidden><div class="field"><label>' + esc(BAS.tr("Why? (optional)")) + '</label><input id="coWhyP" maxlength="500" placeholder="' + esc(BAS.tr("A family trip, a church event…")) + '"></div>' +
       '<div class="msg info">' + esc(BAS.tr("It goes to the warehouse team to approve, like any request. You are responsible for the items until they're back.")) + "</div></div>") +
     (r ? "" : '<div class="grid2" id="coKindW"><div class="field"><label>What is it for?</label><select id="coKind"><option value="Meeting">Meeting</option><option value="Trip">Trip →</option><option value="Camp">Camp →</option></select></div>' +
@@ -381,13 +384,16 @@ function openCheckout() {
   $("coDate").onchange = lateCheck;
   if ($("coWho")) $("coWho").onchange = () => {
     if ($("coNew")) $("coNew").hidden = $("coWho").value !== "new";
-    const pers = $("coWho").value === "p";   // 🙋 personal reasons: no stage, no place, no trip; a reason and a return day instead
-    [["coPers", !pers], ["coRetW", !pers], ["coKindW", pers], ["coPlaceW", pers]].forEach(x => { if ($(x[0])) $(x[0]).hidden = x[1]; });
+    const ev = $("coWho").value === "e", pers = $("coWho").value === "p" || ev;   // 🙋 personal reasons / 🎉 an event: no stage, no place, no trip; a return day instead
+    [["coPers", !pers || ev], ["coEvt", !ev], ["coRetW", !pers], ["coKindW", pers], ["coPlaceW", pers]].forEach(x => { if ($(x[0])) $(x[0]).hidden = x[1]; });
+    if (ev) evPeople();
     const dl = $("coDate").closest(".field").querySelector("label"); dl.textContent = pers ? BAS.tr("Pickup day") : BAS.tr("Meeting date (pickup)");
-    if ($("coOk")) $("coOk").nextSibling.textContent = pers ? " " + BAS.tr("I'm responsible for returning all items in good condition.") : " " + BAS.tr("We are responsible for returning all items in good condition.");
+    if ($("coOk")) $("coOk").nextSibling.textContent = ev ? " " + BAS.tr("We are responsible for returning all items in good condition.") : pers ? " " + BAS.tr("I'm responsible for returning all items in good condition.") : " " + BAS.tr("We are responsible for returning all items in good condition.");
     if (pers && $("coKind")) { $("coKind").value = "Meeting"; if ($("coP2")) $("coP2").hidden = true; if ($("coEndW")) $("coEndW").hidden = true; }
   };
   if ($("coWho") && new URLSearchParams(location.search).has("personal") && !r) { $("coWho").value = "p"; }
+  if ($("coWho") && new URLSearchParams(location.search).has("event") && !r) { $("coWho").value = "e"; }
+  if (r && r.personal) { if ($("coPlaceW")) $("coPlaceW").hidden = true; }   // a personal or event request has no place
   if ($("coWho")) $("coWho").onchange();
   $("coSend").onclick = send;
   if ($("coDraft")) $("coDraft").onclick = saveDraft;
@@ -460,12 +466,28 @@ async function borrower() {
   return { section: null, service: ins.data.id };
 }
 
+// 👥 the leaders responsible with you for an event request
+let EVP = [], LEADERS = null;
+async function evPeople() {
+  if (LEADERS === null) { const r = await supabaseClient.rpc("leaders_list"); LEADERS = r.error ? [] : (r.data || []).filter(x => x.id !== BAS.user.id); }
+  const draw = () => {
+    $("coEvP").innerHTML = EVP.map(x => '<span class="chip">' + esc(x.name) + ' <button type="button" class="linkbtn" data-evx="' + x.id + '">✕</button></span>').join("");
+    $("coEvP").querySelectorAll("[data-evx]").forEach(b => b.onclick = () => { EVP = EVP.filter(x => x.id !== b.dataset.evx); draw(); });
+    const q = BAS.norm($("coEvQ").value);
+    $("coEvR").innerHTML = q ? LEADERS.filter(x => !EVP.some(y => y.id === x.id) && BAS.norm(x.name + " " + (x.stage || "")).includes(q)).slice(0, 8)
+      .map(x => '<button type="button" class="btn line sm" data-evp="' + x.id + '">+ ' + esc(x.name) + (x.stage ? ' <small class="mut">' + esc(x.stage) + "</small>" : "") + "</button>").join("") : "";
+    $("coEvR").querySelectorAll("[data-evp]").forEach(b => b.onclick = () => { const x = LEADERS.find(y => y.id === b.dataset.evp); if (x) EVP.push(x); $("coEvQ").value = ""; draw(); });
+  };
+  $("coEvQ").oninput = draw; draw();
+}
+
 async function send() {
   const err = $("coErr"); err.hidden = true;
   const fail = m => { err.textContent = m; err.hidden = false; };
   const date = $("coDate").value, time = fmtTimes($("coTime").value, $("coUntil").value), place = $("coPlace").value.trim();
-  const pers = !EDIT && $("coWho") && $("coWho").value === "p";
-  const miss = []; if (!date) miss.push("the date"); if (!time && !pers) miss.push("the time"); if (!place && !pers) miss.push("the place");
+  const ev = !EDIT && $("coWho") && $("coWho").value === "e", pers = !EDIT && $("coWho") && ($("coWho").value === "p" || ev);
+  if (ev && !$("coEvN").value.trim()) return fail(BAS.tr("Write the name of the event."));
+  const miss = []; if (!date) miss.push("the date"); if (!time && !pers) miss.push("the time"); if (!place && !pers && !(EDIT && EDIT.personal)) miss.push("the place");
   if (miss.length) return fail("Fill in " + miss.join(", ") + ".");
   if ($("coOk") && !$("coOk").checked) return fail("Tick the box to confirm first.");
   const items = cartLines().map(l => ({ item_id: l.item.id, variant_id: l.variant ? l.variant.id : null, qty: l.qty }));
@@ -475,7 +497,9 @@ async function send() {
   try {
     if (EDIT && BAS.isAdmin()) res = await supabaseClient.rpc("admin_edit_reservation", { p_id: EDIT.id, p_date: date, p_time: time, p_place: place, p_notes: $("coNotes").value, p_items: items });
     else if (EDIT) res = await supabaseClient.rpc("request_change", { p_id: EDIT.id, p_date: date, p_time: time, p_place: place, p_notes: $("coNotes").value, p_items: items, p_reason: $("coWhy").value });
-    else if (pers) {
+    else if (ev) {
+      res = await supabaseClient.rpc("create_event_request", { p_event: $("coEvN").value, p_date: date, p_return: $("coRet").value || null, p_time: time, p_notes: $("coNotes").value, p_items: items, p_people: EVP.map(x => x.id) });
+    } else if (pers) {
       res = await supabaseClient.rpc("create_personal_request", { p_date: date, p_return: $("coRet").value || null, p_time: time, p_reason: $("coWhyP").value, p_notes: $("coNotes").value, p_items: items });
     } else {
       const who = await borrower();

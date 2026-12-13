@@ -172,7 +172,7 @@ function reqActions(r) {
   if (BAS.PRE.indexOf(r.status) < 0) return "";
   let a = "";
   if (BAS.isAdmin()) a += '<a class="btn line sm" href="book.html?edit=' + r.id + '">✏️ Edit</a><a class="btn sm" href="team.html#requests">Prepare / issue in team portal</a>';
-  else if (!r.change && !r.personal) a += '<a class="btn line sm" href="book.html?edit=' + r.id + '">✏️ Ask to change</a>';
+  else if (!r.change) a += '<a class="btn line sm" href="book.html?edit=' + r.id + '">✏️ ' + esc(BAS.tr("Ask to change")) + "</a>";   // stage, personal and event requests
   if (!BAS.isAdmin() && r.change && r.change.requested_by === BAS.user.id) a += '<button class="btn line sm" data-wd="' + r.change.id + '">Withdraw change</button>';
   if (!BAS.isAdmin() && r.status === "Pending" && isMine(r)) a += '<button class="btn danger sm" data-cancel="' + r.id + '">Cancel request</button>';
   return a;
@@ -182,7 +182,7 @@ function personalView() {
   const open = RESP.filter(r => BAS.OPEN.indexOf(r.status) >= 0).sort((a, b) => a.meeting_date > b.meeting_date ? 1 : -1);
   const done = RESP.filter(r => BAS.OPEN.indexOf(r.status) < 0);
   $("view").innerHTML = '<div class="panel"><p class="meta" style="margin-top:0">' + esc(BAS.tr("Borrow something for yourself (not for a stage meeting). The warehouse team approves it like any request, and you're responsible for the items until they're back.")) + '</p>' +
-    '<a class="btn gold" href="book.html?personal">+ ' + esc(BAS.tr("Borrow for personal reasons")) + "</a></div>" +
+    '<a class="btn gold" href="book.html?personal">+ ' + esc(BAS.tr("Borrow for personal reasons")) + '</a><a class="btn line" href="book.html?event">🎉 ' + esc(BAS.tr("Book for an event")) + "</a></div>" +
     (open.length ? open.map(r => BAS.reqCard(r, { stockBy: BY, actions: reqActions(r) })).join("") : '<div class="empty">' + esc(BAS.tr("No personal requests open.")) + "</div>") +
     (done.length ? '<details class="panel"><summary>' + esc(BAS.tr("Older")) + " (" + done.length + ")</summary>" + done.map(r => BAS.reqCard(r, { stockBy: BY })).join("") + "</details>" : "");
   bindReq();

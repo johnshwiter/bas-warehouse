@@ -1145,3 +1145,8 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .sn-p .nb-n { margin: 6px 0 0; }
 [data-theme="dark"] .sn-p { background: #1d1f45; border-color: #33366e; }
 #nfQ { display: block; width: 100%; margin: 6px 0 4px; }
+
+/* 🎉 event booking: the leaders responsible with you */
+.ev-ppl { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+.ev-ppl .chip .linkbtn { padding: 0 2px; }
+.ev-res { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

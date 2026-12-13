@@ -61,8 +61,14 @@ const BAS = {
   setServices(list) { this.allServices = list || []; this.services = this.allServices.filter(x => !x.trashed); },
   // a stage or a church service, safe for HTML, kept in its own direction
   secHTML(id) { return '<bdi dir="auto">' + this.esc(this.sectionName(id)) + "</bdi>"; },
+  // 👥 the leaders responsible for event requests (in cards that show [data-rpeople])
+  async fillPeople(root) {
+    const els = [...(root || document).querySelectorAll("[data-rpeople]:not([data-rpdone])")]; els.forEach(el => el.setAttribute("data-rpdone", "1"));
+    for (const el of els) { const r = await supabaseClient.rpc("res_people", { p_res: Number(el.dataset.rpeople) }); if (!r.error && r.data && r.data.length) el.textContent = r.data.map(x => x.name).join("، "); }
+  },
   borrowerName(secId, svcId, fb) { if (!secId && !svcId && fb) return fb; return svcId ? this.serviceName(svcId) : this.sectionName(secId); },
   borrowerHTML(r) {
+    if (r.personal && r.event_name) return '<span class="pill pers">🎉 ' + this.esc(this.tr ? this.tr("Event") : "Event") + '</span> <bdi dir="auto">' + this.esc(r.event_name) + "</bdi>";
     if (r.personal) return '<span class="pill pers">🙋 ' + this.esc(this.tr ? this.tr("Personal reasons") : "Personal reasons") + '</span> <bdi dir="auto">' + this.esc(String(r.who_name || "").split(" · ").slice(1).join(" · ") || r.requester || "") + "</bdi>";
     if (!r.section_id && !r.service_id) return '<bdi dir="auto">' + this.esc(r.who_name || "—") + "</bdi>";
     if (r.service_id) return '<bdi dir="auto">' + this.esc(this.serviceName(r.service_id)) + '</bdi> <span class="pill svc">SERVICE</span>';
@@ -499,11 +505,16 @@ const BAS = {
   // reservations the user may see (RLS decides), with their lines and any pending change
   async loadReservations(stockBy, filter) {
     let qr = supabaseClient.from("reservations")
-      .select("id, section_id, service_id, requested_by, status, notes, meeting_date, meeting_time, place, created_at, prepared_at, ready_at, issued_at, received_by_name, return_by, returned_at, completed_at, closed_reason, kind, end_date, phase2_at, kids_count, who_name, personal, personal_reason")
+      .select("id, section_id, service_id, requested_by, status, notes, meeting_date, meeting_time, place, created_at, prepared_at, ready_at, issued_at, received_by_name, return_by, returned_at, completed_at, closed_reason, kind, end_date, phase2_at, kids_count, who_name, personal, personal_reason, event_name")
       .order("meeting_date", { ascending: false }).limit(1000);
     if (filter && filter.section_id) qr = qr.eq("section_id", filter.section_id);
     if (filter && filter.service_id) qr = qr.eq("service_id", filter.service_id);
-    if (filter && filter.personal) { qr = qr.eq("personal", true); if (filter.mine) qr = qr.eq("requested_by", this.user.id); }
+    if (filter && filter.personal) { qr = qr.eq("personal", true);
+      if (filter.mine) {   // mine: the ones I sent, and the event requests I was added to
+        const rp = await supabaseClient.from("reservation_people").select("reservation_id").eq("profile_id", this.user.id);
+        const ids = rp.error ? [] : rp.data.map(x => x.reservation_id);
+        qr = ids.length ? qr.or("requested_by.eq." + this.user.id + ",id.in.(" + ids.join(",") + ")") : qr.eq("requested_by", this.user.id);
+      } }
     const res = await this.q(qr);
     const ids = res.map(x => x.id);
     let lines = [], changes = [];
@@ -581,7 +592,7 @@ const BAS = {
       '<div class="req-top"><h3>' + (opts.showBorrower ? this.borrowerHTML(r) + " · " : "") + "#" + r.id + " · " + this.esc(this.fmtDate(r.meeting_date, true)) +
       "<small><bdi>" + this.esc(this.time(r.meeting_time)) + "</bdi>" + (r.personal ? (r.end_date ? " → " + this.esc(this.fmtDate(r.end_date, true)) : "") : " · <bdi>" + this.esc(r.place || "") + "</bdi>") + "</small></h3>" +
       "<div>" + (this.isOverdue(r) ? '<span class="pill late">OVERDUE</span> ' : "") + (pre && this.isLate(r) ? '<span class="pill late">LATE</span> ' : "") + this.statusBadge(r.status, r.personal) + "</div></div>" +
-      this.tripLine(r) + (r.personal && r.personal_reason ? '<div class="meta">🙋 ' + this.esc(this.tr ? this.tr("Reason") : "Reason") + ': <span dir="auto">' + this.esc(r.personal_reason) + "</span></div>" : "") +
+      this.tripLine(r) + (r.event_name ? '<div class="meta">🎉 ' + this.esc(this.tr ? this.tr("Event") : "Event") + ': <b dir="auto">' + this.esc(r.event_name) + '</b> · 👥 <span data-rpeople="' + r.id + '">' + this.esc(r.requester || "") + "</span></div>" : "") + (r.personal && r.personal_reason && !r.event_name ? '<div class="meta">🙋 ' + this.esc(this.tr ? this.tr("Reason") : "Reason") + ': <span dir="auto">' + this.esc(r.personal_reason) + "</span></div>" : "") +
       '<div class="meta">Sent ' + this.esc(this.fmtDateTime(r.created_at)) + (r.requester ? " by " + this.esc(r.requester) : "") +
       (r.issued_at ? " · taken " + this.esc(this.fmtDate(r.issued_at)) + (r.received_by_name ? " by " + this.esc(r.received_by_name) : "") : "") +
       (r.status === "Ready" ? " · " + this.esc(this.tr ? this.tr("counts as taken on") : "counts as taken on") + " <b>" + this.esc(this.fmtDate(r.meeting_date, true)) + "</b>" : "") +
@@ -1827,5 +1838,13 @@ BAS.fillAvatars = async function (root) {
     if (window.BAS_TOUR) return window.BAS_TOUR.run();
     const sc = document.createElement("script"); sc.src = "tours.js"; sc.onload = () => window.BAS_TOUR && window.BAS_TOUR.run(); document.head.appendChild(sc);
   };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
+})();
+
+// 👥 fill the names of the leaders responsible for event requests, wherever their cards appear
+(function () {
+  let t = null;
+  const run = () => { clearTimeout(t); t = setTimeout(() => { if (!document.querySelector("[data-rpeople]:not([data-rpdone])")) return; if (typeof BAS !== "undefined" && BAS.user) BAS.fillPeople(); else run(); }, 300); };
+  const go = () => { try { new MutationObserver(run).observe(document.body, { childList: true, subtree: true }); } catch (e) {} run(); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
 })();
