@@ -19,7 +19,7 @@
 <body>
 <main class="page">
   <div class="head"><div><p class="eyebrow" id="eyebrow">Every scout's details, kept for good</p><h1 data-ar="سجلات <em>الكشافة</em>">Group <em>records</em></h1></div>
-    <div class="actions" style="margin:0"><button class="btn gold sm" id="intake" hidden>📥 Parents' forms</button><button class="btn line sm" id="dl" hidden>⬇ Download (Excel)</button></div></div>
+    <div class="actions" style="margin:0"><button class="btn gold sm" id="newP" hidden>＋ New scout</button><button class="btn gold sm" id="intake" hidden>📥 Parents' forms</button><button class="btn line sm" id="dl" hidden>⬇ Download (Excel)</button></div></div>
   <div class="toolbar">
     <input id="q" type="search" placeholder="Search a name, parent, phone, school, address…" autocomplete="off" dir="auto">
     <select id="fSec" hidden aria-label="Stage"></select>
@@ -540,6 +540,32 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
     if ($("gGo")) $("gGo").disabled = false;
   };
 }
+// ＋ a new scout (or kad) straight from Group records: name and stage, then the full details form
+function newPerson() {
+  const o = $("sheet"), secs = (BAS.allStages() || BAS.isAdmin()) ? BAS.sections : BAS.sections.filter(s => s.id === BAS.profile.section_id);
+  o.innerHTML = '<div class="sheet" style="max-width:480px"><h2>＋ ' + esc(T("New scout")) + "</h2>" +
+    '<div class="field"><label>' + esc(T("Name")) + ' *</label><input id="nwN" dir="auto" placeholder="' + esc(T("Full name, in Arabic or English")) + '"></div>' +
+    '<div class="field"><label>' + esc(T("Stage")) + ' *</label><select id="nwS"><option value="">—</option>' + secs.map(s => '<option value="' + s.id + '"' + (secs.length === 1 ? " selected" : "") + ">" + esc(s.name_ar) + "</option>").join("") + "</select></div>" +
+    '<div class="grid2"><div class="field"><label>' + esc(T("Scout or kad")) + '</label><select id="nwR"><option value="3ayel">' + esc(T("Scout")) + '</option><option value="kada">' + esc(T("A kad")) + "</option></select></div>" +
+    '<div class="field"><label>' + esc(T("Boy or girl")) + '</label><select id="nwG"><option value="">—</option><option value="M">' + esc(T("Boy")) + '</option><option value="F">' + esc(T("Girl")) + "</option></select></div></div>" +
+    '<div id="nwErr" class="msg err" hidden></div><div class="actions"><button class="btn gold" id="nwGo">' + esc(T("Add, then fill the details")) + ' →</button><button class="btn line" id="nwBk">' + esc(T("Back")) + "</button></div></div>";
+  o.hidden = false; $("nwN").focus();
+  $("nwBk").onclick = () => { o.hidden = true; };
+  $("nwGo").onclick = async () => {
+    const nm = $("nwN").value.trim(), sec = Number($("nwS").value), err = m => { $("nwErr").textContent = m; $("nwErr").hidden = false; };
+    if (!nm) return err(T("Write the name.")); if (!sec) return err(T("Choose the stage."));
+    const same = ALL.filter(x => x.is_active && (BAS.norm(x.name) === BAS.norm(nm) || BAS.norm(x.name_ar || "") === BAS.norm(nm)));
+    if (same.length && !await BAS.ask(T("There's already someone with this name:") + " " + same.map(x => (x.name_ar || x.name) + " (" + secName(x.section_id) + ")").join("، ") + ". " + T("Add a new one anyway?"))) return;
+    $("nwGo").disabled = true;
+    const r = await supabaseClient.rpc("add_names", { p_section: sec, p_names: nm, p_gender: $("nwG").value || null, p_role: $("nwR").value, p_tali3a: null });
+    $("nwGo").disabled = false;
+    if (r.error) return err(BAS.errText(r.error));
+    await load();
+    const p = ALL.filter(x => x.section_id === sec && x.name === nm).sort((a, b) => b.id - a.id)[0];
+    if (p) regSheet(p); else o.hidden = true;
+  };
+}
+
 async function personSheet(p) {
   const o = $("sheet"), ed = CAN_EDIT && p.is_active;
   const tel = n => n ? ' <a class="btn line sm" href="tel:' + esc(n.replace(/[^\d+]/g, "")) + '">📞</a><a class="btn line sm" target="_blank" rel="noopener" href="https://wa.me/' + esc(waNum(n)) + '">💬</a>' : "";
@@ -679,7 +705,7 @@ function download() {
     return;
   }
   CAN_EDIT = BAS.can("records_edit");
-  if (CAN_EDIT) $("fDup").hidden = false;
+  if (CAN_EDIT) { $("fDup").hidden = false; $("newP").hidden = false; $("newP").onclick = newPerson; }
   if (BAS.allStages()) {
     $("fSec").hidden = false;
     $("fSec").innerHTML = '<option value="">' + esc(T("All stages")) + "</option>" + BAS.sections.map(s => '<option value="' + s.id + '">' + esc(s.name_ar) + "</option>").join("");

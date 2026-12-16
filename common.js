@@ -109,7 +109,7 @@ const BAS = {
     if (sec.error) sec = await supabaseClient.from("sections").select("id, name_en, name_ar, has_3eyal, is_active, att_late_min, att_late_absent, att_half_min").order("id");
     if (sec.error) sec = await supabaseClient.from("sections").select("id, name_en, name_ar, has_3eyal, is_active, att_late_min, att_late_absent").order("id");
     if (sec.error) sec = await supabaseClient.from("sections").select("id, name_en, name_ar").order("id");
-    if (!sec.error) { this.allSections = sec.data || []; this.sections = this.allSections.filter(x => x.is_active !== false); }
+    if (!sec.error) { this.allSections = (sec.data || []).slice().sort((a, b) => this.stageRank(a) - this.stageRank(b) || a.id - b.id); this.sections = this.allSections.filter(x => x.is_active !== false); }
     if (this.user) {
       let p = await supabaseClient.from("profiles").select("id, full_name, role, approval_status, section_id, lang, stage_role, group_role, access, notif_off").eq("id", this.user.id).single();
       if (p.error) p = await supabaseClient.from("profiles").select("id, full_name, role, approval_status, section_id, lang, stage_role").eq("id", this.user.id).single();
@@ -147,6 +147,14 @@ const BAS = {
   // ---------- top bar ----------
   // =================== top bar + side menu ===================
   PLACES: ["الدور السابع", "الدور الخامس", "الروف", "الفيلا", "ملعب الفيلا"],   // the usual places (Meeting plans, New meeting)
+  // the stages from the youngest up: براعم، أشبال، كشاف، متقدم، مرشح جوالة، جوالة, then anything else
+  stageRank(s) {
+    if (s == null) return 99; if (typeof s !== "object") s = (this.allSections || []).find(x => x.id === Number(s)) || {};
+    const t = ((s.name_ar || "") + " " + (s.name_en || "")).toLowerCase();
+    const R = [[/براعم|bara3em|baraem/, 1], [/أشبال|اشبال|ashbal/, 2], [/مرشح|morasha/, 5], [/كشاف|kashaf|scout/, 3], [/متقدم|motakadem|ra2edat|رائدات/, 4], [/جوال|gawala|rover/, 6]];
+    for (const [re, n] of R) if (re.test(t)) return n;
+    return 50;
+  },
   hubOn() { return !!(this.settings && this.settings.meeting_hub); },
   menuGroups() { const G0 = this.menuGroups0();
     // 📋 "Meetings" (the New meeting flow) above Meeting plans, while the warehouse team has it on
@@ -474,7 +482,7 @@ const BAS = {
   OUT: ["Issued", "Partially Returned"],
   STATUS_LABEL: {
     Pending: "Waiting", Preparing: "Preparing", Ready: "Ready to collect", Issued: "With the stage",
-    "Partially Returned": "Partly returned", Returned: "Returned", Completed: "Completed", Cancelled: "Cancelled", Rejected: "Rejected"
+    "Partially Returned": "Partly returned", Returned: "Returned", Completed: "Returned", Cancelled: "Cancelled", Rejected: "Rejected"
   },
   statusSlug(s) { return String(s || "").toLowerCase().replace(/\s+/g, "-"); },
   statusBadge(s, pers) { return '<span class="status status-' + this.statusSlug(s) + '">' + this.esc(pers && s === "Issued" ? (this.tr ? this.tr("Borrowed") : "Borrowed") : this.STATUS_LABEL[s] || s) + "</span>"; },

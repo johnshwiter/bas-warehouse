@@ -186,6 +186,13 @@ function requestsView() {
       h += list.slice(0, 40).map(card).join("") || '<div class="empty">Nothing here.</div>';
     }
     else {
+      // 🔗 more than one request for the same stage (or person) and the same day: offer to join them into one
+      const PRE = RES.filter(r => ["Pending", "Preparing", "Ready"].indexOf(r.status) >= 0 && !r.change), same = {};
+      PRE.forEach(r => { const k = (r.personal ? "p" + r.requested_by + "|" + (r.event_name || "") : r.section_id ? "s" + r.section_id : "v" + r.service_id) + "|" + r.meeting_date + "|" + (r.kind || "Meeting"); (same[k] = same[k] || []).push(r); });
+      const dup = Object.values(same).filter(g => g.length > 1 && g.some(r => GROUPS[SUB].indexOf(r.status) >= 0));
+      h += dup.map(g => { g.sort((a, b) => a.id - b.id);
+        return '<div class="msg warn join-bar">🔗 ' + g.length + " " + esc(T("requests for")) + " <b>" + BAS.borrowerHTML(g[0]) + "</b> " + esc(T("on")) + " <b>" + esc(BAS.fmtDate(g[0].meeting_date, true)) + "</b>: " +
+          g.map(r => '<a class="lnk" href="#" data-jgo="' + r.id + '">#' + r.id + "</a>").join(" + ") + '<button class="btn gold sm" data-join="' + g.map(r => r.id).join(",") + '">' + esc(T("Join them into one")) + "</button></div>"; }).join("");
       list.sort((a, b) => a.meeting_date > b.meeting_date ? 1 : -1);
       const groups = {}, order = [];
       list.forEach(r => { const g = whenGroup(r); if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(r); });
@@ -196,6 +203,13 @@ function requestsView() {
   $("view").querySelectorAll("[data-sub]").forEach(b => b.onclick = () => { SUB = b.dataset.sub; FORM = null; render(); });
   $("view").querySelectorAll("[data-df]").forEach(b => b.onclick = () => { DF = b.dataset.df; render(); });
   bindRequestButtons();
+  $("view").querySelectorAll("[data-jgo]").forEach(x => x.onclick = e => { e.preventDefault(); BAS.reqScroll(Number(x.dataset.jgo)); });
+  $("view").querySelectorAll("[data-join]").forEach(b => b.onclick = async () => {
+    const ids = b.dataset.join.split(",").map(Number), keep = ids[0];
+    if (!await BAS.ask(T("Join") + " " + ids.slice(1).map(x => "#" + x).join(" + ") + " " + T("into") + " #" + keep + "? " + T("Their items are added together, and the others are closed with a note. The stage sees one request."))) return;
+    for (const o of ids.slice(1)) { const { error } = await supabaseClient.rpc("join_requests", { p_keep: keep, p_other: o }); if (error) return BAS.toast(BAS.errText(error), "err"); }
+    BAS.toast("🔗 " + T("Joined into") + " #" + keep); await loadAll(); render();
+  });
   if (FOCUS && BAS.reqScroll(FOCUS)) { FOCUS = null; history.replaceState(null, "", location.pathname + location.search + "#requests"); }
 }
 function whenGroup(r) {
@@ -229,7 +243,7 @@ function card(r) {
         '<td><input type="number" min="0" max="' + i.quantity + '" value="' + (i.prepared_qty || (i.prep_note ? 0 : i.quantity)) + '" data-pq="' + i.id + '"></td>' +
         '<td><input class="wide" value="' + esc(i.prep_note || "") + '" data-pn="' + i.id + '" placeholder="e.g. only 8 clean"></td>' +
         '<td><button class="btn line sm" data-act="prep" data-line="' + i.id + '">Save</button></td></tr>').join("") + "</table></div>" +
-      '<div class="actions">' + (r.status === "Ready" ? '<button class="btn ok" data-act="taken" data-id="' + r.id + '">Taken ✓</button>' : '<button class="btn line" data-act="prepall" data-id="' + r.id + '">Prepare all ✓</button>') +
+      '<div class="actions">' + (r.status === "Ready" ? '<button class="btn ok" data-act="taken" data-id="' + r.id + '">Taken ✓</button><button class="btn line sm" data-act="unready" data-id="' + r.id + '">↩ ' + esc(T("Not ready yet")) + "</button>" : '<button class="btn line" data-act="prepall" data-id="' + r.id + '">Prepare all ✓</button>') +
       '<a class="btn line sm" href="book.html?edit=' + r.id + '">✏️ Edit</a><button class="btn danger sm" data-act="cancel" data-id="' + r.id + '">Cancel</button><button class="btn danger sm" data-act="reject" data-id="' + r.id + '">Reject</button><button class="btn danger sm" data-act="trash" data-id="' + r.id + '">🗑 Delete</button></div>';
   } else {
     const anyM = r.items.some(i => i.missing_qty), anyD = r.items.some(i => i.damaged_qty);
@@ -237,7 +251,6 @@ function card(r) {
       r.items.map(i => '<tr><td><a class="lnk" href="item.html?id=' + i.item_id + '">' + esc(BAS.lineName(i)) + '</a></td><td class="num">' + i.quantity + '</td><td class="num">' + (i.issued_qty == null ? "—" : i.issued_qty) + '</td><td class="num">' + i.returned_qty +
         "</td>" + (anyM ? '<td class="num">' + i.missing_qty + "</td>" : "") + (anyD ? '<td class="num">' + i.damaged_qty + "</td>" : "") + '<td class="num">' + (i.kind === "Consumable" && r.status !== "Issued" ? "used" : i.out) + "</td></tr>").join("") + "</table></div>";
     h += '<div class="actions">' + (out ? '<button class="btn ok" data-act="allback" data-id="' + r.id + '">All back OK</button><button class="btn line" data-act="return" data-id="' + r.id + '">Receive return…</button>' : "") +
-      (r.status === "Returned" ? '<button class="btn line" data-act="complete" data-id="' + r.id + '">Mark completed</button>' : "") +
       '<button class="btn line sm" data-act="fix" data-id="' + r.id + '">✏️ Fix numbers</button><button class="btn danger sm" data-act="trash" data-id="' + r.id + '">🗑 Delete</button></div>';
   }
   return h + BAS.commentsHTML(r.id, MSGS) + "</div>";
@@ -343,7 +356,7 @@ function bindRequestButtons() {
       if (reason === null) return;
       rpc("close_reservation", { p_id: id, p_status: a === "cancel" ? "Cancelled" : "Rejected", p_reason: reason }, a === "cancel" ? "Cancelled" : "Rejected");
     }
-    if (a === "complete") rpc("close_reservation", { p_id: id, p_status: "Completed", p_reason: null }, "Completed");
+    if (a === "unready") { if (await BAS.ask(T("Put request") + " #" + id + " " + T("back to Preparing? What was prepared stays written."))) rpc("unready_request", { p_id: id }, "Back to preparing"); }
     if (a === "doissue") {
       const recv = $("fRecv").value.trim();
       if (!recv) return fail("Write who is receiving the equipment.");
@@ -898,7 +911,7 @@ function peopleView() {
     const q = BAS.norm(ACCQ), L = $("accList"); if (!L) return;
     const by = id => PEOPLE.find(x => x.id === id) || {}, sec = p => p.section_id ? BAS.sectionName(p.section_id) : "";
     const rows = [...L.querySelectorAll(".person[data-p]")];
-    const key = { name: p => [p.full_name || ""], stage: p => [p.section_id ? 0 : 1, sec(p), p.full_name || ""], role: p => [p.role === "admin" ? 0 : p.group_role ? 1 : 2, p.full_name || ""],
+    const key = { name: p => [p.full_name || ""], stage: p => [p.section_id ? BAS.stageRank(p.section_id) : 999, sec(p), p.full_name || ""], role: p => [p.role === "admin" ? 0 : p.group_role ? 1 : 2, p.full_name || ""],
       new: p => [-(new Date(p.created_at || 0).getTime())], old: p => [new Date(p.created_at || 0).getTime()] }[ACCS] || (p => [p.full_name || ""]);
     const cmp = (a, b) => { for (let i = 0; i < a.length; i++) { const x = a[i], y = b[i]; const c = typeof x === "number" ? x - y : String(x).localeCompare(String(y), "ar"); if (c) return c; } return 0; };
     rows.sort((a, b) => cmp(key(by(a.dataset.p)), key(by(b.dataset.p)))).forEach(r => L.appendChild(r));

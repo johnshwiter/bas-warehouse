@@ -225,7 +225,7 @@ function historyView() {
     '<div class="field"><label>From date</label><input type="date" id="hFrom" value="' + esc(H.from) + '"></div>' +
     '<div class="field"><label>To date</label><input type="date" id="hTo" value="' + esc(H.to) + '"></div></div>' +
     '<div class="grid2"><div class="field" style="margin:0"><label>Meeting, place or request number</label><input id="hText" placeholder="Roof, 2:30, #12…" value="' + esc(H.text) + '"></div>' +
-    '<div class="field" style="margin:0"><label>Status</label><select id="hStatus">' + ["All", "Open", "Returned", "Completed", "Cancelled", "Rejected"].map(s => "<option" + (s === H.status ? " selected" : "") + ">" + s + "</option>").join("") + "</select></div></div>" +
+    '<div class="field" style="margin:0"><label>Status</label><select id="hStatus">' + ["All", "Open", "Returned", "Cancelled", "Rejected"].map(s => "<option" + (s === H.status ? " selected" : "") + ">" + s + "</option>").join("") + "</select></div></div>" +
     '<div class="actions"><button class="btn line sm" id="hToday">What did we take today?</button><button class="btn line sm" id="hClear">Clear</button></div></div><div id="hOut"></div>';
   const upd = () => { H = { item: $("hItem").value, from: $("hFrom").value, to: $("hTo").value, text: $("hText").value, status: $("hStatus").value }; drawHistory(); };
   ["hItem", "hFrom", "hTo", "hStatus"].forEach(id => $(id).onchange = upd);
@@ -241,7 +241,7 @@ function drawHistory() {
     if (H.to && r.meeting_date > H.to) return false;
     if (H.item && !r.items.some(i => String(i.item_id) === H.item)) return false;
     if (H.status === "Open" && BAS.OPEN.indexOf(r.status) < 0) return false;
-    if (H.status !== "All" && H.status !== "Open" && r.status !== H.status) return false;
+    if (H.status !== "All" && H.status !== "Open" && r.status !== H.status && !(H.status === "Returned" && r.status === "Completed")) return false;   // old "Completed" = Returned
     if (q && !((r.place || "").toLowerCase().includes(q) || (r.meeting_time || "").toLowerCase().includes(q) || String(r.id) === q || (r.notes || "").toLowerCase().includes(q))) return false;
     return true;
   }).sort((a, b) => a.meeting_date < b.meeting_date ? 1 : -1);
