@@ -77,7 +77,7 @@
     { id: "take", t: ["Take attendance", "خد الحضور"], s: [
       ...M("attendance.html", "Attendance"), STAGE,
       S(TAB("take"), "Open Take attendance.", "افتح «سجّل الحضور»."),
-      N(".meets", "Pick the meeting here. Meetings come by themselves from your bookings and plans.", "اختار الاجتماع من هنا. الاجتماعات بتيجي لوحدها من الحجوزات والتحضير."),
+      N(".meets", "Pick the meeting here. Meetings come by themselves from your bookings and plans.", "اختار الاجتماع من هنا. الاجتماعات بتيجي لوحدها من الحجوزات والتحضير.", { opt: 1 }),
       N(".att-row", "For each one tap ✓, Late, ½, Absent or Excused, and tick the uniform and the foulard.", "لكل واحد دوس ✓ أو متأخر أو ½ أو غايب أو بعذر، وعلّم على الزي والفولار.", { opt: 1 }),
       N("#allP", "Or mark everyone present in one tap, then fix the few who didn't come.", "أو علّم الكل حاضر بدوسة، وصلّح اللي ماجاش.", { opt: 1 }),
       N("#lpBtn", "Got the names in a WhatsApp message? Paste a list marks them, with (no zey) and (late) notes.", "معاك الأسامي في رسالة واتساب؟ «الزق ليستة» بتعلّم عليهم، ومعاها ملاحظات (no zey) و(late).", { opt: 1 }),
@@ -195,7 +195,7 @@
   const file = () => location.pathname.split("/").pop() || "index.html";
   const onPage = p => p.charAt(0) === "#" ? location.hash.split("/")[0] === p : file() === p.split(/[?#]/)[0] && (p.indexOf("#") < 0 || location.hash.indexOf(p.split("#")[1]) === 1);
   const menuOpen = () => document.body.classList.contains("menu-open");
-  let ui = null, cur = null, token = 0, tick = null;
+  let ui = null, cur = null, token = 0, tick = null, moving = false;
 
   function build() {
     if (ui) return ui;
@@ -217,6 +217,7 @@
   }
 
   function run() {
+    moving = false;
     const st = get(); if (!st) return stop();
     const t = find(st.id); if (!t) return stop();
     let i = st.i;
@@ -264,7 +265,7 @@
     place(el);
   }
   function follow() {
-    if (!cur || !ui) return;
+    if (!cur || !ui || moving) return;   // a tap just moved on (maybe to a new page): the menu closing is not "someone closed it"
     if (/^#drawer/.test(cur.s.sel || "") && !menuOpen() && cur.i > 0 && cur.t.s[cur.i - 1].menu) return step(cur.i - 1);
     if (cur.el && !cur.el.isConnected) { const el = pick(cur.s.sel); if (el) cur.el = el; }
     if (cur.el || !cur.s.sel) place(cur.el);
@@ -293,6 +294,7 @@
     if (!cur || !cur.el || cur.s.next || !cur.el.contains(e.target)) return;
     const st = get(); if (!st) return;
     put({ id: st.id, i: cur.i + 1 });
+    moving = true;
     const my = ++token; cur.el = null; if (ui) { ui.hole.hidden = true; ui.tip.classList.add("tour-wait"); }
     setTimeout(() => { if (my === token) run(); }, 400);
   }, true);

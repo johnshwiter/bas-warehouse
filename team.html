@@ -857,6 +857,7 @@ function newsView() {
 }
 
 // ---------- accounts and transfers ----------
+let ACCQ = "", ACCS = "name";
 function peopleView() {
   const pend = PEOPLE.filter(p => p.approval_status === "pending"), rest = PEOPLE.filter(p => p.approval_status !== "pending"), tr = TRANSFERS.filter(t => t.status === "Pending");
   const secOpts = sel => '<option value="">No stage</option>' + BAS.sections.map(s => '<option value="' + s.id + '"' + (s.id === sel ? " selected" : "") + ">" + esc(s.name_ar) + "</option>").join("");
@@ -874,7 +875,10 @@ function peopleView() {
   $("view").innerHTML = (pend.length ? '<div class="group-title">New accounts waiting</div>' + pend.map(row).join("") : "") +
     (tr.length ? '<div class="group-title">Stage transfer requests</div>' + tr.map(t => '<div class="person"><div><h4>' + esc(person(t.profile_id)) + '</h4><div class="meta">' + BAS.secHTML(t.from_section) + " → <b>" + BAS.secHTML(t.to_section) + "</b> · " + esc(BAS.fmtDate(t.created_at)) + (t.note ? " · " + esc(t.note) : "") + "</div></div>" +
       '<div class="actions" style="margin:0"><button class="btn ok sm" data-tr="' + t.id + '" data-ok="1">Approve</button><button class="btn danger sm" data-tr="' + t.id + '" data-ok="0">Reject</button></div></div>').join("") : "") +
-    '<div class="group-title">Everyone else</div>' + rest.map(row).join("") +
+    '<div class="group-title">Everyone else <small class="mut">(' + rest.length + ')</small></div>' +
+    '<div class="acc-tools"><input id="accQ" placeholder="' + esc(T("Search a name, email or stage…")) + '" value="' + esc(ACCQ) + '"><select id="accS">' +
+      [["name", "Name A–Z"], ["stage", "By stage"], ["role", "Warehouse team first"], ["new", "Newest first"], ["old", "Oldest first"]].map(o => '<option value="' + o[0] + '"' + (ACCS === o[0] ? " selected" : "") + ">" + esc(T(o[1])) + "</option>").join("") + "</select></div>" +
+    '<div id="accList">' + rest.map(row).join("") + '</div><p class="meta" id="accNone" hidden>' + esc(T("No account matches.")) + "</p>" +
     (REMOVED.length ? '<div class="group-title">Removed accounts</div><p class="meta">They can\'t log in. Bring one back and they can log in again with the same email and password.</p>' +
       REMOVED.map(p => '<div class="person"><div><h4>' + esc(p.full_name) + '</h4><div class="meta">' + esc(p.email || "") + (p.section_id ? " · " + esc(BAS.sectionName(p.section_id)) : "") + "</div></div>" +
         '<div class="actions" style="margin:0"><button class="btn ok sm" data-back="' + p.id + '">↩ Bring back</button></div></div>').join("") : "");
@@ -889,6 +893,22 @@ function peopleView() {
     '<div class="group-title">📝 ' + esc(T("Kada details")) + '</div><div class="panel"><p class="meta" style="margin-top:0">' + accMiss.length + " " + esc(T("kada with an account still have missing details. They see a card on their home page; you can also send them one notification.")) + "</p>" +
       '<button class="btn gold sm" id="kdRem">📣 ' + esc(T("Remind them to complete their details")) + "</button>" + (accMiss.length ? '<details style="margin-top:8px"><summary class="meta">' + esc(T("Who")) + "</summary>" + bySec(accMiss) + "</details>" : "") + "</div>" +
     '<div class="group-title">🔑 ' + esc(T("Kada without an account")) + " (" + noAcc.length + ')</div><div class="panel">' + (noAcc.length ? '<p class="meta" style="margin-top:0">' + esc(T("On a stage's kada list but haven't signed up. 🗑 deletes one forever (with the code); someone with attendance gets archived instead.")) + "</p>" + bySec(noAcc) : '<p class="meta">✅ ' + esc(T("Every kad on the lists has an account.")) + "</p>") + "</div>");
+  // 🔎 search and sort the accounts (rows are only hidden and moved, so their buttons keep working)
+  const accApply = () => {
+    const q = BAS.norm(ACCQ), L = $("accList"); if (!L) return;
+    const by = id => PEOPLE.find(x => x.id === id) || {}, sec = p => p.section_id ? BAS.sectionName(p.section_id) : "";
+    const rows = [...L.querySelectorAll(".person[data-p]")];
+    const key = { name: p => [p.full_name || ""], stage: p => [p.section_id ? 0 : 1, sec(p), p.full_name || ""], role: p => [p.role === "admin" ? 0 : p.group_role ? 1 : 2, p.full_name || ""],
+      new: p => [-(new Date(p.created_at || 0).getTime())], old: p => [new Date(p.created_at || 0).getTime()] }[ACCS] || (p => [p.full_name || ""]);
+    const cmp = (a, b) => { for (let i = 0; i < a.length; i++) { const x = a[i], y = b[i]; const c = typeof x === "number" ? x - y : String(x).localeCompare(String(y), "ar"); if (c) return c; } return 0; };
+    rows.sort((a, b) => cmp(key(by(a.dataset.p)), key(by(b.dataset.p)))).forEach(r => L.appendChild(r));
+    let n = 0;
+    rows.forEach(r => { const p = by(r.dataset.p), ok = !q || BAS.norm([p.full_name, p.email, sec(p)].join(" ")).includes(q); r.hidden = !ok; if (ok) n++; });
+    $("accNone").hidden = n > 0;
+  };
+  $("accQ").oninput = () => { ACCQ = $("accQ").value; accApply(); };
+  $("accS").onchange = () => { ACCS = $("accS").value; accApply(); };
+  accApply();
   $("kdRem").onclick = async () => {
     if (!await BAS.ask(T("Send one notification to every kad with missing details?"))) return;
     const { data, error } = await supabaseClient.rpc("remind_kada_details");

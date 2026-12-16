@@ -26,7 +26,7 @@
       <textarea id="aiQ" rows="2" maxlength="600" placeholder="Ask… e.g. how do I book items? · Mina's dad's number · book 10 shoma for Friday" dir="auto"></textarea>
       <button class="btn gold" id="aiGo" type="submit">Ask</button>
     </form>
-    <p class="meta" id="aiLeft"></p>
+    <div class="ai-foot"><p class="meta" id="aiLeft"></p><button type="button" class="btn line sm" id="aiClear" hidden>🗑 Delete the chat</button></div>
     <p class="meta ai-note">The assistant only sees your question, never names or numbers from the website. Answers come from a free AI and can be wrong: check before you press the last button.</p>
   </div>
   <div class="panel"><h3>📖 Guides</h3><p class="meta">Step by step, without the assistant.</p><div id="guides"></div></div>
@@ -259,6 +259,30 @@ async function runFill(f, box) {
 
 // ---------- ask ----------
 function bubble(cls, html) { const d = document.createElement("div"); d.className = "ai-msg " + cls; d.innerHTML = html; $("aiLog").appendChild(d); d.scrollIntoView({ block: "end", behavior: "smooth" }); return d; }
+async function showAnswer(box, a) {
+  box.innerHTML = (a.reply ? '<p data-noi18n dir="auto">' + esc(a.reply) + "</p>" : "") +
+    (Array.isArray(a.steps) && a.steps.length ? '<ol class="ai-steps" data-noi18n dir="auto">' + a.steps.map(s => "<li>" + esc(s) + "</li>").join("") + "</ol>" : "") +
+    (a.link && PAGES.test(a.link) && !a.fill ? '<a class="btn line sm" href="' + esc(a.link) + '">' + esc(T("Open the page")) + " →</a>" : "");
+  if (a.lookup && a.lookup.type) await runLookup(a.lookup, box);
+  if (a.fill && a.fill.type) await runFill(a.fill, box);
+  $("aiClear").hidden = !CHAT.length;
+}
+// 💬 the chat stays on this phone until you delete it. Only the questions and the assistant's answers are kept:
+// names and numbers from the website are looked up again when the chat opens, so they're never stored and always up to date.
+let CHAT = [];
+const CKEY = () => "bas-ai-chat-" + BAS.user.id;
+function saveChat() { CHAT = CHAT.slice(-30); try { localStorage.setItem(CKEY(), JSON.stringify(CHAT)); } catch (e) {} }
+async function loadChat() {
+  try { CHAT = JSON.parse(localStorage.getItem(CKEY()) || "[]"); } catch (e) { CHAT = []; }
+  if (!Array.isArray(CHAT)) CHAT = [];
+  for (const m of CHAT) {
+    bubble("ai-me", '<span data-noi18n dir="auto">' + esc(m.q) + "</span>");
+    const box = bubble("ai-bot", '<span class="mut">…</span>');
+    try { await showAnswer(box, m.a || {}); } catch (e) { box.innerHTML = '<p class="meta">' + esc(T("Something went wrong.")) + "</p>"; }
+  }
+  HIST = CHAT.slice(-4).map(m => ({ q: m.q, a: JSON.stringify(m.a || {}) }));
+  $("aiClear").hidden = !CHAT.length;
+}
 async function ask(q) {
   if (BUSY || !q.trim()) return;
   BUSY = true; $("aiGo").disabled = true; $("aiQ").value = "";
@@ -277,11 +301,8 @@ async function ask(q) {
     }
     const a = j.answer || {};
     HIST.push({ q, a: JSON.stringify(a) }); HIST = HIST.slice(-4);
-    box.innerHTML = (a.reply ? '<p data-noi18n dir="auto">' + esc(a.reply) + "</p>" : "") +
-      (Array.isArray(a.steps) && a.steps.length ? '<ol class="ai-steps" data-noi18n dir="auto">' + a.steps.map(s => "<li>" + esc(s) + "</li>").join("") + "</ol>" : "") +
-      (a.link && PAGES.test(a.link) && !a.fill ? '<a class="btn line sm" href="' + esc(a.link) + '">' + esc(T("Open the page")) + " →</a>" : "");
-    if (a.lookup && a.lookup.type) await runLookup(a.lookup, box);
-    if (a.fill && a.fill.type) await runFill(a.fill, box);
+    CHAT.push({ q, a, at: Date.now() }); saveChat();
+    await showAnswer(box, a);
   } catch (e) {
     box.innerHTML = '<p class="meta">' + esc(T("Something went wrong.")) + " " + esc(BAS.errText(e)) + "</p>";
   } finally { BUSY = false; $("aiGo").disabled = false; }
@@ -294,6 +315,11 @@ async function ask(q) {
   const ex = BAS.lang === "ar" ? ["إزاي أحجز حاجات؟", "مين ما دفعش الاشتراك؟", "أعياد ميلاد الأسبوع ده", "رقم بابا مينا"] : ["How do I book items?", "Who hasn't paid the subscription?", "Birthdays this week", "How many tents are available?"];
   $("aiEx").innerHTML = ex.map(x => '<button type="button" class="chipbtn" data-noi18n>' + esc(x) + "</button>").join("");
   $("aiEx").querySelectorAll(".chipbtn").forEach(b => b.onclick = () => ask(b.textContent));
+  $("aiClear").onclick = async () => {
+    if (!await BAS.ask(T("Delete the whole chat with the assistant from this phone?"))) return;
+    CHAT = []; HIST = []; saveChat(); $("aiLog").innerHTML = ""; $("aiClear").hidden = true;
+  };
+  await loadChat();
   $("aiForm").onsubmit = e => { e.preventDefault(); ask($("aiQ").value); };
   $("aiQ").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask($("aiQ").value); } });
   const u = await supabaseClient.from("ai_usage").select("n").eq("day", BAS.todayISO()).maybeSingle();

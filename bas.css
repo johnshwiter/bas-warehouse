@@ -1150,3 +1150,9 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .ev-ppl { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
 .ev-ppl .chip .linkbtn { padding: 0 2px; }
 .ev-res { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+/* accounts: search and sort; the assistant's chat footer */
+.acc-tools { display: flex; gap: 8px; margin: 4px 0 10px; flex-wrap: wrap; }
+.acc-tools input { flex: 1; min-width: 180px; }
+.acc-tools select { flex: 0 0 auto; }
+.ai-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
