@@ -1156,3 +1156,16 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .acc-tools input { flex: 1; min-width: 180px; }
 .acc-tools select { flex: 0 0 auto; }
 .ai-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* 👥 my tali3a on the home page */
+.pp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px 6px; margin: 8px 0 10px; }
+.pp { display: flex; flex-direction: column; align-items: center; gap: 3px; text-decoration: none; color: inherit; min-width: 0; }
+.pp-ph { position: relative; width: 58px; height: 58px; border-radius: 50%; background: #e9e9f5; display: flex; align-items: center; justify-content: center; overflow: visible; }
+.pp-ph img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold, #E5B53C); }
+.pp-ph i { font-style: normal; font-weight: 800; color: #17196A; font-size: 18px; }
+.pp-a { position: absolute; bottom: -2px; inset-inline-end: -2px; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; display: flex; align-items: center; justify-content: center; color: #fff; border: 2px solid var(--card, #fff); }
+.pp-a.ok { background: #2e9e52; } .pp-a.no { background: #d64545; } .pp-a.na { background: #9a9ab0; }
+.pp small { font-size: 12px; text-align: center; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp em { font-style: normal; font-size: 11px; color: #a12a2a; opacity: .8; } .pp em.ok { color: #1f7a3a; }
+.pp-f { margin: 6px 0 2px; } .pp-key { font-size: 12px; margin: 6px 0 0; }
+[data-theme="dark"] .pp-ph { background: #2a2c5a; } [data-theme="dark"] .pp-ph i { color: #fff; }

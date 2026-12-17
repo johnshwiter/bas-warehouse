@@ -79,14 +79,8 @@ function render(D, X) {
       (L ? ring(L.scouts ? Math.round(100 * L.came / L.scouts) : 0, T("Scouts last meeting"), L.came + " / " + L.scouts + " · " + BAS.fmtDate(L.date, true), "a") + ring(L.kada ? Math.round(100 * L.kada_came / L.kada) : 0, T("Kada"), L.kada_came + " / " + L.kada, "b") : "") +
       (S ? ring(S.people ? Math.round(100 * S.paid / S.people) : 0, T("Subscription paid"), S.paid + " / " + S.people, "c") : "") +
       '<a class="hm-tile' + (rings % 2 ? "" : " w") + '" href="' + (D.is_admin ? "team.html" : "section.html") + '"><span class="hm-big">📦</span><div><b>' + esc(T("Warehouse")) + "</b><small>" + esc(BAS.plural(W.open, "request waiting", "requests waiting") + " · " + BAS.plural(W.out, "booking out now (to return)", "bookings out now (to return)")) + (W.owed > 0 ? " · " + esc(T("owed")) + " " + esc(BAS.money(W.owed)) : "") + "</small></div></a></div>";
-    // my tali3a
-    (D.tali3as || []).forEach(t => {
-      const done = t.count - t.eft_left.length, pc = t.count ? Math.round(100 * done / t.count) : 100;
-      h += '<section class="hm-card"><a class="hm-ch hm-open" href="attendance.html?t=' + t.id + '"><h3>⭐ ' + esc(t.name) + '</h3><small>' + esc(BAS.plural(t.count, "scout", "scouts")) + " ›</small></a>" +
-        (D.last ? '<div class="hm-row"><span>' + esc(T("Absent last meeting")) + '</span><div class="hm-ppl">' + (t.absent.length ? t.absent.map(x => '<span class="hm-av" title="' + esc(x) + '">' + esc(x.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("")) + "</span>").join("") + ' <small>' + t.absent.map(esc).join("، ") + "</small>" : '<small class="ok">✓ ' + esc(T("Everyone came last meeting")) + "</small>") + "</div></div>" +
-          '<div class="hm-row"><span>' + esc(T("افتقاد")) + " · " + done + "/" + t.count + '</span><div class="hm-bar"><i style="width:' + pc + '%"></i></div></div>' +
-          (t.eft_left.length ? '<a class="btn navy sm" href="attendance.html#eft">📞 ' + esc(T("Do the افتقاد")) + " (" + t.eft_left.length + ")</a>" : '<small class="ok">✅ ' + esc(T("افتقاد done")) + "</small>") : '<p class="meta">' + esc(T("No finished meeting yet this year.")) + "</p>") + "</section>";
-    });
+    // my tali3a (or the whole stage): faces, last meeting, افتقاد; filled in by drawPeople()
+    h += '<div id="hmPeople"></div>';
     // birthdays
     const B = D.birthdays || [];
     h += '<section class="hm-card"><div class="hm-ch"><h3>🎂 ' + esc(T("Birthdays (next 2 weeks)")) + "</h3></div>" + (B.length ? '<div class="hm-bd">' + B.map(b => '<div class="hm-b' + (b.in === 0 ? " today" : "") + '"><b>' + new Date(b.date + "T00:00:00").getDate() + "</b><small>" + esc(new Date(b.date + "T00:00:00").toLocaleDateString(BAS.lang === "ar" ? "ar-EG" : "en-GB", { month: "short" })) + '</small><span dir="auto">' + esc(b.name.split(" ").slice(0, 2).join(" ")) + "</span>" + (b.in === 0 ? "<em>🎉 " + esc(T("Today")) + "</em>" : b.kada ? "<em>" + esc(T("Kada")) + "</em>" : "") + "</div>").join("") + "</div>" : '<p class="meta">' + esc(T("None in the next 2 weeks.")) + "</p>") + "</section>";
@@ -103,6 +97,41 @@ function render(D, X) {
   }
   $("view").innerHTML = h;
 }
+// 👥 my tali3a on the home page: photo and name, ✓/✗ at the last meeting, 📞 افتقاد done or not. Tap = their sheet.
+// A leader with no tali3a (stage leader, assistants) sees the whole stage, with a tali3a filter.
+let PPL = null, PTAL = "";
+async function drawPeople() {
+  const box = $("hmPeople"); if (!box || BAS.offline) return;
+  if (!PPL) {
+    const r = await supabaseClient.rpc("home_people"); if (r.error || !r.data) return;
+    PPL = r.data;
+    const paths = PPL.people.map(p => p.photo).filter(Boolean);
+    if (paths.length) { const u = await supabaseClient.storage.from("people").createSignedUrls(paths, 3600); if (!u.error) { const m = {}; u.data.forEach(x => { if (x.signedUrl) m[x.path] = x.signedUrl; }); PPL.people.forEach(p => { p.url = m[p.photo] || null; }); } }
+  }
+  const D = PPL, last = D.last_date, ini = n => esc((n || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join(""));
+  const HERE = ["present", "late", "half"];
+  const face = p => '<a class="pp" href="attendance.html?p=' + p.id + '#people"><span class="pp-ph">' + (p.url ? '<img src="' + esc(p.url) + '" alt="" loading="lazy">' : "<i>" + ini(p.name_ar || p.name) + "</i>") +
+    (last ? '<b class="pp-a ' + (p.last && HERE.indexOf(p.last) >= 0 ? "ok" : p.last ? "no" : "na") + '">' + (p.last && HERE.indexOf(p.last) >= 0 ? "✓" : p.last ? "✗" : "–") + "</b>" : "") + "</span>" +
+    '<small dir="auto">' + esc((p.name_ar || p.name).trim().split(/\s+/).slice(0, 2).join(" ")) + "</small>" + (last ? '<em class="' + (p.eft ? "ok" : "") + '">📞' + (p.eft ? "✓" : "") + "</em>" : "") + "</a>";
+  const card = (title, list, href, extra) => { const done = list.filter(p => p.eft).length;
+    return '<section class="hm-card"><a class="hm-ch hm-open" href="' + href + '"><h3>' + title + "</h3><small>" + esc(BAS.plural(list.length, "scout", "scouts")) + " ›</small></a>" + (extra || "") +
+      (list.length ? '<div class="pp-grid">' + list.map(face).join("") + "</div>" : '<p class="meta">' + esc(T("No scouts here yet.")) + "</p>") +
+      (last ? '<div class="hm-row"><span>' + esc(T("افتقاد")) + " · " + done + "/" + list.length + '</span><div class="hm-bar"><i style="width:' + (list.length ? Math.round(100 * done / list.length) : 100) + '%"></i></div></div>' +
+        (done < list.length ? '<a class="btn navy sm" href="attendance.html#eft">📞 ' + esc(T("Do the افتقاد")) + " (" + (list.length - done) + ")</a>" : '<small class="ok">✅ ' + esc(T("افتقاد done")) + "</small>")
+        : '<p class="meta">' + esc(T("No finished meeting yet this year.")) + "</p>") +
+      (last ? '<p class="meta pp-key">✓ / ✗ ' + esc(T("at the meeting of")) + " " + esc(BAS.fmtDate(last, true)) + " · 📞✓ " + esc(T("افتقاد done")) + "</p>" : "") + "</section>"; };
+  let h = "";
+  if (D.mine) h = D.tali3as.map(t => card("⭐ " + esc(t.name), D.people.filter(p => p.tali3a_id === t.id), "attendance.html?t=" + t.id)).join("");
+  else {
+    const L = D.people.filter(p => !PTAL || (PTAL === "none" ? !p.tali3a_id : String(p.tali3a_id) === PTAL));
+    const chips = D.tali3as.length ? '<div class="nb-fl pp-f">' + [["", T("All")]].concat(D.tali3as.map(t => [String(t.id), t.name])).concat(D.people.some(p => !p.tali3a_id) ? [["none", T("No tali3a")]] : [])
+      .map(c => '<button type="button" class="nb-f' + (PTAL === c[0] ? " on" : "") + '" data-ptal="' + esc(c[0]) + '">' + esc(c[1]) + "</button>").join("") + "</div>" : "";
+    h = card("👥 " + esc(T("Your stage")), L, "attendance.html#people", chips);
+  }
+  box.innerHTML = h;
+  box.querySelectorAll("[data-ptal]").forEach(b => b.onclick = () => { PTAL = b.dataset.ptal; drawPeople(); });
+}
+
 // 📋 "New meeting": the button, the coming meetings, and on meeting day straight to the attendance
 const SCOUT_LEN = 3 * 60, LEAD_LEN = 2 * 60;   // minutes, when the end time isn't written
 function hubGoNow(L) {
@@ -158,6 +187,7 @@ async function hubHome(D) {
   }
   render(r1.data || {}, r2.error ? {} : r2.data);
   hubHome(r1.data || {});
+  drawPeople();
   try { localStorage.setItem("bas-home", JSON.stringify({ at: Date.now(), D: r1.data || {}, X: r2.error ? {} : r2.data })); } catch (e) {}
   const sv = await supabaseClient.rpc("svc_form");
   if (!sv.error && sv.data && sv.data.open && !sv.data.mine) $("view").insertAdjacentHTML("afterbegin", '<div class="msg info">📝 <b>' + esc("رغبات الخدمة " + sv.data.year) + "</b> " + esc(T("is open")) + ' <a class="btn gold sm" href="service.html">' + esc(T("Fill it")) + "</a></div>");
