@@ -98,8 +98,7 @@ function render(D, X) {
   $("view").innerHTML = h;
 }
 // 👥 my tali3a on the home page: photo and name, ✓/✗ at the last meeting, 📞 افتقاد done or not. Tap = their sheet.
-// A leader with no tali3a (stage leader, assistants) sees the whole stage, with a tali3a filter.
-let PPL = null, PTAL = "";
+let PPL = null;
 async function drawPeople() {
   const box = $("hmPeople"); if (!box || BAS.offline) return;
   if (!PPL) {
@@ -120,16 +119,9 @@ async function drawPeople() {
         (done < list.length ? '<a class="btn navy sm" href="attendance.html#eft">📞 ' + esc(T("Do the افتقاد")) + " (" + (list.length - done) + ")</a>" : '<small class="ok">✅ ' + esc(T("افتقاد done")) + "</small>")
         : '<p class="meta">' + esc(T("No finished meeting yet this year.")) + "</p>") +
       (last ? '<p class="meta pp-key">✓ / ✗ ' + esc(T("at the meeting of")) + " " + esc(BAS.fmtDate(last, true)) + " · 📞✓ " + esc(T("افتقاد done")) + "</p>" : "") + "</section>"; };
-  let h = "";
-  if (D.mine) h = D.tali3as.map(t => card("⭐ " + esc(t.name), D.people.filter(p => p.tali3a_id === t.id), "attendance.html?t=" + t.id)).join("");
-  else {
-    const L = D.people.filter(p => !PTAL || (PTAL === "none" ? !p.tali3a_id : String(p.tali3a_id) === PTAL));
-    const chips = D.tali3as.length ? '<div class="nb-fl pp-f">' + [["", T("All")]].concat(D.tali3as.map(t => [String(t.id), t.name])).concat(D.people.some(p => !p.tali3a_id) ? [["none", T("No tali3a")]] : [])
-      .map(c => '<button type="button" class="nb-f' + (PTAL === c[0] ? " on" : "") + '" data-ptal="' + esc(c[0]) + '">' + esc(c[1]) + "</button>").join("") + "</div>" : "";
-    h = card("👥 " + esc(T("Your stage")), L, "attendance.html#people", chips);
-  }
+  // only your own tali3a; a leader who isn't in charge of a tali3a sees nothing here
+  const h = D.mine ? D.tali3as.map(t => card("⭐ " + esc(t.name), D.people.filter(p => p.tali3a_id === t.id), "attendance.html?t=" + t.id)).join("") : "";
   box.innerHTML = h;
-  box.querySelectorAll("[data-ptal]").forEach(b => b.onclick = () => { PTAL = b.dataset.ptal; drawPeople(); });
 }
 
 // 📋 "New meeting": the button, the coming meetings, and on meeting day straight to the attendance
