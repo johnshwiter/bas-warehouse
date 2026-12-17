@@ -221,6 +221,11 @@
     const st = get(); if (!st) return stop();
     const t = find(st.id); if (!t) return stop();
     let i = st.i;
+    // already on the page that "☰ → item" leads to: never show those two steps again
+    for (let g = 0; g < 4 && t.s[i]; g++) {
+      const s0 = t.s[i], pg = s0.menu ? (t.s[i + 1] || {}).page : s0.page;
+      if ((s0.menu || s0.page) && pg && onPage(pg)) { i += s0.menu ? 2 : 1; if (menuOpen()) document.body.classList.remove("menu-open"); } else break;
+    }
     if (t.s[i] && t.s[i].menu && menuOpen()) i++;                                   // the menu is already open
     if (t.s[i] && /^#drawer/.test(t.s[i].sel || "") && !menuOpen() && t.s[i - 1] && t.s[i - 1].menu) i--;   // someone closed it
     while (t.s[i] && t.s[i].admin && !(BAS.isAdmin && BAS.isAdmin())) i++;          // team-only steps
@@ -241,8 +246,8 @@
       if (my !== token) return;
       const el = pick(s.sel);
       if (el) return show(el);
-      if (s.opt && Date.now() - t0 > 2500) return i + 1 < t.s.length ? step(i + 1) : stop();   // not on this screen (nothing to show): go on
-      if (Date.now() - t0 > 6000) return lost();
+      if (s.opt && Date.now() - t0 > 5000) return i + 1 < t.s.length ? step(i + 1) : stop();   // not on this screen (nothing to show): go on
+      if (Date.now() - t0 > 15000) return lost();   // slow phones and slow internet: wait up to 15 seconds for the page
       setTimeout(wait, 150);
     })();
   }
