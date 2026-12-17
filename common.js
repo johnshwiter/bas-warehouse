@@ -1574,7 +1574,7 @@ BAS.notesBox = async function (el, id) {
     L.filter(n => !F || ct(n).k === F).map(n => '<div class="nb-n" data-nid="' + n.id + '"><div class="nb-top"><span class="nb-cat">' + esc(ct(n).icon + " " + ct(n).name) + '</span><span class="nb-lv" title="' + esc(T("Who can see it")) + '">' + lv(n.level)[1] + " " + esc(T(lv(n.level)[2])) + "</span>" +
       (n.source === "parents" ? '<span class="pill low">' + esc(T("From the parents")) + "</span>" : "") + "</div>" +
       '<div class="nb-b" dir="auto">' + esc(n.body) + '</div><small class="mut">' + esc(n.by_name || "") + " · " + esc(this.fmtDateTime(n.at)) + "</small>" +
-      (n.can_edit ? '<div class="nb-ed"><button type="button" class="linkbtn" data-ned>✏️ ' + esc(T("Edit")) + '</button><button type="button" class="linkbtn" data-ndel>🗑 ' + esc(T("Delete")) + "</button></div>" : "") + "</div>").join("") +
+      (n.can_edit ? '<div class="nb-ed"><button type="button" class="linkbtn" data-ned>✏️ ' + esc(T("Edit")) + '</button><button type="button" class="linkbtn" data-nsp>✂️ ' + esc(T("Split")) + '</button><button type="button" class="linkbtn" data-ndel>🗑 ' + esc(T("Delete")) + "</button></div>" : "") + "</div>").join("") +
     '<details class="nb-add"><summary>+ ' + esc(T("Add a note")) + '</summary><textarea id="nbT" rows="3" dir="auto" placeholder="' + esc(T("What should the kada know about them?")) + '"></textarea>' +
       '<div class="grid2"><div class="field"><label>' + esc(T("Kind of note")) + "</label>" + this.noteCatSel("nbC", F || "oth") + '</div><div class="field"><label>' + esc(T("Who can see it")) + "</label>" + this.noteLevelSel("nbL", 1) + "</div></div>" +
       (this.canNoteCats() ? '<button type="button" class="linkbtn" id="nbCats">🏷 ' + esc(T("Change the categories")) + "</button> " : "") + '<button type="button" class="btn gold sm" id="nbGo">' + esc(T("Save")) + "</button></details>";
@@ -1593,6 +1593,23 @@ BAS.notesBox = async function (el, id) {
       ed.outerHTML = '<button type="button" class="btn ok sm" data-nsv>' + esc(T("Save")) + "</button>";
       box.querySelector("[data-nsv]").onclick = async () => {
         const r = await supabaseClient.rpc("person_note_save", { p_id: n.id, p_roster: id, p_body: box.querySelector(".nb-et").value, p_level: Number(box.querySelector("#nbE" + n.id).value), p_cat: box.querySelector("#nbK" + n.id).value });
+        if (r.error) return this.toast(this.errText(r.error), "err"); this.toast(T("Saved ✓")); again();
+      };
+    };
+    // ✂️ one note → two, each with its own "who can see it" (e.g. part for every leader, part for قائد المرحلة only)
+    const sp = box.querySelector("[data-nsp]");
+    if (sp) sp.onclick = () => {
+      box.querySelector(".nb-ed").remove();
+      box.querySelector(".nb-b").outerHTML = '<div class="nb-split"><label>' + esc(T("Part 1 (stays as it is now:")) + " " + lv(n.level)[1] + ")</label>" +
+        '<textarea class="nb-p1" rows="3" dir="auto">' + esc(n.body) + "</textarea>" +
+        "<label>" + esc(T("Part 2: cut the private part from above and paste it here")) + '</label><textarea class="nb-p2" rows="3" dir="auto"></textarea>' +
+        '<div class="grid2"><div class="field"><label>' + esc(T("Who can see part 2")) + "</label>" + this.noteLevelSel("nbS" + n.id, Math.min(5, (n.level || 1) + 2)) + '</div><div class="field"><label>' + esc(T("Kind of note")) + "</label>" + this.noteCatSel("nbSC" + n.id, ct(n).k) + "</div></div>" +
+        '<div class="actions" style="margin:6px 0 0"><button type="button" class="btn ok sm" data-nsgo>' + esc(T("Save the two notes")) + '</button><button type="button" class="btn line sm" data-nsx>' + esc(T("Back")) + "</button></div></div>";
+      box.querySelector("[data-nsx]").onclick = again;
+      box.querySelector("[data-nsgo]").onclick = async () => {
+        const a1 = box.querySelector(".nb-p1").value.trim(), a2 = box.querySelector(".nb-p2").value.trim();
+        if (!a1 || !a2) return this.toast(T("Write something in both parts."), "err");
+        const r = await supabaseClient.rpc("person_note_split", { p_id: n.id, p_keep: a1, p_new: a2, p_new_level: Number(box.querySelector("#nbS" + n.id).value), p_new_cat: box.querySelector("#nbSC" + n.id).value });
         if (r.error) return this.toast(this.errText(r.error), "err"); this.toast(T("Saved ✓")); again();
       };
     };

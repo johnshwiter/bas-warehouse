@@ -463,7 +463,13 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
   };
   // from the parents' form: fill the boxes and bring its photos
   const PRE = {};
-  { const gn = $("g_notes"); if (gn && !$("gNL")) gn.closest(".field").insertAdjacentHTML("beforeend", '<label class="mt" style="display:block">' + esc(T("Who can see the parents' note")) + "</label>" + BAS.noteLevelSel("gNL", 3)); }
+  { const gn = $("g_notes"); if (gn && !$("gNL")) {
+    gn.closest(".field").insertAdjacentHTML("beforeend", '<label class="mt" style="display:block">' + esc(T("Who can see the parents' note")) + "</label>" + BAS.noteLevelSel("gNL", 3) +
+      '<div id="gNX"></div><button type="button" class="btn line sm mt" id="gNXadd">＋ ' + esc(T("Another part, seen by other leaders")) + "</button>" +
+      '<p class="meta">' + esc(T("If part of the note is private (e.g. only for قائد المرحلة), cut it from the box above and put it in its own part.")) + "</p>");
+    let nx = 0;
+    $("gNXadd").onclick = () => { nx++; $("gNX").insertAdjacentHTML("beforeend", '<div class="gnx mt"><textarea rows="3" dir="auto" data-gnx="' + nx + '" placeholder="' + esc(T("The other part of the note")) + '"></textarea>' + BAS.noteLevelSel("gNXL" + nx, 4) + "</div>"); };
+  } }
   if (sub) {
     const d = Object.assign({}, sub.data); if (d.confession_father) d.confession_father = BAS.ppFather(d.confession_father);
     const n = fill(Object.fromEntries(Object.entries(d).filter(x => x[1] != null && x[1] !== "")));
@@ -528,6 +534,11 @@ function regSheet(p, sub) {   // sub: what a parent sent through the form (optio
       }
       const r = await supabaseClient.rpc("save_person", { p_id: p.id, p: d }); if (r.error) throw r.error;
       if (d.notes && $("gNL")) { const q = await supabaseClient.rpc("parents_note_level", { p_roster: p.id, p_level: Number($("gNL").value) }); if (q.error) throw q.error; }
+      for (const ta of document.querySelectorAll("[data-gnx]")) {   // the other parts of the parents' note, each with its own visibility
+        if (!ta.value.trim()) continue;
+        const q = await supabaseClient.rpc("parents_note_add", { p_roster: p.id, p_body: ta.value, p_level: Number($("gNXL" + ta.dataset.gnx).value), p_cat: "oth" }); if (q.error) throw q.error;
+        ta.value = "";
+      }
       if (Object.keys(papers).length) {
         const q = await supabaseClient.rpc("set_scout_papers", { p_id: p.id, p: papers }); if (q.error) throw q.error;
         (q.data || []).forEach(x => old.push(["docs", x]));
