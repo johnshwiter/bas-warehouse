@@ -1169,3 +1169,8 @@ input[type=tel].bad { border-color: #D33 !important; background: #FFF1F1; }
 .pp em { font-style: normal; font-size: 11px; color: #a12a2a; opacity: .8; } .pp em.ok { color: #1f7a3a; }
 .pp-f { margin: 6px 0 2px; } .pp-key { font-size: 12px; margin: 6px 0 0; }
 [data-theme="dark"] .pp-ph { background: #2a2c5a; } [data-theme="dark"] .pp-ph i { color: #fff; }
+
+/* 📅 the day you need them (booking) */
+.toolbar .dayfor { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; white-space: nowrap; }
+.toolbar .dayfor input { width: auto; min-width: 140px; }
+.dayhint { margin: -4px 0 6px; font-size: 13px; }

@@ -29,7 +29,8 @@
   <div class="msg info" id="campHint">This page is for meetings. Going on a camp or trip? <button class="linkbtn" data-tocamp="Camp">⛺ New camp</button> · <button class="linkbtn" data-tocamp="Trip">🚌 New trip</button></div>
   <div id="waitAlerts"></div>
   <div id="drafts"></div>
-  <div class="toolbar"><input id="search" type="search" placeholder="Search: shoum, حبل, pot…" aria-label="Search items"></div>
+  <div class="toolbar"><input id="search" type="search" placeholder="Search: shoum, حبل, pot…" aria-label="Search items"><label class="dayfor" title="What's free on that day">📅 <input type="date" id="dayFor" aria-label="The day you need them"></label></div>
+  <p class="meta dayhint" id="dayHint">📅 Choose the day you need them to see what's free that day.</p>
   <div class="chips" id="chips"></div>
   <div class="cat-grid" id="grid"><div class="loading">Loading items…</div></div>
   <div class="empty" id="none" hidden>No items match.</div>
@@ -91,6 +92,8 @@ let MOST = { stage: [], all: [] }, STOCK = [], CART = {}, CAT = "All", EDIT = nu
     const w = await supabaseClient.from("waitlist").select("*").eq("profile_id", BAS.user.id).in("status", ["Waiting", "Available"]);
     WAIT = w.error ? [] : w.data;
     if (!EDIT) await loadDrafts();
+    $("dayFor").min = BAS.todayISO();
+    $("dayFor").onchange = () => { const d = $("dayFor").value; applyDay(d && d >= BAS.todayISO() ? d : "", d); if ($("coDate") && d) { $("coDate").value = d; } };
     const evId = Number(new URLSearchParams(location.search).get("event"));
     if (evId && !EDIT) {
       const e = await supabaseClient.from("events").select("*").eq("id", evId).single();
@@ -115,6 +118,9 @@ let MOST = { stage: [], all: [] }, STOCK = [], CART = {}, CAT = "All", EDIT = nu
         $("editNote").innerHTML = '<div class="msg info">' + (AIFILL.from === "plan" ? "" : "🤖 ") + esc(nt) + "</div>";
       }
     }
+    { // 📅 the day is already known (editing a request, from a plan, or an event): show what's free that day
+      const d0 = EDIT ? EDIT.meeting_date : AIFILL && AIFILL.date ? AIFILL.date : EVENT ? EVENT.start_date : "", e0 = EDIT ? EDIT.end_date : EVENT ? EVENT.end_date : "";
+      if (d0 && d0 >= BAS.todayISO()) { $("dayFor").value = d0; await applyDay(d0, e0 && e0 > d0 ? e0 : d0); } }
     if (!EDIT && !AIFILL) autoRestore();
     // from the warehouse tour (book.html?add=12): show that item straight away
     { const ad = Number(new URLSearchParams(location.search).get("add")); const it = ad && STOCK.find(x => x.id === ad); if (it && $("search")) { $("search").value = it.name_ar || it.name_en; CAT = "All"; } }
@@ -218,6 +224,32 @@ function chips() {
 $("search").oninput = draw;
 
 const activeVars = i => (i.variants || []).filter(v => v.is_active);
+// 📅 what's free on the day(s) you need them: a returnable item booked by someone else for another day is still free for yours.
+// (Used-up things, and things already handed out, stay held as before.)
+let DAYKEY = "";
+async function applyDay(from, to) {
+  const DT = x => (BAS.tr ? BAS.tr(x) : x);
+  STOCK.forEach(i => { if (i._a0 === undefined) { i._a0 = i.available; (i.variants || []).forEach(v => { v._a0 = v.available; }); } });
+  const key = from ? from + "|" + (to || from) : ""; if (key === DAYKEY) return; DAYKEY = key;
+  STOCK.forEach(i => { i.available = i._a0; (i.variants || []).forEach(v => { v.available = v._a0; }); });
+  $("dayHint").textContent = from ? "📅 " + DT("Showing what's free on") + " " + BAS.fmtDate(from, true) + (to && to !== from ? " → " + BAS.fmtDate(to, true) : "") + "." : "📅 " + DT("Choose the day you need them to see what's free that day.");
+  if (from) {
+    const r = await supabaseClient.rpc("avail_on", { p_from: from, p_to: to || from, p_ignore: EDIT ? EDIT.id : null });
+    if (!r.error && Array.isArray(r.data)) {
+      const m = {}; r.data.forEach(x => { m[x.i + ":" + (x.v || "")] = x.a; });
+      STOCK.forEach(i => { if (m[i.id + ":"] !== undefined) i.available = m[i.id + ":"]; (i.variants || []).forEach(v => { if (m[i.id + ":" + v.id] !== undefined) v.available = m[i.id + ":" + v.id]; }); });
+    }
+  }
+  draw();
+  const short = Object.keys(CART).filter(k => CART[k] > availFor(k) + (OWN[k] || 0));
+  if (short.length) BAS.toast(DT("Some things in your request aren't free that day. Lower them or choose another day."), "err");
+}
+function daySync() {
+  const d = $("coDate") && $("coDate").value; if (!d) return;
+  const e = [$("coEnd") && !$("coEndW").hidden ? $("coEnd").value : "", $("coRet") && !$("coRetW").hidden ? $("coRet").value : ""].filter(x => x && x >= d).sort().pop() || d;
+  $("dayFor").value = d; applyDay(d, e);
+}
+
 function availFor(key) {
   const p = key.split(":"), i = STOCK.find(x => x.id === Number(p[0]));
   if (!i || !i.counted) return 0;
@@ -381,7 +413,9 @@ function openCheckout() {
   $("coBack").onclick = () => { o.hidden = true; };
   o.onclick = e => { if (e.target === o) o.hidden = true; };
 
-  $("coDate").onchange = lateCheck;
+  $("coDate").onchange = () => { lateCheck(); daySync(); };
+  ["coEnd", "coRet", "coKind"].forEach(id => { if ($(id)) $(id).addEventListener("change", daySync); });
+  if (!$("coDate").value && $("dayFor").value && $("dayFor").value >= BAS.todayISO()) { $("coDate").value = $("dayFor").value; lateCheck(); }
   if ($("coWho")) $("coWho").onchange = () => {
     if ($("coNew")) $("coNew").hidden = $("coWho").value !== "new";
     const ev = $("coWho").value === "e", pers = $("coWho").value === "p" || ev;   // 🙋 personal reasons / 🎉 an event: no stage, no place, no trip; a return day instead
