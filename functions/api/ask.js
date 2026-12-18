@@ -72,7 +72,7 @@ async function askGroq(env, model, messages) {
   const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + env.GROQ_API_KEY }, body: JSON.stringify(body)
   });
-  if (!r.ok) throw new Error("groq " + r.status);
+  if (!r.ok) { let w = ""; try { const e = await r.json(); w = (e.error && (e.error.code || e.error.type || e.error.message)) || ""; } catch (x) {} throw new Error("groq " + r.status + (w ? " " + String(w).slice(0, 60) : "")); }
   const d = await r.json();
   return d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
 }
@@ -109,17 +109,17 @@ export async function onRequestPost({ request, env }) {
 
   const models = String(env.GROQ_MODELS || DEFAULT_GROQ).split(",").map(s => s.trim()).filter(Boolean);
   let out = null, used = "";
-  if (env.GROQ_API_KEY) {
-    for (const m of models) {
-      try { out = parseJSON(await askGroq(env, m, messages)); if (out) { used = m; break; } } catch (e) { /* busy or out for today: try the next */ }
-    }
+  const why = [];   // why each try failed (shown small under "busy", so we can fix it)
+  if (!env.GROQ_API_KEY) why.push("no GROQ_API_KEY");
+  else for (const m of models) {
+    try { out = parseJSON(await askGroq(env, m, messages)); if (out) { used = m; break; } why.push(m + ": no answer"); } catch (e) { why.push(m + ": " + e.message); }
   }
   if (!out && env.AI) {
-    try { out = parseJSON(await askCF(env, messages)); if (out) used = "cf"; } catch (e) {}
+    try { out = parseJSON(await askCF(env, messages)); if (out) used = "cf"; } catch (e) { why.push("cf: " + e.message); }
   }
   if (!out) {
     await fetch(SUPABASE_URL + "/rest/v1/rpc/ai_refund", { method: "POST", headers: { apikey: SUPABASE_KEY, authorization: auth, "content-type": "application/json" }, body: "{}" }).catch(() => {});
-    return json({ error: "busy", left: use.left + 1 }, 503);
+    return json({ error: "busy", why: why.join(" · ").slice(0, 300), left: use.left + 1 }, 503);
   }
   return json({ answer: out, left: use.left, limit: use.limit, model: used });
 }
