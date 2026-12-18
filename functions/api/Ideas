@@ -27,7 +27,7 @@ async function groq(env, model, messages, jsonMode, ms) {
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
   try {
     const r = await fetch("https://api.groq.com/openai/v1/chat/completions", { method: "POST", signal: ac.signal, headers: { "content-type": "application/json", authorization: "Bearer " + env.GROQ_API_KEY }, body: JSON.stringify(body) });
-    if (!r.ok) throw new Error("groq " + r.status);
+    if (!r.ok) { let w = ""; try { const e = await r.json(); w = (e.error && (e.error.code || e.error.type || e.error.message)) || ""; } catch (x) {} throw new Error("groq " + r.status + (w ? " " + String(w).slice(0, 60) : "")); }
     const d = await r.json();
     return d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
   } finally { clearTimeout(t); }
@@ -78,6 +78,7 @@ Reply with ONE JSON object only:
   const messages = [{ role: "system", content: sys }, { role: "user", content: user }];
 
   let out = null, used = "";
+  const why = []; if (!env.GROQ_API_KEY) why.push("no GROQ_API_KEY");
   if (env.GROQ_API_KEY) {
     const tries = (web ? String(env.GROQ_WEB_MODEL || DEFAULT_WEB).split(",").map(m => [m.trim(), false]) : [])
       .concat(String(env.GROQ_MODELS || DEFAULT_GROQ).split(",").map(m => [m.trim(), true]));
@@ -85,12 +86,12 @@ Reply with ONE JSON object only:
     for (const [m, j] of tries) {
       const left = end - Date.now(); if (!m || left < 8000) continue;
       const web1 = !j;   // the web models search first, so they get longer, but never all the time that's left
-      try { out = parseJSON(await groq(env, m, messages, j, Math.min(left, web1 ? 35000 : 45000))); if (out && Array.isArray(out.ideas) && out.ideas.length) { used = m; break; } out = null; } catch (e) { /* busy or slow: try the next */ }
+      try { out = parseJSON(await groq(env, m, messages, j, Math.min(left, web1 ? 35000 : 45000))); if (out && Array.isArray(out.ideas) && out.ideas.length) { used = m; break; } out = null; why.push(m + ": no ideas"); } catch (e) { why.push(m + ": " + (e.name === "AbortError" ? "too slow" : e.message)); }
     }
   }
   if (!out) {
     await rpc("ai_refund", auth).catch(() => {});
-    return json({ error: "busy", left: use.left + 1 }, 503);
+    return json({ error: "busy", why: why.join(" · ").slice(0, 300), left: use.left + 1 }, 503);
   }
   const clean = s => String(s || "").slice(0, 1200);
   const ideas = out.ideas.slice(0, 3).map(i => ({ title: clean(i.title).slice(0, 120), manhag: clean(i.manhag).slice(0, 200), why: clean(i.why).slice(0, 300),
