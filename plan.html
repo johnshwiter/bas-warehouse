@@ -213,9 +213,18 @@ async function openPlan(id) {
 }
 
 // ---------- the form (new or edit) ----------
+let KADA_ERR = false;
 async function stageKada(sec) {
-  const r = await supabaseClient.from("roster").select("id, name, profile_id").eq("section_id", sec).eq("role", "kada").eq("is_active", true).order("name");
-  KADA = r.error ? [] : r.data;
+  // the stage's kada and their roles, through the database (accounts that can change every stage's plans see them too)
+  const r = await supabaseClient.rpc("plan_kada", { p_section: sec });
+  if (!r.error && r.data) {
+    KADA = r.data.kada || []; KADA_ERR = false;
+    ROLES = {}; (r.data.roles || []).forEach(x => { ROLES[x.profile_id] = x.stage_role; });
+    return;
+  }
+  // older database without plan_kada: as before
+  const q = await supabaseClient.from("roster").select("id, name, profile_id").eq("section_id", sec).eq("role", "kada").eq("is_active", true).order("name");
+  KADA = q.error ? [] : q.data; KADA_ERR = !!q.error || (!!r.error && !/plan_kada|schema cache|does not exist/i.test(r.error.message || ""));
   const sr = await supabaseClient.rpc("stage_roles", { p_section: sec });
   ROLES = {}; (sr.error ? [] : sr.data || []).forEach(x => { ROLES[x.profile_id] = x.stage_role; });
 }
@@ -259,6 +268,8 @@ async function form(p) {
       (S().mixed_meetings ? '<details class="panel" style="margin:0 0 10px"' + (p && (p.mixed_with || []).length ? " open" : "") + '><summary>🤝 ' + esc(T("Mixed meeting with…")) + '</summary><div class="pick-wrap">' +
         BAS.sections.filter(x => x.id !== sec && x.is_active !== false).map(x => { const on = p && (p.mixed_with || []).indexOf(x.id) >= 0; return '<label class="pick' + (on ? " on" : "") + '"><input type="checkbox" data-mix="' + x.id + '"' + (on ? " checked" : "") + "> " + esc(x.name_ar) + "</label>"; }).join("") +
         '</div><p class="meta" style="margin:6px 0 0">' + esc(T("You can share the place with these stages. They get a notification.")) + "</p></details>" : "") +
+      (KADA_ERR ? '<div class="msg err">⚠️ ' + esc(T("Couldn't load the stage's leaders (check the internet).")) + ' <button type="button" class="btn line sm" id="fKR">' + esc(T("Try again")) + "</button></div>"
+        : !KADA.length ? '<div class="msg warn">⚠️ ' + esc(T("This stage has no kada in its list yet, so there's no one to choose. Add them in Attendance › People & tali3as › + Add names (as kad).")) + "</div>" : "") +
       '<div class="field"><label>' + esc(T("Meeting leader")) + ' * <small class="mut">' + esc(T("(one or more)")) + '</small></label><div class="pick-wrap" id="fL">' + KADA.map(k => { const on = p && leadIds(p).indexOf(k.id) >= 0; return '<label class="pick' + (on ? " on" : "") + '"><input type="checkbox" data-lead="' + k.id + '"' + (on ? " checked" : "") + "> " + esc(k.name) + "</label>"; }).join("") + "</div></div>" +
       '<div class="field"><label>' + esc(T("مسؤول المخزن")) + '</label><select id="fSt"><option value="">—</option>' + KADA.map(k => '<option value="' + k.id + '"' + (p && p.store_id === k.id ? " selected" : "") + ">" + esc(k.name) + "</option>").join("") + "</select></div>" +
       FORM().map(q => '<div class="field" data-q="' + esc(q.id) + '"><label>' + esc(q.label) + (q.required ? " *" : "") + "</label>" + (q.type === "long" ? '<textarea id="q_' + esc(q.id) + '" rows="3" dir="auto">' + esc((p && p.answers && p.answers[q.id]) || "") + "</textarea>" : '<input id="q_' + esc(q.id) + '" dir="auto" value="' + esc((p && p.answers && p.answers[q.id]) || "") + '">') + "</div>").join("") +
@@ -305,6 +316,7 @@ async function form(p) {
     o.querySelectorAll(".pick input").forEach(c => c.closest(".pick").classList.toggle("on", c.checked)); placeSync(); };
   const redraw = () => { grab(); draw(); restore(); };
   const bind = () => {
+    if ($("fKR")) $("fKR").onclick = async () => { grab(); await stageKada(sec); draw(); restore(); };
     $("fBack").onclick = () => { if (BACK) setTimeout(() => { location.href = BACK; }, 300); if (!sent && dRead()) { grab(); try { localStorage.setItem(DKEY, JSON.stringify({ at: Date.now(), sec, kind: p._kind, v: p._v, paras })); } catch (e) {} BAS.toast("💾 " + T("Kept as a draft on this phone.")); } o.hidden = true; };
     $("aiIdeas").onclick = () => { grab(); ideasSheet(sec, p && p._kind || "Meeting", p && p._v ? p._v.d : "", async idea => {
       const had = paras.some(x => (x.type || "").trim() || (x.prep || "").trim());
@@ -436,7 +448,7 @@ async function ideasSheet(sec, kind, date, use) {
       const { data: { session } } = await supabaseClient.auth.getSession();
       const r = await fetch("/api/ideas", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + session.access_token }, body: JSON.stringify({ section_id: sec, kind, date, web: $("idW").checked }) });
       const d = await r.json().catch(() => ({ error: r.status >= 500 ? "busy" : "Something went wrong. (" + r.status + ")" }));
-      if (!r.ok) { out.innerHTML = '<div class="msg ' + (d.error === "no_manhag" ? "warn" : "err") + '">' + esc(T(d.error === "no_manhag" ? "No منهج for this stage yet." : d.error === "limit" ? "You've used today's AI questions. Try again tomorrow." : d.error === "busy" ? "The AI is busy. Try again in a minute." : (d.error || "Something went wrong."))) + "</div>"; return; }
+      if (!r.ok) { out.innerHTML = '<div class="msg ' + (d.error === "no_manhag" ? "warn" : "err") + '">' + esc(T(d.error === "no_manhag" ? "No منهج for this stage yet." : d.error === "limit" ? "You've used today's AI questions. Try again tomorrow." : d.error === "busy" ? "The AI is busy. Try again in a minute." : (d.error || "Something went wrong."))) + (d.why ? '<br><small class="ai-why" dir="ltr">🔧 ' + esc(d.why) + "</small>" : "") + "</div>"; return; }
       out.innerHTML = d.ideas.map((x, i) => '<div class="panel idea"><h3 dir="auto">' + (i + 1) + ". " + esc(x.title) + "</h3>" + (x.manhag ? '<div class="meta" dir="auto">📚 ' + esc(x.manhag) + "</div>" : "") + (x.why ? '<div class="meta" dir="auto">💡 ' + esc(x.why) + "</div>" : "") +
         '<ol class="idea-p" dir="auto">' + x.paras.map(p => "<li><b>" + esc(p.type) + "</b>: " + esc(p.prep) + "</li>").join("") + '</ol><button class="btn gold sm" data-use="' + i + '">✓ ' + esc(T("Use this idea")) + "</button></div>").join("") +
         '<p class="meta">' + esc(T("AI questions left today")) + ": " + d.left + (d.web ? " · 🌐 " + esc(T("with the web")) : "") + "</p>";

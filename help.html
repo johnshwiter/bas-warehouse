@@ -296,7 +296,8 @@ async function ask(q) {
     let j = {}; try { j = await r.json(); } catch (e) {}
     if (typeof j.left === "number") $("aiLeft").textContent = T("Questions left today") + ": " + j.left;
     if (!r.ok) {
-      box.innerHTML = '<p class="meta">' + esc(T(j.error === "limit" ? "You used all your questions for today. The guides below still work." : j.error === "busy" ? "The assistant is busy or out for today. Try again in a minute, or use the guides below." : r.status === 404 ? "The assistant isn't set up yet. Use the guides below." : (j.error || "Something went wrong."))) + "</p>";
+      box.innerHTML = '<p class="meta">' + esc(T(j.error === "limit" ? "You used all your questions for today. The guides below still work." : j.error === "busy" ? "The assistant is busy or out for today. Try again in a minute, or use the guides below." : r.status === 404 ? "The assistant isn't set up yet. Use the guides below." : (j.error || "Something went wrong."))) + "</p>" +
+        (j.why ? '<p class="meta ai-why" dir="ltr">🔧 ' + esc(j.why) + "</p>" : "");   // the reason, small, so the warehouse team can fix it
       return;
     }
     const a = j.answer || {};
