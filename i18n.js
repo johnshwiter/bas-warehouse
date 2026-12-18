@@ -927,6 +927,11 @@
     "Download backup and reset": ["نزّل نسخة احتياطية وامسح", "Télécharger la sauvegarde et réinitialiser"], "A full backup file is downloaded first. Keep it.": ["الأول بتنزل نسخة احتياطية كاملة. احتفظ بيها.", "Une sauvegarde complète est téléchargée d'abord. Gardez-la."],
     "Did the backup file download? OK = reset now.": ["النسخة الاحتياطية نزلت؟ موافق = امسح دلوقتي.", "La sauvegarde est téléchargée ? OK = réinitialiser."], "Reset done. Items and counts kept.": ["اتمسح. الأدوات وعددها زي ما هي.", "Réinitialisé. Articles et quantités conservés."],
     "Role in the stage": ["الدور في المرحلة", "Rôle dans l'unité"], "Write the names": ["اكتب الأسامي", "Écrivez les noms"],
+    "Phone notifications got blocked on this phone. Allow them in the browser's site settings.": ["تنبيهات الموبايل اتقفلت على الموبايل ده. افتحها من إعدادات الموقع في المتصفح.", "Les notifications ont été bloquées sur ce téléphone. Autorise-les dans les réglages du site."],
+    "What goes in the file?": ["إيه اللي يتحط في الملف؟", "Qu'est-ce qui va dans le fichier ?"],
+    "Untick what the person getting this file shouldn't see. 🔒 = private details.": ["شيل العلامة من اللي اللي هياخد الملف مش المفروض يشوفه. 🔒 = بيانات خاصة.", "Décoche ce que la personne qui reçoit le fichier ne doit pas voir. 🔒 = infos privées."],
+    "Rows": ["عدد الصفوف", "Lignes"], "None": ["ولا حاجة", "Aucun"], "Download": ["نزّل", "Télécharger"],
+    "Without private details": ["من غير البيانات الخاصة", "Sans infos privées"], "Tick at least one column.": ["علّم على عمود واحد على الأقل.", "Coche au moins une colonne."],
   };
 
   // ---------- texts with numbers or names inside ----------

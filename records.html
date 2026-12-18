@@ -695,12 +695,44 @@ async function personSheet(p) {
   });
 }
 
-// an .csv file that opens in Excel (with Arabic)
+// an .csv file that opens in Excel (with Arabic). First pick which columns go in it,
+// so a file sent to someone outside (registering the scouts, a trip list) doesn't carry phones and IDs.
+const DL_PRIVATE = ["national_id", "father_national_id", "mother_national_id", "phone", "father_phone", "mother_phone", "address", "medical", "notes", "check_note"];
+function dlCols() {
+  return [["_stage", "Stage"], ["_role", "Kada or scout"], ["name_ar", "Arabic name"], ["name", "Name"], ["_tali3a", "Tali3a"]]
+    .concat(FIELDS.map(f => [f[0], f[1]]), [["notes", "Notes"], ["check_note", "Needs checking"], ["_arch", "Archived"]]);
+}
 function download() {
-  const L = list(), head = ["Stage", "Kada or scout", "Arabic name", "Name", "Tali3a"].concat(FIELDS.map(f => f[1]), ["Notes", "Needs checking", "Archived"]);
-  const cell = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
-  const rows = L.map(p => [secName(p.section_id), T(p.role === "kada" ? "Kada" : "Scout"), p.name_ar || "", p.name, tName(p.tali3a_id)].concat(FIELDS.map(f => f[0] === "mother_works" ? yn(p[f[0]]) : f[2] === "nid" && p[f[0]] ? { id: p[f[0]] } : p[f[0]] || ""), [p.notes || "", p.check_note || "", p.is_active ? "" : T("Yes")]));
-  const csv = "﻿" + [head.map(x => cell(T(x)))].concat(rows.map(r => r.map(v => v && v.id ? '"=""' + v.id + '"""' : cell(v)))).map(r => r.join(",")).join("\r\n");
+  const C = dlCols(), o = $("sheet"), n = list().length;
+  let on = null; try { on = JSON.parse(localStorage.getItem("bas-dl-cols") || "null"); } catch (e) {}
+  if (!Array.isArray(on)) on = C.map(c => c[0]).filter(k => !DL_PRIVATE.includes(k));   // first time: no private details
+  const box = c => '<label class="pick' + (on.includes(c[0]) ? " on" : "") + '" style="display:flex;gap:8px;align-items:center;margin:4px 0">' +
+    '<input type="checkbox" value="' + c[0] + '"' + (on.includes(c[0]) ? " checked" : "") + '> <span dir="auto">' + esc(T(c[1])) + (DL_PRIVATE.includes(c[0]) ? " 🔒" : "") + "</span></label>";
+  o.innerHTML = '<div class="sheet" style="max-width:560px"><h2>⬇ ' + esc(T("What goes in the file?")) + "</h2>" +
+    '<p class="meta">' + esc(T("Untick what the person getting this file shouldn't see. 🔒 = private details.")) + " " + esc(T("Rows") + ": " + n) + "</p>" +
+    '<div class="actions" style="margin:6px 0"><button class="btn line sm" data-dlp="all">' + esc(T("All")) + '</button><button class="btn line sm" data-dlp="none">' + esc(T("None")) + '</button><button class="btn line sm" data-dlp="safe">🔒 ' + esc(T("Without private details")) + "</button></div>" +
+    '<div id="dlList" style="max-height:52vh;overflow:auto;columns:2 200px">' + C.map(box).join("") + "</div>" +
+    '<div id="dlErr" class="msg err" hidden></div><div class="actions"><button class="btn gold" id="dlGo">⬇ ' + esc(T("Download")) + '</button><button class="btn line" id="dlNo">' + esc(T("Cancel")) + "</button></div></div>";
+  o.hidden = false;
+  const boxes = () => [...o.querySelectorAll("#dlList input")];
+  const paint = () => boxes().forEach(x => x.closest(".pick").classList.toggle("on", x.checked));
+  boxes().forEach(x => x.onchange = paint);
+  o.querySelectorAll("[data-dlp]").forEach(b => b.onclick = () => { const m = b.dataset.dlp; boxes().forEach(x => { x.checked = m === "all" || (m === "safe" && !DL_PRIVATE.includes(x.value)); }); paint(); });
+  $("dlNo").onclick = () => { o.hidden = true; };
+  $("dlGo").onclick = () => {
+    const keys = boxes().filter(x => x.checked).map(x => x.value);
+    if (!keys.length) { $("dlErr").textContent = T("Tick at least one column."); $("dlErr").hidden = false; return; }
+    try { localStorage.setItem("bas-dl-cols", JSON.stringify(keys)); } catch (e) {}
+    o.hidden = true; makeCSV(C.filter(c => keys.includes(c[0])));
+  };
+}
+function makeCSV(cols) {
+  const L = list(), cell = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+  const TY = {}; FIELDS.forEach(f => { TY[f[0]] = f[2]; });
+  const val = (p, k) => k === "_stage" ? secName(p.section_id) : k === "_role" ? T(p.role === "kada" ? "Kada" : "Scout") : k === "_tali3a" ? tName(p.tali3a_id)
+    : k === "_arch" ? (p.is_active ? "" : T("Yes")) : TY[k] === "yn" ? yn(p[k]) : TY[k] === "cf" ? CF(p[k]) : TY[k] === "nid" && p[k] ? { id: p[k] } : p[k] == null ? "" : p[k];
+  const rows = L.map(p => cols.map(c => val(p, c[0])));
+  const csv = "\ufeff" + [cols.map(c => cell(T(c[1])))].concat(rows.map(r => r.map(v => v && v.id ? '"=""' + v.id + '"""' : cell(v)))).map(r => r.join(",")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   a.download = "BAS group records " + BAS.todayISO() + ".csv";

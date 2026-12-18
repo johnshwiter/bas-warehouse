@@ -139,6 +139,7 @@ const BAS = {
       supabaseClient.rpc("mark_delivered").then(() => {}); this._bd = setInterval(() => supabaseClient.rpc("mark_delivered").then(() => {}), 120000);
       if (this.profile.lang !== this.lang) supabaseClient.rpc("set_my_lang", { p_lang: this.lang }).then(() => {});
       clearInterval(this._bt); this._bt = setInterval(() => this.loadBell(), 60000);
+      this.pushKeep();
     }
     this.registerSW();
     return this;
@@ -781,6 +782,37 @@ const BAS = {
       this.pushUI(box);
     };
   },
+  // every time the app opens: if phone notifications were turned on, keep them on.
+  // The phone can drop or swap its subscription on its own (after a quiet stretch, an update, a battery saver);
+  // then we quietly make a new one and save it again, so the bell doesn't go silent.
+  async pushKeep() {
+    try {
+      if (!this.pushSupported() || this.offline) return;
+      const K = "bas-push-want-" + this.user.id;
+      const want = localStorage.getItem(K) === "1";
+      if (Notification.permission !== "granted") {
+        // the phone or Chrome took the permission away: say it once a day, so the person can turn it back on
+        if (want && Notification.permission === "denied" && localStorage.getItem("bas-push-warn") !== this.todayISO()) {
+          localStorage.setItem("bas-push-warn", this.todayISO());
+          this.toast(this.tr("Phone notifications got blocked on this phone. Allow them in the browser's site settings."), "err");
+        }
+        return;
+      }
+      const reg = await navigator.serviceWorker.register("sw.js");
+      await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub && !want) return;   // never turned on here, or turned off on purpose
+      if (!sub) {
+        const key = Uint8Array.from(atob((this.VAPID + "=".repeat((4 - this.VAPID.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      }
+      localStorage.setItem(K, "1");
+      const j = sub.toJSON(), mark = j.endpoint.slice(-24) + "|" + this.todayISO();
+      if (localStorage.getItem("bas-push-saved") === mark) return;   // already saved today
+      const { error } = await supabaseClient.rpc("save_push", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_agent: navigator.userAgent });
+      if (!error) localStorage.setItem("bas-push-saved", mark);
+    } catch (e) {}
+  },
   async enablePush() {
     const perm = await Notification.requestPermission();
     if (perm !== "granted") throw new Error("Notifications were not allowed.");
@@ -792,8 +824,10 @@ const BAS = {
     const j = sub.toJSON();
     const { error } = await supabaseClient.rpc("save_push", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_agent: navigator.userAgent });
     if (error) throw error;
+    try { localStorage.setItem("bas-push-want-" + this.user.id, "1"); localStorage.setItem("bas-push-saved", j.endpoint.slice(-24) + "|" + this.todayISO()); } catch (e) {}
   },
   async disablePush() {
+    try { localStorage.removeItem("bas-push-want-" + this.user.id); localStorage.removeItem("bas-push-saved"); } catch (e) {}
     const sub = await this.pushSub();
     if (!sub) return;
     await supabaseClient.rpc("remove_push", { p_endpoint: sub.endpoint });
