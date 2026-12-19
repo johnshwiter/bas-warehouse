@@ -636,6 +636,10 @@ body.menu-open { overflow: hidden; }
 .dr-g a.on svg { color: var(--gold-d); }
 .dr-g a .mb { background: var(--gold); color: var(--navy); font-size: 11px; font-weight: 800; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; text-align: center; padding: 0 6px; }
 .dr-recent a { font-weight: 500; font-size: 13px; color: var(--mut); padding: 7px 10px; }
+/* 📦 Warehouse / 👥 My stage switch at the bottom of the menu */
+.dr-view { display: flex; margin: 10px 12px 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.dr-view button { flex: 1; padding: 10px 6px; border: 0; background: var(--card); color: var(--ink); font-weight: 700; font-size: 13px; cursor: pointer; }
+.dr-view button.on { background: var(--gold); color: #1b1b1b; }
 .dr-foot { display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); }
 .dr-btn { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-weight: 700; font-size: 13px; cursor: pointer; }
 .dr-btn:hover { border-color: var(--gold); }

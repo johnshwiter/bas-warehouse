@@ -78,9 +78,14 @@ const BAS = {
   borrowerURL(secId, svcId) { return "section.html?" + (svcId ? "service=" + svcId : "id=" + secId); },
 
   // where each person lands after logging in
+  // a warehouse team member who also leads a stage can switch the whole app to "My stage" (from the bottom of the ☰ menu)
+  canStageView() { return this.isAdmin() && !!(this.profile && this.profile.section_id); },
+  stageView() { if (!this.canStageView()) return false; try { return localStorage.getItem("bas-view-" + this.user.id) === "stage"; } catch (e) { return false; } },
+  setView(v) { try { if (v === "stage") localStorage.setItem("bas-view-" + this.user.id, "stage"); else localStorage.removeItem("bas-view-" + this.user.id); } catch (e) {} location.href = this.homeURL(); },
   homeURL() {
     if (!this.user) return "auth.html";
     if (!this.isApproved()) return "auth.html?pending=1";
+    if (this.stageView()) return "home.html";
     if (this.isAdmin()) return "team.html";
     if (!this.profile.section_id) return this.groupRole() ? "home.html" : this.allStages() ? "attendance.html" : this.canRecords() ? "records.html" : "profile.html";
     return "home.html";
@@ -167,7 +172,9 @@ const BAS = {
   },
   menuGroups0() {
     const mine = this.profile && this.profile.section_id, G = [];
-    if (this.isAdmin()) {
+    // 👥 "My stage" view (warehouse team member who is also a stage leader): the plain leader menu
+    const sv = this.stageView(), allS = () => !sv && this.allStages(), can = k => !sv && this.can(k), canR = () => !sv && this.canRecords();
+    if (this.isAdmin() && !sv) {
       G.push({ t: "", items: [["overview", "team.html#overview", "Overview"], ["requests", "team.html#requests", "Requests"], ["book", "book.html", "Book items"], ["calendar", "calendar.html", "Calendar"], ["plan", "plan.html", "Meeting plans"],
         ["stock", "team.html#stock", "Stock"], ["ohda", "ohda.html", "Camps & 3ohda"], ["attendance", "attendance.html", "Attendance"], ["history", "history.html", "History"]] });
       G.push({ t: "Money", items: [["mizania", "mizania.html", "Mizania"], ["group", "mizania.html?fund=group", "Group money"], ["money", "team.html#money", "Compensation"]] });
@@ -178,22 +185,23 @@ const BAS = {
       if (mine) G.push({ t: "My stage", items: [["s-dash", "section.html?id=" + mine + "#dash", "My stage"], ["s-requests", "section.html?id=" + mine + "#requests", "Our requests"], ["s-chat", "section.html?id=" + mine + "#chat", "Stage chat"]] });
     } else if (this.isApproved()) {
       const grp = [];
-      if (this.allStages()) grp.push(["attendance", "attendance.html", "Attendance"]);
-      if (this.allStages() || this.groupRole()) grp.push(["kada", "kada.html", "Kada attendance"]);
+      if (allS()) grp.push(["attendance", "attendance.html", "Attendance"]);
+      if (allS() || this.groupRole()) grp.push(["kada", "kada.html", "Kada attendance"]);
       if (this.groupRole()) grp.push(["report", "report.html", "Monthly report"]);
-      if (this.allStages() || this.can("plans_all")) grp.push(["plan", "plan.html", "Meeting plans"]);
-      if (this.canRecords()) grp.push(["records", "records.html", "Group records"]);
-      if (this.can("group_money")) grp.push(["group", "mizania.html?fund=group", "Group money"]);
-      if (this.can("announce")) grp.push(["news", "news.html", "Announcements"]);
-      if (this.can("plans_all") && !this.groupRole() && !this.allStages()) grp.push(["plan", "plan.html", "Meeting plans"]);
-      if (this.groupRole() || this.allStages() || this.can("plans_all")) G.push({ t: this.groupRole() === "kada_3am" ? "القائد العام" : this.groupRole() === "mosa3ed_3am" ? "مساعد القائد العام" : "Group", items: grp });
-      if (!mine) { G.push({ t: "More", items: [["s-personal", "section.html#personal", "Personal borrowing"], ["profile", "profile.html", "Profile"], ["help", "help.html", "Help"]].concat(this.groupRole() || this.allStages() || !this.canRecords() ? [] : [["records", "records.html", "Group records"]]) }); return G; }
+      if (allS() || can("plans_all")) grp.push(["plan", "plan.html", "Meeting plans"]);
+      if (canR()) grp.push(["records", "records.html", "Group records"]);
+      if (can("group_money")) grp.push(["group", "mizania.html?fund=group", "Group money"]);
+      if (can("announce")) grp.push(["news", "news.html", "Announcements"]);
+      if (can("plans_all") && !this.groupRole() && !allS()) grp.push(["plan", "plan.html", "Meeting plans"]);
+      if (this.groupRole() || allS() || can("plans_all")) G.push({ t: this.groupRole() === "kada_3am" ? "القائد العام" : this.groupRole() === "mosa3ed_3am" ? "مساعد القائد العام" : "Group", items: grp });
+      if (!mine) { G.push({ t: "More", items: [["s-personal", "section.html#personal", "Personal borrowing"], ["profile", "profile.html", "Profile"], ["help", "help.html", "Help"]].concat(this.groupRole() || allS() || !canR() ? [] : [["records", "records.html", "Group records"]]) }); return G; }
       G.push({ t: "My stage", items: [["s-dash", "section.html#dash", "Dashboard"], ["s-requests", "section.html#requests", "Requests"], ["s-personal", "section.html#personal", "Personal borrowing"], ["s-history", "section.html#history", "History & search"],
         ["s-equipment", "section.html#equipment", "Equipment out / back"], ["s-money", "section.html#money", "Missing & compensation"], ["s-chat", "section.html#chat", "Messages"], ["s-wait", "section.html#wait", "Waitlist"]] });
-      G.push({ t: "", items: [["plan", "plan.html", "Meeting plans"], ["ohda", "ohda.html", "Camps & 3ohda"]].concat(this.allStages() ? [] : [["attendance", "attendance.html", "Attendance"]]).concat(this.groupRole() || this.allStages() || !this.canRecords() ? [] : [["records", "records.html", "Group records"]]) });
+      G.push({ t: "", items: [["plan", "plan.html", "Meeting plans"], ["ohda", "ohda.html", "Camps & 3ohda"]].concat(allS() ? [] : [["attendance", "attendance.html", "Attendance"]]).concat(this.groupRole() || allS() || !canR() ? [] : [["records", "records.html", "Group records"]]) });
       G.push({ t: "More", items: [["s-news", "section.html#news", "Announcements"], ["service", "service.html", "رغبات الخدمة"], ["profile", "profile.html", "Profile"], ["help", "help.html", "Help"]] });
     }
     if (this.isApproved() && (mine || this.groupRole() || this.isAdmin())) G.unshift({ t: "", items: [["home", "home.html", "Home"]] });
+    if (sv) G.forEach(g => g.items.forEach(x => { if (/^section\.html(#|$)/.test(x[1])) x[1] = x[1].replace("section.html", "section.html?id=" + mine); }));
     return G;
   },
   _badges: {},
@@ -250,7 +258,7 @@ const BAS = {
     if (!h) { h = document.createElement("header"); h.id = "top"; document.body.prepend(h); }
     const T = x => this.esc(this.tr ? this.tr(x) : this.t(x));
     const name = this.profile ? this.profile.full_name : (this.user ? this.user.email : "");
-    const tag = this.isAdmin() ? this.t("Warehouse team") : this.groupRole() ? (this.groupRole() === "kada_3am" ? "القائد العام" : "مساعد القائد العام") : (this.profile && this.profile.section_id ? this.sectionName(this.profile.section_id) : "");
+    const tag = this.stageView() ? this.sectionName(this.profile.section_id) : this.isAdmin() ? this.t("Warehouse team") : this.groupRole() ? (this.groupRole() === "kada_3am" ? "القائد العام" : "مساعد القائد العام") : (this.profile && this.profile.section_id ? this.sectionName(this.profile.section_id) : "");
     const ok = this.isApproved();
     h.className = "topbar";
     h.innerHTML = '<div class="topbar-in">' + (this.user ? '<button class="menubtn" id="menuBtn" aria-label="' + T("Menu") + '"><span></span><span></span><span></span><i class="mdot" id="menuDot" hidden></i></button>' : "") +
@@ -274,10 +282,12 @@ const BAS = {
           '<div class="dr-new"><a class="btn gold" href="book.html">+ ' + T("New booking") + '</a><a class="btn line" href="camp.html?new=Camp">⛺ ' + T("New camp / trip") + "</a></div>" : "") +
         '<nav class="dr-list">' + this.menuGroups().map(g => '<div class="dr-g">' + (g.t ? "<h5>" + T(g.t) + "</h5>" : "") + g.items.map(item).join("") + "</div>").join("") +
         (recent.length ? '<div class="dr-g dr-recent"><h5>' + T("Recent") + "</h5>" + recent.map(r => '<a href="' + this.esc(r.h) + '" data-k="' + this.esc(this.norm(r.t)) + '"><span dir="auto">' + this.esc(r.t) + "</span></a>").join("") + "</div>" : "") + "</nav>" +
+        (ok && this.canStageView() ? '<div class="dr-view"><button type="button" data-view="team"' + (this.stageView() ? "" : ' class="on"') + '>📦 ' + T("Warehouse") + '</button><button type="button" data-view="stage"' + (this.stageView() ? ' class="on"' : "") + '>👥 ' + T("My stage") + "</button></div>" : "") +
         '<div class="dr-foot">' + (this.isAdmin() ? '<button id="editBtn" class="dr-btn">✏️ ' + T(this.editMode() ? "Leave edit mode" : "Edit mode") + "</button>" : "") + '<button id="themeBtn" class="dr-btn">' + (this.theme() === "dark" ? "☀️ " + T("Light mode") : "🌙 " + T("Dark mode")) + '</button><button id="logoutBtn" class="dr-btn">↪ ' + T("Logout") + "</button></div>";
       document.body.appendChild(dr);
       const open = v => { document.body.classList.toggle("menu-open", v); if (v) { const q = document.getElementById("drQ"); if (q && window.innerWidth > 860) q.focus(); } };
       document.getElementById("menuBtn").onclick = () => open(!document.body.classList.contains("menu-open"));
+      dr.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { if (!b.classList.contains("on")) this.setView(b.dataset.view); else open(false); });
       const eb = document.getElementById("editBtn");
       if (eb) eb.onclick = () => { try { if (this.editMode()) sessionStorage.removeItem("basEdit"); else sessionStorage.setItem("basEdit", "1"); } catch (e) {} location.reload(); };
       bg.onclick = () => open(false); document.getElementById("drX").onclick = () => open(false);

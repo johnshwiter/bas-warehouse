@@ -78,7 +78,7 @@ function render(D, X) {
     h += '<div class="hm-tiles">' +
       (L ? ring(L.scouts ? Math.round(100 * L.came / L.scouts) : 0, T("Scouts last meeting"), L.came + " / " + L.scouts + " · " + BAS.fmtDate(L.date, true), "a") + ring(L.kada ? Math.round(100 * L.kada_came / L.kada) : 0, T("Kada"), L.kada_came + " / " + L.kada, "b") : "") +
       (S ? ring(S.people ? Math.round(100 * S.paid / S.people) : 0, T("Subscription paid"), S.paid + " / " + S.people, "c") : "") +
-      '<a class="hm-tile' + (rings % 2 ? "" : " w") + '" href="' + (D.is_admin ? "team.html" : "section.html") + '"><span class="hm-big">📦</span><div><b>' + esc(T("Warehouse")) + "</b><small>" + esc(BAS.plural(W.open, "request waiting", "requests waiting") + " · " + BAS.plural(W.out, "booking out now (to return)", "bookings out now (to return)")) + (W.owed > 0 ? " · " + esc(T("owed")) + " " + esc(BAS.money(W.owed)) : "") + "</small></div></a></div>";
+      '<a class="hm-tile' + (rings % 2 ? "" : " w") + '" href="' + (D.is_admin && !BAS.stageView() ? "team.html" : "section.html") + '"><span class="hm-big">📦</span><div><b>' + esc(T("Warehouse")) + "</b><small>" + esc(BAS.plural(W.open, "request waiting", "requests waiting") + " · " + BAS.plural(W.out, "booking out now (to return)", "bookings out now (to return)")) + (W.owed > 0 ? " · " + esc(T("owed")) + " " + esc(BAS.money(W.owed)) : "") + "</small></div></a></div>";
     // my tali3a (or the whole stage): faces, last meeting, افتقاد; filled in by drawPeople()
     h += '<div id="hmPeople"></div>';
     // birthdays
@@ -86,7 +86,7 @@ function render(D, X) {
     h += '<section class="hm-card"><div class="hm-ch"><h3>🎂 ' + esc(T("Birthdays (next 2 weeks)")) + "</h3></div>" + (B.length ? '<div class="hm-bd">' + B.map(b => '<div class="hm-b' + (b.in === 0 ? " today" : "") + '"><b>' + new Date(b.date + "T00:00:00").getDate() + "</b><small>" + esc(new Date(b.date + "T00:00:00").toLocaleDateString(BAS.lang === "ar" ? "ar-EG" : "en-GB", { month: "short" })) + '</small><span dir="auto">' + esc(b.name.split(" ").slice(0, 2).join(" ")) + "</span>" + (b.in === 0 ? "<em>🎉 " + esc(T("Today")) + "</em>" : b.kada ? "<em>" + esc(T("Kada")) + "</em>" : "") + "</div>").join("") + "</div>" : '<p class="meta">' + esc(T("None in the next 2 weeks.")) + "</p>") + "</section>";
   } else if (!D.group_lead) h += '<div class="empty">' + esc(T("You're not in a stage yet. Ask the warehouse team.")) + "</div>";
   // all stages
-  if ((D.stages || []).length) {
+  if ((D.stages || []).length && !BAS.stageView()) {
     h += '<section class="hm-card"><div class="hm-ch"><h3>🧭 ' + esc(T("All stages")) + '</h3><a class="lnk" href="report.html">📊 ' + esc(T("Monthly report")) + "</a></div>" + D.stages.map(s => {
       const pc = s.pct == null ? 0 : s.pct, col = s.pct == null ? "" : s.pct >= 75 ? "g" : s.pct >= 50 ? "y" : "r";
       return '<a class="hm-st" href="attendance.html?s=' + s.id + '#sum"><div class="hm-st1"><b>' + esc(s.name) + "</b><small>" + (s.last ? esc(T("Last meeting")) + " " + esc(BAS.fmtDate(s.last, true)) : "—") + "</small></div>" +
@@ -142,7 +142,7 @@ function hubGoNow(L) {
 }
 async function hubHome(D) {
   const box = $("hubBox"); if (!box) return;
-  const on = BAS.hubOn(), sw = BAS.isAdmin() ? '<label class="pick hub-sw' + (on ? " on" : "") + '"><input type="checkbox" id="hubSw"' + (on ? " checked" : "") + "> 📋 " + esc(T("“New meeting” for every stage")) + ' <small class="mut">(' + esc(T(on ? "on" : "off")) + ")</small></label>" : "";
+  const on = BAS.hubOn(), sw = BAS.isAdmin() && !BAS.stageView() ? '<label class="pick hub-sw' + (on ? " on" : "") + '"><input type="checkbox" id="hubSw"' + (on ? " checked" : "") + "> 📋 " + esc(T("“New meeting” for every stage")) + ' <small class="mut">(' + esc(T(on ? "on" : "off")) + ")</small></label>" : "";
   let h = sw;
   if (on && D.section_id && !BAS.offline) {
     const r = await supabaseClient.rpc("hub_list", { p_section: D.section_id });
